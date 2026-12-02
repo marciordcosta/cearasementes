@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { formatarHoras, horasLiquidas } from '../calculations';
+import type { EscalaParametros } from '../types';
+
+interface ParametrosPanelProps {
+  parametros: EscalaParametros;
+  onSalvar: (p: EscalaParametros) => void;
+}
+
+const campoClasse = 'w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]';
+const rotuloClasse = 'mb-1 block text-xs font-semibold text-[var(--color-text-soft)]';
+
+export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) {
+  const [form, setForm] = useState(parametros);
+  useEffect(() => setForm(parametros), [parametros]);
+
+  const alterado = JSON.stringify(form) !== JSON.stringify(parametros);
+  const horasDia = horasLiquidas(form.horarioInicio, form.horarioFim, form.pausaMinutos);
+  const horasSemana = horasDia * form.diasTrabalhoSemana;
+  const folgasSemana = 7 - form.diasTrabalhoSemana;
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm font-bold text-[var(--color-text)]">Regras da escala</p>
+      <Card className="space-y-3 p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label className={rotuloClasse}>Horas semanais (limite)</label>
+            <input type="number" step="0.5" min="0" value={form.horasSemanais} onChange={(e) => setForm({ ...form, horasSemanais: parseFloat(e.target.value) || 0 })} className={`num ${campoClasse}`} />
+          </div>
+          <div>
+            <label className={rotuloClasse}>Dias de trabalho por semana</label>
+            <input type="number" step="1" min="1" max="7" value={form.diasTrabalhoSemana} onChange={(e) => setForm({ ...form, diasTrabalhoSemana: Math.min(7, Math.max(1, parseInt(e.target.value) || 1)) })} className={`num ${campoClasse}`} />
+          </div>
+          <div>
+            <label className={rotuloClasse}>Horário de início</label>
+            <input type="time" value={form.horarioInicio} onChange={(e) => setForm({ ...form, horarioInicio: e.target.value })} className={campoClasse} />
+          </div>
+          <div>
+            <label className={rotuloClasse}>Horário de fim</label>
+            <input type="time" value={form.horarioFim} onChange={(e) => setForm({ ...form, horarioFim: e.target.value })} className={campoClasse} />
+          </div>
+          <div>
+            <label className={rotuloClasse}>Pausa / intervalo (minutos)</label>
+            <input type="number" step="5" min="0" value={form.pausaMinutos} onChange={(e) => setForm({ ...form, pausaMinutos: parseInt(e.target.value) || 0 })} className={`num ${campoClasse}`} />
+          </div>
+          <div>
+            <label className={rotuloClasse}>Descanso mínimo entre jornadas (h)</label>
+            <input type="number" step="0.5" min="0" value={form.descansoMinimoHoras} onChange={(e) => setForm({ ...form, descansoMinimoHoras: parseFloat(e.target.value) || 0 })} className={`num ${campoClasse}`} />
+          </div>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-[var(--color-text)]">
+            <input type="checkbox" checked={form.folgasConsecutivas} onChange={(e) => setForm({ ...form, folgasConsecutivas: e.target.checked })} className="accent-[var(--color-navy)]" />
+            Folgas em dias seguidos
+          </label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-[var(--color-text)]">
+            <input type="checkbox" checked={form.domingoFolgaMinimo > 0} onChange={(e) => setForm({ ...form, domingoFolgaMinimo: e.target.checked ? 1 : 0 })} className="accent-[var(--color-navy)]" />
+            Avisar se trabalhar no domingo
+          </label>
+        </div>
+        <p className="text-xs text-[var(--color-text-soft)]">
+          Com essas regras: <strong>{formatarHoras(horasDia)}</strong> líquidas por dia × {form.diasTrabalhoSemana} dias = <strong>{formatarHoras(horasSemana)}</strong> por semana, com{' '}
+          {folgasSemana} folga{folgasSemana === 1 ? '' : 's'}.
+          {horasSemana > form.horasSemanais + 0.001 && (
+            <span className="font-semibold text-bad"> Passa do limite de {formatarHoras(form.horasSemanais)} — reduza o horário ou a pausa.</span>
+          )}{' '}
+          O horário vale pra todos; cada funcionário pode ter um horário próprio no cadastro. O limite semanal e os avisos aparecem na tabela da escala.
+        </p>
+        <div className="flex justify-end">
+          <Button variant="primary" disabled={!alterado} onClick={() => onSalvar(form)}>
+            Salvar regras
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}

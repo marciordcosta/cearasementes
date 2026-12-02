@@ -1,4 +1,4 @@
-import { FolderOpen, Landmark, LayoutDashboard, Settings, Tag, Truck, Upload, type LucideIcon } from 'lucide-react';
+import { CalendarDays, FolderOpen, Landmark, LayoutDashboard, Settings, Tag, Truck, Upload, type LucideIcon } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
 interface NavItem {
@@ -13,6 +13,7 @@ const NAV_ITEMS_PRINCIPAIS: NavItem[] = [
   { to: '/fretes', label: 'Fretes', Icone: Truck },
   { to: '/arquivos', label: 'Arquivos', Icone: FolderOpen },
   { to: '/conciliacao', label: 'Conciliação', Icone: Landmark },
+  { to: '/escalas', label: 'Escalas', Icone: CalendarDays },
   { to: '/', label: 'Painel BI', Icone: LayoutDashboard },
 ];
 

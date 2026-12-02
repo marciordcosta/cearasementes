@@ -431,6 +431,59 @@ export interface Database {
       };
 
       // ---------------------------------------------------------------
+      // Módulo Escalas
+      // ---------------------------------------------------------------
+      escala_parametros: {
+        Row: {
+          id: number;
+          horas_semanais: number;
+          dias_trabalho_semana: number;
+          pausa_minutos: number;
+          horario_inicio: string;
+          horario_fim: string;
+          descanso_minimo_horas: number;
+          folgas_consecutivas: boolean;
+          domingo_folga_minimo: number;
+          atualizado_em: string;
+        };
+        Insert: Partial<Database['public']['Tables']['escala_parametros']['Row']>;
+        Update: Partial<Database['public']['Tables']['escala_parametros']['Row']>;
+        Relationships: [];
+      };
+      escala_funcionarios: {
+        Row: {
+          id: string;
+          nome: string;
+          cargo: string;
+          setor: string;
+          folgas: number[];
+          horario_inicio: string | null;
+          horario_fim: string | null;
+          ativo: boolean;
+          ordem: number;
+          criado_em: string;
+        };
+        Insert: Partial<Database['public']['Tables']['escala_funcionarios']['Row']> & { nome: string };
+        Update: Partial<Database['public']['Tables']['escala_funcionarios']['Row']>;
+        Relationships: [];
+      };
+      escala_excecoes: {
+        Row: {
+          id: string;
+          funcionario_id: string;
+          data: string;
+          tipo: 'folga' | 'trabalho';
+          horario_inicio: string | null;
+          horario_fim: string | null;
+          observacao: string;
+          criado_em: string;
+        };
+        Insert: Partial<Database['public']['Tables']['escala_excecoes']['Row']> & { funcionario_id: string; data: string; tipo: 'folga' | 'trabalho' };
+        Update: Partial<Database['public']['Tables']['escala_excecoes']['Row']>;
+        Relationships: [];
+      };
+
+      // ---------------------------------------------------------------
       // Módulo Conciliação Bancária
       // ---------------------------------------------------------------
       conciliacao_grupos: {

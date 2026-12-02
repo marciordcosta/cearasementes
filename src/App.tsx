@@ -7,6 +7,7 @@ import { ArquivosPage } from './pages/ArquivosPage';
 import { CatalogoPublicoPage } from './pages/CatalogoPublicoPage';
 import { ConciliacaoPage } from './pages/ConciliacaoPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { EscalasPage } from './pages/EscalasPage';
 import { FretesPage } from './pages/FretesPage';
 import { TesteCampoPage } from './pages/TesteCampoPage';
 import { UploadsPage } from './pages/UploadsPage';
@@ -22,6 +23,7 @@ const PAGINAS = [
   { path: '/fretes', Componente: FretesPage },
   { path: '/conciliacao', Componente: ConciliacaoPage },
   { path: '/arquivos', Componente: ArquivosPage },
+  { path: '/escalas', Componente: EscalasPage },
   { path: '/teste-campo', Componente: TesteCampoPage },
 ];
 
