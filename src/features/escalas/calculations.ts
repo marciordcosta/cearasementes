@@ -1,4 +1,5 @@
-import type { DiaEscala, EscalaParametros, Excecao, Funcionario } from './types';
+import { feriadoDaData } from './feriados';
+import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario } from './types';
 
 export const PARAMETROS_PADRAO: EscalaParametros = {
   horasSemanais: 40,
@@ -9,10 +10,14 @@ export const PARAMETROS_PADRAO: EscalaParametros = {
   descansoMinimoHoras: 11,
   folgasConsecutivas: true,
   domingoFolgaMinimo: 1,
+  diasSemExpediente: [0],
+  diasSemFolga: [],
 };
 
 export const NOMES_DIA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 export const NOMES_DIA_CURTO = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+/** Segunda → domingo, na ordem em que a semana aparece nas telas. */
+export const ORDEM_DIAS = [1, 2, 3, 4, 5, 6, 0];
 
 export function minutosDe(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
@@ -64,19 +69,50 @@ export function horarioDoFuncionario(f: Funcionario, p: EscalaParametros): { ini
   return { inicio: f.horarioInicio ?? p.horarioInicio, fim: f.horarioFim ?? p.horarioFim };
 }
 
-/** Resolve o que o funcionário faz em uma data: folga fixa, ou a exceção cadastrada pra aquele dia. */
-export function diaDoFuncionario(f: Funcionario, data: Date, p: EscalaParametros, excecoes: Excecao[]): DiaEscala {
+/**
+ * Resolve o que o funcionário faz em uma data. Ordem de prioridade:
+ * ajuste manual do dia → afastamento (férias/atestado) → dia da semana sem expediente →
+ * feriado fechado → folga fixa → trabalho.
+ */
+export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala): DiaEscala {
+  const p = ctx.parametros;
   const iso = paraISO(data);
   const diaSemana = data.getDay();
-  const excecao = excecoes.find((e) => e.funcionarioId === f.id && e.data === iso) ?? null;
+  const excecao = ctx.excecoes.find((e) => e.funcionarioId === f.id && e.data === iso) ?? null;
+  const feriado = feriadoDaData(iso, ctx.feriados);
+  const base = { data: iso, diaSemana, excecao, feriado: feriado?.nome ?? null, compensatoria: false, afastamento: null };
+  const semTrabalho = (status: DiaEscala['status'], afastamento: DiaEscala['afastamento'] = null): DiaEscala => ({
+    ...base,
+    status,
+    afastamento,
+    trabalha: false,
+    inicio: null,
+    fim: null,
+    horas: 0,
+  });
+
+  if (excecao?.tipo === 'folga') return semTrabalho('folga');
+
+  if (!excecao) {
+    const afastamento = ctx.afastamentos.find((a) => a.funcionarioId === f.id && iso >= a.dataInicio && iso <= a.dataFim);
+    if (afastamento) return semTrabalho('afastamento', afastamento.tipo);
+    if (p.diasSemExpediente.includes(diaSemana)) return semTrabalho('fechado');
+    if (feriado?.tratamento === 'fechado') return semTrabalho('feriado');
+    if (f.folgas.includes(diaSemana)) return semTrabalho('folga');
+  }
+
   const padrao = horarioDoFuncionario(f, p);
-
-  const trabalha = excecao ? excecao.tipo === 'trabalho' : !f.folgas.includes(diaSemana);
-  if (!trabalha) return { data: iso, diaSemana, trabalha: false, inicio: null, fim: null, horas: 0, excecao };
-
   const inicio = excecao?.horarioInicio ?? padrao.inicio;
   const fim = excecao?.horarioFim ?? padrao.fim;
-  return { data: iso, diaSemana, trabalha: true, inicio, fim, horas: horasLiquidas(inicio, fim, p.pausaMinutos), excecao };
+  return {
+    ...base,
+    status: 'trabalho',
+    trabalha: true,
+    inicio,
+    fim,
+    horas: horasLiquidas(inicio, fim, p.pausaMinutos),
+    compensatoria: feriado?.tratamento === 'compensatoria',
+  };
 }
 
 export interface Alerta {
@@ -92,18 +128,26 @@ export interface ResumoSemana {
 }
 
 /** Confere a semana (segunda → domingo) de um funcionário contra as regras de Parametrização. */
-export function resumirSemana(f: Funcionario, segunda: Date, p: EscalaParametros, excecoes: Excecao[]): ResumoSemana {
-  const dias = diasDaSemana(segunda).map((d) => diaDoFuncionario(f, d, p, excecoes));
+export function resumirSemana(f: Funcionario, segunda: Date, ctx: ContextoEscala): ResumoSemana {
+  const p = ctx.parametros;
+  const dias = diasDaSemana(segunda).map((d) => diaDoFuncionario(f, d, ctx));
   const trabalhados = dias.filter((d) => d.trabalha);
   const horasTotais = trabalhados.reduce((s, d) => s + d.horas, 0);
   const alertas: Alerta[] = [];
+  const temAfastamento = dias.some((d) => d.status === 'afastamento');
 
   if (horasTotais > p.horasSemanais + 0.001)
     alertas.push({ tipo: 'erro', texto: `${formatarHoras(horasTotais)} na semana — passa do limite de ${formatarHoras(p.horasSemanais)}.` });
   if (trabalhados.length > p.diasTrabalhoSemana)
     alertas.push({ tipo: 'erro', texto: `${trabalhados.length} dias trabalhados — o máximo é ${p.diasTrabalhoSemana}.` });
 
-  if (p.folgasConsecutivas && 7 - trabalhados.length >= 2) {
+  for (const d of dias) {
+    if (d.status === 'folga' && p.diasSemFolga.includes(d.diaSemana))
+      alertas.push({ tipo: 'erro', texto: `Folga na ${NOMES_DIA[d.diaSemana].toLowerCase()}, que é dia sem folga.` });
+  }
+
+  // Semana com férias/atestado não é cobrada pelas folgas seguidas (a semana inteira foge do padrão).
+  if (!temAfastamento && p.folgasConsecutivas && 7 - trabalhados.length >= 2) {
     const folga = dias.map((d) => !d.trabalha);
     // Domingo + segunda da virada de semana também contam como par de folgas seguidas.
     const temPar = folga.some((v, i) => i < 6 && v && folga[i + 1]) || (folga[6] && folga[0]);

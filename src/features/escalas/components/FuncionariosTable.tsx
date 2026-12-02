@@ -1,16 +1,17 @@
 import { Card } from '@/components/ui/Card';
 import { NOMES_DIA_CURTO } from '../calculations';
-import type { EscalaParametros, Funcionario } from '../types';
+import type { EscalaParametros, Funcionario, Setor } from '../types';
 
 interface FuncionariosTableProps {
   funcionarios: Funcionario[];
   parametros: EscalaParametros;
+  setores: Setor[];
   onToggleAtivo: (id: string, ativo: boolean) => void;
   onEditar: (f: Funcionario) => void;
   onApagar: (f: Funcionario) => void;
 }
 
-export function FuncionariosTable({ funcionarios, parametros, onToggleAtivo, onEditar, onApagar }: FuncionariosTableProps) {
+export function FuncionariosTable({ funcionarios, parametros, setores, onToggleAtivo, onEditar, onApagar }: FuncionariosTableProps) {
   return (
     <Card className="overflow-x-auto p-0">
       <table className="w-full text-sm">
@@ -30,8 +31,8 @@ export function FuncionariosTable({ funcionarios, parametros, onToggleAtivo, onE
             <tr key={f.id} className={`border-b border-[var(--color-line)] last:border-b-0 ${f.ativo ? '' : 'opacity-50'}`}>
               <td className="px-4 py-2 font-semibold text-[var(--color-text)]">{f.nome}</td>
               <td className="px-4 py-2 text-[var(--color-text-soft)]">{f.cargo || '—'}</td>
-              <td className="px-4 py-2 text-[var(--color-text-soft)]">{f.setor || '—'}</td>
-              <td className="px-4 py-2 text-[var(--color-text-soft)]">{f.folgas.map((d) => NOMES_DIA_CURTO[d]).join(', ') || '—'}</td>
+              <td className="px-4 py-2 text-[var(--color-text-soft)]">{setores.find((x) => x.id === f.setorId)?.nome ?? '—'}</td>
+              <td className="px-4 py-2 text-[var(--color-text-soft)]">{f.folgas.map((d) => NOMES_DIA_CURTO[d]).join(', ') || '—'}{f.folgaTravada && <span title="Folga travada"> 🔒</span>}</td>
               <td className="num px-4 py-2 text-[var(--color-text-soft)]">
                 {f.horarioInicio || f.horarioFim ? `${f.horarioInicio ?? parametros.horarioInicio}–${f.horarioFim ?? parametros.horarioFim}` : 'Padrão'}
               </td>

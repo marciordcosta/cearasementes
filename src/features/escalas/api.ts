@@ -2,19 +2,23 @@ import { fetchAllRows } from '@/lib/fetchAll';
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/types/database';
 import { PARAMETROS_PADRAO } from './calculations';
-import type { EscalaParametros, Excecao, Funcionario } from './types';
+import type { Afastamento, EscalaParametros, Excecao, FeriadoSalvo, Funcionario, Setor, TipoAfastamento, TratamentoFeriado } from './types';
 
 type ParametrosRow = Database['public']['Tables']['escala_parametros']['Row'];
 type FuncionarioRow = Database['public']['Tables']['escala_funcionarios']['Row'];
 type ExcecaoRow = Database['public']['Tables']['escala_excecoes']['Row'];
+type SetorRow = Database['public']['Tables']['escala_setores']['Row'];
+type FeriadoRow = Database['public']['Tables']['escala_feriados']['Row'];
+type AfastamentoRow = Database['public']['Tables']['escala_afastamentos']['Row'];
 
 function funcionarioFromRow(r: FuncionarioRow): Funcionario {
   return {
     id: r.id,
     nome: r.nome,
     cargo: r.cargo,
-    setor: r.setor,
+    setorId: r.setor_id,
     folgas: r.folgas ?? [],
+    folgaTravada: r.folga_travada,
     horarioInicio: r.horario_inicio,
     horarioFim: r.horario_fim,
     ativo: r.ativo,
@@ -48,6 +52,8 @@ export async function fetchEscalaParametros(): Promise<EscalaParametros> {
     descansoMinimoHoras: Number(r.descanso_minimo_horas),
     folgasConsecutivas: r.folgas_consecutivas,
     domingoFolgaMinimo: r.domingo_folga_minimo,
+    diasSemExpediente: r.dias_sem_expediente ?? [],
+    diasSemFolga: r.dias_sem_folga ?? [],
   };
 }
 
@@ -62,6 +68,8 @@ export async function salvarEscalaParametros(p: EscalaParametros): Promise<void>
     descanso_minimo_horas: p.descansoMinimoHoras,
     folgas_consecutivas: p.folgasConsecutivas,
     domingo_folga_minimo: p.domingoFolgaMinimo,
+    dias_sem_expediente: p.diasSemExpediente,
+    dias_sem_folga: p.diasSemFolga,
     atualizado_em: new Date().toISOString(),
   });
   if (error) throw error;
@@ -77,8 +85,9 @@ export async function fetchFuncionarios(): Promise<Funcionario[]> {
 export interface FuncionarioInput {
   nome: string;
   cargo: string;
-  setor: string;
+  setorId: string | null;
   folgas: number[];
+  folgaTravada: boolean;
   horarioInicio: string | null;
   horarioFim: string | null;
 }
@@ -87,8 +96,9 @@ function funcionarioParaRow(i: FuncionarioInput) {
   return {
     nome: i.nome,
     cargo: i.cargo,
-    setor: i.setor,
+    setor_id: i.setorId,
     folgas: i.folgas,
+    folga_travada: i.folgaTravada,
     horario_inicio: i.horarioInicio,
     horario_fim: i.horarioFim,
   };
@@ -145,5 +155,67 @@ export async function salvarExcecao(input: ExcecaoInput): Promise<void> {
 
 export async function apagarExcecao(id: string): Promise<void> {
   const { error } = await supabase.from('escala_excecoes').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Setores
+
+export async function fetchSetores(): Promise<Setor[]> {
+  const rows = await fetchAllRows<SetorRow>((from, to) => supabase.from('escala_setores').select('*').order('ordem').order('nome').range(from, to));
+  return rows.map((r) => ({ id: r.id, nome: r.nome, minimo: r.minimo, maximo: r.maximo, ordem: r.ordem }));
+}
+
+export async function inserirSetor(nome: string, ordem: number): Promise<void> {
+  const { error } = await supabase.from('escala_setores').insert({ nome, minimo: 0, maximo: null, ordem });
+  if (error) throw error;
+}
+
+export async function atualizarSetor(id: string, campos: { nome?: string; minimo?: number; maximo?: number | null }): Promise<void> {
+  const { error } = await supabase.from('escala_setores').update(campos).eq('id', id);
+  if (error) throw error;
+}
+
+export async function apagarSetor(id: string): Promise<void> {
+  const { error } = await supabase.from('escala_setores').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Feriados
+
+export async function fetchFeriadosSalvos(): Promise<FeriadoSalvo[]> {
+  const rows = await fetchAllRows<FeriadoRow>((from, to) => supabase.from('escala_feriados').select('*').order('data').range(from, to));
+  return rows.map((r) => ({ id: r.id, data: r.data, nome: r.nome, tratamento: r.tratamento, local: r.local }));
+}
+
+export async function salvarFeriado(input: { data: string; nome: string; tratamento: TratamentoFeriado; local: boolean }): Promise<void> {
+  const { error } = await supabase.from('escala_feriados').upsert(input, { onConflict: 'data' });
+  if (error) throw error;
+}
+
+export async function apagarFeriado(id: string): Promise<void> {
+  const { error } = await supabase.from('escala_feriados').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Afastamentos (férias, atestados)
+
+export async function fetchAfastamentos(): Promise<Afastamento[]> {
+  const rows = await fetchAllRows<AfastamentoRow>((from, to) => supabase.from('escala_afastamentos').select('*').order('data_inicio', { ascending: false }).range(from, to));
+  return rows.map((r) => ({ id: r.id, funcionarioId: r.funcionario_id, tipo: r.tipo, dataInicio: r.data_inicio, dataFim: r.data_fim, observacao: r.observacao }));
+}
+
+export async function inserirAfastamento(input: { funcionarioId: string; tipo: TipoAfastamento; dataInicio: string; dataFim: string; observacao: string }): Promise<void> {
+  const { error } = await supabase.from('escala_afastamentos').insert({
+    funcionario_id: input.funcionarioId,
+    tipo: input.tipo,
+    data_inicio: input.dataInicio,
+    data_fim: input.dataFim,
+    observacao: input.observacao,
+  });
+  if (error) throw error;
+}
+
+export async function apagarAfastamento(id: string): Promise<void> {
+  const { error } = await supabase.from('escala_afastamentos').delete().eq('id', id);
   if (error) throw error;
 }

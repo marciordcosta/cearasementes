@@ -444,6 +444,8 @@ export interface Database {
           descanso_minimo_horas: number;
           folgas_consecutivas: boolean;
           domingo_folga_minimo: number;
+          dias_sem_expediente: number[];
+          dias_sem_folga: number[];
           atualizado_em: string;
         };
         Insert: Partial<Database['public']['Tables']['escala_parametros']['Row']>;
@@ -455,7 +457,8 @@ export interface Database {
           id: string;
           nome: string;
           cargo: string;
-          setor: string;
+          setor_id: string | null;
+          folga_travada: boolean;
           folgas: number[];
           horario_inicio: string | null;
           horario_fim: string | null;
@@ -465,6 +468,24 @@ export interface Database {
         };
         Insert: Partial<Database['public']['Tables']['escala_funcionarios']['Row']> & { nome: string };
         Update: Partial<Database['public']['Tables']['escala_funcionarios']['Row']>;
+        Relationships: [];
+      };
+      escala_setores: {
+        Row: { id: string; nome: string; minimo: number; maximo: number | null; ordem: number; criado_em: string };
+        Insert: Partial<Database['public']['Tables']['escala_setores']['Row']> & { nome: string };
+        Update: Partial<Database['public']['Tables']['escala_setores']['Row']>;
+        Relationships: [];
+      };
+      escala_feriados: {
+        Row: { id: string; data: string; nome: string; tratamento: 'fechado' | 'trabalha' | 'compensatoria'; local: boolean; criado_em: string };
+        Insert: Partial<Database['public']['Tables']['escala_feriados']['Row']> & { data: string; nome: string };
+        Update: Partial<Database['public']['Tables']['escala_feriados']['Row']>;
+        Relationships: [];
+      };
+      escala_afastamentos: {
+        Row: { id: string; funcionario_id: string; tipo: 'ferias' | 'atestado' | 'outro'; data_inicio: string; data_fim: string; observacao: string; criado_em: string };
+        Insert: Partial<Database['public']['Tables']['escala_afastamentos']['Row']> & { funcionario_id: string; tipo: 'ferias' | 'atestado' | 'outro'; data_inicio: string; data_fim: string };
+        Update: Partial<Database['public']['Tables']['escala_afastamentos']['Row']>;
         Relationships: [];
       };
       escala_excecoes: {

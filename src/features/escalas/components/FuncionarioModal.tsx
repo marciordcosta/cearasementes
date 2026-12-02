@@ -1,28 +1,28 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { NOMES_DIA_CURTO } from '../calculations';
+import { NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
 import type { FuncionarioInput } from '../api';
-import type { EscalaParametros, Funcionario } from '../types';
+import type { EscalaParametros, Funcionario, Setor } from '../types';
 
 interface FuncionarioModalProps {
   open: boolean;
   /** null = novo funcionário. */
   funcionario: Funcionario | null;
   parametros: EscalaParametros;
+  setores: Setor[];
   onSalvar: (input: FuncionarioInput) => void;
   onClose: () => void;
 }
 
 const campoClasse = 'w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]';
 const rotuloClasse = 'mb-1 block text-xs font-semibold text-[var(--color-text-soft)]';
-// Segunda → domingo, na ordem em que a semana aparece na tabela.
-const ORDEM_DIAS = [1, 2, 3, 4, 5, 6, 0];
 
-export function FuncionarioModal({ open, funcionario, parametros, onSalvar, onClose }: FuncionarioModalProps) {
+export function FuncionarioModal({ open, funcionario, parametros, setores, onSalvar, onClose }: FuncionarioModalProps) {
   const [nome, setNome] = useState('');
   const [cargo, setCargo] = useState('');
-  const [setor, setSetor] = useState('');
+  const [setorId, setSetorId] = useState('');
+  const [folgaTravada, setFolgaTravada] = useState(false);
   const [folgas, setFolgas] = useState<number[]>([6, 0]);
   const [horarioProprio, setHorarioProprio] = useState(false);
   const [inicio, setInicio] = useState(parametros.horarioInicio);
@@ -32,7 +32,8 @@ export function FuncionarioModal({ open, funcionario, parametros, onSalvar, onCl
     if (!open) return;
     setNome(funcionario?.nome ?? '');
     setCargo(funcionario?.cargo ?? '');
-    setSetor(funcionario?.setor ?? '');
+    setSetorId(funcionario?.setorId ?? '');
+    setFolgaTravada(funcionario?.folgaTravada ?? false);
     setFolgas(funcionario?.folgas ?? [6, 0]);
     setHorarioProprio(!!(funcionario?.horarioInicio || funcionario?.horarioFim));
     setInicio(funcionario?.horarioInicio ?? parametros.horarioInicio);
@@ -51,7 +52,8 @@ export function FuncionarioModal({ open, funcionario, parametros, onSalvar, onCl
     onSalvar({
       nome: nome.trim(),
       cargo: cargo.trim(),
-      setor: setor.trim(),
+      setorId: setorId || null,
+      folgaTravada,
       folgas: [...folgas].sort((a, b) => a - b),
       horarioInicio: horarioProprio ? inicio : null,
       horarioFim: horarioProprio ? fim : null,
@@ -85,7 +87,14 @@ export function FuncionarioModal({ open, funcionario, parametros, onSalvar, onCl
           </div>
           <div>
             <label className={rotuloClasse}>Setor</label>
-            <input value={setor} onChange={(e) => setSetor(e.target.value)} className={campoClasse} />
+            <select value={setorId} onChange={(e) => setSetorId(e.target.value)} className={campoClasse}>
+              <option value="">Sem setor</option>
+              {setores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nome}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
         <div>
@@ -113,6 +122,10 @@ export function FuncionarioModal({ open, funcionario, parametros, onSalvar, onCl
             </p>
           )}
         </div>
+        <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+          <input type="checkbox" checked={folgaTravada} onChange={(e) => setFolgaTravada(e.target.checked)} className="accent-[var(--color-navy)]" />
+          Folga travada (o gerador automático nunca muda os dias de folga dele)
+        </label>
         <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
           <input type="checkbox" checked={horarioProprio} onChange={(e) => setHorarioProprio(e.target.checked)} className="accent-[var(--color-navy)]" />
           Horário próprio (senão usa {parametros.horarioInicio}–{parametros.horarioFim} das regras)

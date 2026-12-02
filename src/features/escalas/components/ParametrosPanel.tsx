@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { formatarHoras, horasLiquidas } from '../calculations';
+import { formatarHoras, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
 import type { EscalaParametros } from '../types';
 
 interface ParametrosPanelProps {
@@ -10,6 +10,28 @@ interface ParametrosPanelProps {
 }
 
 const campoClasse = 'w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]';
+function SeletorDias({ valor, onChange }: { valor: number[]; onChange: (v: number[]) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {ORDEM_DIAS.map((dia) => {
+        const marcado = valor.includes(dia);
+        return (
+          <button
+            key={dia}
+            type="button"
+            onClick={() => onChange(marcado ? valor.filter((d) => d !== dia) : [...valor, dia])}
+            className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
+              marcado ? 'border-[var(--color-navy)] bg-[var(--color-navy)] text-white' : 'border-[var(--color-line)] text-[var(--color-text-soft)] hover:bg-[var(--color-line)]/40'
+            }`}
+          >
+            {NOMES_DIA_CURTO[dia]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 const rotuloClasse = 'mb-1 block text-xs font-semibold text-[var(--color-text-soft)]';
 
 export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) {
@@ -58,6 +80,16 @@ export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) 
             <input type="checkbox" checked={form.domingoFolgaMinimo > 0} onChange={(e) => setForm({ ...form, domingoFolgaMinimo: e.target.checked ? 1 : 0 })} className="accent-[var(--color-navy)]" />
             Avisar se trabalhar no domingo
           </label>
+        </div>
+        <div className="grid grid-cols-1 gap-4 border-t border-[var(--color-line)] pt-3 sm:grid-cols-2">
+          <div>
+            <label className={rotuloClasse}>Dias sem expediente (empresa fechada — todos folgam)</label>
+            <SeletorDias valor={form.diasSemExpediente} onChange={(v) => setForm({ ...form, diasSemExpediente: v })} />
+          </div>
+          <div>
+            <label className={rotuloClasse}>Dias sem folga (ninguém pode folgar — a tabela avisa)</label>
+            <SeletorDias valor={form.diasSemFolga} onChange={(v) => setForm({ ...form, diasSemFolga: v })} />
+          </div>
         </div>
         <p className="text-xs text-[var(--color-text-soft)]">
           Com essas regras: <strong>{formatarHoras(horasDia)}</strong> líquidas por dia × {form.diasTrabalhoSemana} dias = <strong>{formatarHoras(horasSemana)}</strong> por semana, com{' '}
