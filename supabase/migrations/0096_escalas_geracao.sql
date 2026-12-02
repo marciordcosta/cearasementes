@@ -11,6 +11,10 @@
 
 alter table escala_parametros add column if not exists horarios_dia jsonb not null default '{}'::jsonb;
 
+-- Falta: dia de trabalho em que a pessoa não compareceu (registrada na tela da escala).
+alter table escala_excecoes drop constraint if exists escala_excecoes_tipo_check;
+alter table escala_excecoes add constraint escala_excecoes_tipo_check check (tipo in ('folga', 'trabalho', 'falta'));
+
 create table if not exists escala_folgas (
   id uuid primary key default gen_random_uuid(),
   funcionario_id uuid not null references escala_funcionarios(id) on delete cascade,

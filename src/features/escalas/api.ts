@@ -134,7 +134,7 @@ export async function fetchExcecoes(): Promise<Excecao[]> {
 export interface ExcecaoInput {
   funcionarioId: string;
   data: string;
-  tipo: 'folga' | 'trabalho';
+  tipo: 'folga' | 'trabalho' | 'falta';
   horarioInicio: string | null;
   horarioFim: string | null;
   observacao: string;

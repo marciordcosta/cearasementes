@@ -506,13 +506,13 @@ export interface Database {
           id: string;
           funcionario_id: string;
           data: string;
-          tipo: 'folga' | 'trabalho';
+          tipo: 'folga' | 'trabalho' | 'falta';
           horario_inicio: string | null;
           horario_fim: string | null;
           observacao: string;
           criado_em: string;
         };
-        Insert: Partial<Database['public']['Tables']['escala_excecoes']['Row']> & { funcionario_id: string; data: string; tipo: 'folga' | 'trabalho' };
+        Insert: Partial<Database['public']['Tables']['escala_excecoes']['Row']> & { funcionario_id: string; data: string; tipo: 'folga' | 'trabalho' | 'falta' };
         Update: Partial<Database['public']['Tables']['escala_excecoes']['Row']>;
         Relationships: [];
       };

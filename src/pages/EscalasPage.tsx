@@ -35,6 +35,7 @@ import { chaveMesDaSemana, PARAMETROS_PADRAO, paraISO, segundaDaSemana, somarDia
 import { GerarEscalaModal } from '@/features/escalas/components/GerarEscalaModal';
 import { TrocaModal } from '@/features/escalas/components/TrocaModal';
 import type { ResultadoGeracao } from '@/features/escalas/gerador';
+import { AjustesPanel } from '@/features/escalas/components/AjustesPanel';
 import { AfastamentosPanel } from '@/features/escalas/components/AfastamentosPanel';
 import { DiaModal } from '@/features/escalas/components/DiaModal';
 import { EscalaTable } from '@/features/escalas/components/EscalaTable';
@@ -65,7 +66,7 @@ export function EscalasPage() {
 
   const [segunda, setSegunda] = useState(() => segundaDaSemana(new Date()));
   const [mostrarConfiguracao, setMostrarConfiguracao] = useState(false);
-  const [abaConfig, setAbaConfig] = useState<'regras' | 'calendario' | 'setores' | 'funcionarios' | 'afastamentos'>('regras');
+  const [abaConfig, setAbaConfig] = useState<'regras' | 'calendario' | 'setores' | 'funcionarios' | 'afastamentos' | 'ajustes'>('regras');
   const [setorParaApagar, setSetorParaApagar] = useState<Setor | null>(null);
   const [modalFuncionarioAberto, setModalFuncionarioAberto] = useState(false);
   const [funcionarioEditando, setFuncionarioEditando] = useState<Funcionario | null>(null);
@@ -224,6 +225,7 @@ export function EscalasPage() {
               { value: 'setores', label: 'Setores' },
               { value: 'funcionarios', label: 'Funcionários' },
               { value: 'afastamentos', label: 'Férias e atestados' },
+              { value: 'ajustes', label: 'Ajustes de dia' },
             ]}
           />
           {abaConfig === 'regras' && (
@@ -266,6 +268,15 @@ export function EscalasPage() {
               />
             </div>
           )}
+          {abaConfig === 'ajustes' && (
+            <AjustesPanel
+              funcionarios={ativos}
+              excecoes={excecoes}
+              parametros={parametros}
+              onSalvar={(input) => executar(() => salvarExcecao(input), 'Falha ao salvar o ajuste do dia.')}
+              onApagar={(id) => executar(() => apagarExcecao(id), 'Falha ao desfazer o ajuste.')}
+            />
+          )}
           {abaConfig === 'afastamentos' && (
             <AfastamentosPanel
               funcionarios={ativos}
@@ -290,7 +301,6 @@ export function EscalasPage() {
         open={diaEditando !== null}
         funcionario={diaEditando?.funcionario ?? null}
         dia={diaEditando?.dia ?? null}
-        parametros={parametros}
         onSalvar={onSalvarDia}
         onTrocar={() => {
           setTrocando(diaEditando);

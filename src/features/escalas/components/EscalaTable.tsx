@@ -26,6 +26,9 @@ function Celula({ dia, hoje, onClick }: { dia: DiaEscala; hoje: string; onClick:
         <span className="num block opacity-80">{dia.compensatoria ? `${formatarHoras(dia.horas)} · compens.` : dia.feriado ? `${formatarHoras(dia.horas)} · feriado` : formatarHoras(dia.horas)}</span>
       </>
     );
+  } else if (dia.status === 'falta') {
+    classe = 'bg-bad-soft text-bad';
+    conteudo = <span className="block py-1 font-semibold">Falta</span>;
   } else if (dia.status === 'sem_escala') {
     conteudo = <span className="block py-1 font-semibold opacity-50">—</span>;
   } else if (dia.status === 'afastamento') {

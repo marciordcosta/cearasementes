@@ -102,6 +102,7 @@ export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala
   });
 
   if (excecao?.tipo === 'folga') return semTrabalho('folga');
+  if (excecao?.tipo === 'falta') return semTrabalho('falta');
 
   if (!excecao) {
     const afastamento = ctx.afastamentos.find((a) => a.funcionarioId === f.id && iso >= a.dataInicio && iso <= a.dataFim);

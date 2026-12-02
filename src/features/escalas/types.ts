@@ -47,7 +47,7 @@ export interface Excecao {
   funcionarioId: string;
   /** yyyy-mm-dd */
   data: string;
-  tipo: 'folga' | 'trabalho';
+  tipo: 'folga' | 'trabalho' | 'falta';
   horarioInicio: string | null;
   horarioFim: string | null;
   observacao: string;
@@ -95,7 +95,7 @@ export interface ContextoEscala {
   mesesGerados: Set<string>;
 }
 
-export type StatusDia = 'trabalho' | 'folga' | 'fechado' | 'feriado' | 'afastamento' | 'sem_escala';
+export type StatusDia = 'trabalho' | 'folga' | 'fechado' | 'feriado' | 'afastamento' | 'sem_escala' | 'falta';
 
 export interface DiaEscala {
   data: string;
