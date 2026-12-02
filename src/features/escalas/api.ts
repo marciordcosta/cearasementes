@@ -54,6 +54,7 @@ export async function fetchEscalaParametros(): Promise<EscalaParametros> {
     domingoFolgaMinimo: r.domingo_folga_minimo,
     diasSemExpediente: r.dias_sem_expediente ?? [],
     diasSemFolga: r.dias_sem_folga ?? [],
+    horariosDia: Object.fromEntries(Object.entries(r.horarios_dia ?? {}).map(([k, v]) => [Number(k), v])),
   };
 }
 
@@ -70,6 +71,7 @@ export async function salvarEscalaParametros(p: EscalaParametros): Promise<void>
     domingo_folga_minimo: p.domingoFolgaMinimo,
     dias_sem_expediente: p.diasSemExpediente,
     dias_sem_folga: p.diasSemFolga,
+    horarios_dia: p.horariosDia,
     atualizado_em: new Date().toISOString(),
   });
   if (error) throw error;
@@ -217,5 +219,38 @@ export async function inserirAfastamento(input: { funcionarioId: string; tipo: T
 
 export async function apagarAfastamento(id: string): Promise<void> {
   const { error } = await supabase.from('escala_afastamentos').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Geração automática
+
+export async function fetchFolgasGeradas(): Promise<{ funcionarioId: string; data: string }[]> {
+  const rows = await fetchAllRows<{ id: string; funcionario_id: string; data: string }>((from, to) =>
+    supabase.from('escala_folgas').select('*').order('data').range(from, to),
+  );
+  return rows.map((r) => ({ funcionarioId: r.funcionario_id, data: r.data }));
+}
+
+export async function fetchGeracoes(): Promise<{ ano: number; mes: number; geradoEm: string }[]> {
+  const { data, error } = await supabase.from('escala_geracoes').select('*').order('ano', { ascending: false }).order('mes', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ ano: r.ano, mes: r.mes, geradoEm: r.gerado_em }));
+}
+
+/**
+ * Grava a escala gerada do mês: apaga as folgas e os ajustes manuais do período (a escala nova substitui a anterior),
+ * insere as novas folgas e marca o mês como gerado.
+ */
+export async function aplicarGeracao(input: { ano: number; mes: number; inicio: string; fim: string; folgas: { funcionarioId: string; data: string }[] }): Promise<void> {
+  const del1 = await supabase.from('escala_folgas').delete().gte('data', input.inicio).lte('data', input.fim);
+  if (del1.error) throw del1.error;
+  const del2 = await supabase.from('escala_excecoes').delete().gte('data', input.inicio).lte('data', input.fim);
+  if (del2.error) throw del2.error;
+  for (let i = 0; i < input.folgas.length; i += 500) {
+    const bloco = input.folgas.slice(i, i + 500).map((f) => ({ funcionario_id: f.funcionarioId, data: f.data }));
+    const { error } = await supabase.from('escala_folgas').insert(bloco);
+    if (error) throw error;
+  }
+  const { error } = await supabase.from('escala_geracoes').upsert({ ano: input.ano, mes: input.mes, gerado_em: new Date().toISOString() });
   if (error) throw error;
 }

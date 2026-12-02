@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Button';
@@ -10,6 +10,7 @@ import {
   apagarExcecao,
   apagarFeriado,
   apagarFuncionario,
+  aplicarGeracao,
   apagarSetor,
   atualizarFuncionario,
   atualizarSetor,
@@ -17,6 +18,8 @@ import {
   fetchEscalaParametros,
   fetchExcecoes,
   fetchFeriadosSalvos,
+  fetchFolgasGeradas,
+  fetchGeracoes,
   fetchFuncionarios,
   fetchSetores,
   inserirAfastamento,
@@ -28,7 +31,10 @@ import {
   type ExcecaoInput,
   type FuncionarioInput,
 } from '@/features/escalas/api';
-import { PARAMETROS_PADRAO, segundaDaSemana, somarDias } from '@/features/escalas/calculations';
+import { chaveMesDaSemana, PARAMETROS_PADRAO, paraISO, segundaDaSemana, somarDias } from '@/features/escalas/calculations';
+import { GerarEscalaModal } from '@/features/escalas/components/GerarEscalaModal';
+import { TrocaModal } from '@/features/escalas/components/TrocaModal';
+import type { ResultadoGeracao } from '@/features/escalas/gerador';
 import { AfastamentosPanel } from '@/features/escalas/components/AfastamentosPanel';
 import { DiaModal } from '@/features/escalas/components/DiaModal';
 import { EscalaTable } from '@/features/escalas/components/EscalaTable';
@@ -54,6 +60,8 @@ export function EscalasPage() {
   const { data: setores = [] } = useQuery({ queryKey: ['escalas', 'setores'], queryFn: fetchSetores });
   const { data: feriados = [] } = useQuery({ queryKey: ['escalas', 'feriados'], queryFn: fetchFeriadosSalvos });
   const { data: afastamentos = [] } = useQuery({ queryKey: ['escalas', 'afastamentos'], queryFn: fetchAfastamentos });
+  const { data: folgasGeradas = [] } = useQuery({ queryKey: ['escalas', 'folgas'], queryFn: fetchFolgasGeradas });
+  const { data: geracoes = [] } = useQuery({ queryKey: ['escalas', 'geracoes'], queryFn: fetchGeracoes });
 
   const [segunda, setSegunda] = useState(() => segundaDaSemana(new Date()));
   const [mostrarConfiguracao, setMostrarConfiguracao] = useState(false);
@@ -63,10 +71,48 @@ export function EscalasPage() {
   const [funcionarioEditando, setFuncionarioEditando] = useState<Funcionario | null>(null);
   const [funcionarioParaApagar, setFuncionarioParaApagar] = useState<Funcionario | null>(null);
   const [diaEditando, setDiaEditando] = useState<{ funcionario: Funcionario; dia: DiaEscala } | null>(null);
+  const [gerarAberto, setGerarAberto] = useState(false);
+  const [trocando, setTrocando] = useState<{ funcionario: Funcionario; dia: DiaEscala } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   const ativos = funcionarios.filter((f) => f.ativo);
-  const ctx: ContextoEscala = { parametros, excecoes, feriados, afastamentos };
+  const mesesGerados = useMemo(() => new Set(geracoes.map((g) => `${g.ano}-${String(g.mes).padStart(2, '0')}`)), [geracoes]);
+  const ctx: ContextoEscala = useMemo(
+    () => ({
+      parametros,
+      excecoes,
+      feriados,
+      afastamentos,
+      folgasGeradas: new Set(folgasGeradas.map((f) => `${f.funcionarioId}|${f.data}`)),
+      mesesGerados,
+    }),
+    [parametros, excecoes, feriados, afastamentos, folgasGeradas, mesesGerados],
+  );
+  const semanaSemEscala = ativos.some((f) => !f.folgaTravada) && !mesesGerados.has(chaveMesDaSemana(segunda));
+  const [anoSemana, mesSemana] = chaveMesDaSemana(segunda).split('-');
+
+  async function onAplicarGeracao(r: ResultadoGeracao) {
+    const inicio = r.semanas[0];
+    const fim = somarDias(r.semanas[r.semanas.length - 1], 6);
+    try {
+      await aplicarGeracao({ ano: r.ano, mes: r.mes0 + 1, inicio: paraISO(inicio), fim: paraISO(fim), folgas: r.folgas });
+      invalidar();
+      setGerarAberto(false);
+      setSegunda(inicio);
+    } catch (e) {
+      setErro(mensagemDeErro(e, 'Falha ao salvar a escala gerada.'));
+    }
+  }
+
+  async function onConfirmarTroca(ajustes: ExcecaoInput[]) {
+    try {
+      for (const a of ajustes) await salvarExcecao(a);
+      invalidar();
+      setTrocando(null);
+    } catch (e) {
+      setErro(mensagemDeErro(e, 'Falha ao salvar a troca de folga.'));
+    }
+  }
 
   function invalidar() {
     queryClient.invalidateQueries({ queryKey: ['escalas'] });
@@ -109,9 +155,14 @@ export function EscalasPage() {
       mostrarParametrizacao
       onAbrirParametrizacao={() => setMostrarConfiguracao(true)}
       actions={
-        <Button variant="navy" onClick={() => setSegunda(segundaDaSemana(new Date()))}>
-          Hoje
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="navy" onClick={() => setSegunda(segundaDaSemana(new Date()))}>
+            Hoje
+          </Button>
+          <Button variant="navy" onClick={() => setGerarAberto(true)}>
+            Gerar escala
+          </Button>
+        </div>
       }
     >
       <div className="space-y-4">
@@ -132,10 +183,26 @@ export function EscalasPage() {
           <Button onClick={() => setSegunda(somarDias(segunda, 7))} title="Próxima semana">
             ›
           </Button>
+          <input
+            type="month"
+            value={`${anoSemana}-${mesSemana}`}
+            onChange={(e) => e.target.value && setSegunda(segundaDaSemana(new Date(Number(e.target.value.slice(0, 4)), Number(e.target.value.slice(5, 7)) - 1, 1)))}
+            title="Ir pra um mês (histórico)"
+            className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]"
+          />
           <p className="text-xs text-[var(--color-text-soft)]">
             Regras: {parametros.diasTrabalhoSemana}x{7 - parametros.diasTrabalhoSemana} · até {parametros.horasSemanais}h/semana · {parametros.horarioInicio}–{parametros.horarioFim} · pausa de {parametros.pausaMinutos} min
           </p>
         </div>
+
+        {semanaSemEscala && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-warn/40 bg-warn-soft p-3 text-sm text-warn">
+            <span>A escala de {mesSemana}/{anoSemana} ainda não foi gerada — as folgas são montadas pelo sistema.</span>
+            <Button variant="primary" onClick={() => setGerarAberto(true)}>
+              Gerar escala
+            </Button>
+          </div>
+        )}
 
         <EscalaTable
           funcionarios={ativos}
@@ -225,6 +292,10 @@ export function EscalasPage() {
         dia={diaEditando?.dia ?? null}
         parametros={parametros}
         onSalvar={onSalvarDia}
+        onTrocar={() => {
+          setTrocando(diaEditando);
+          setDiaEditando(null);
+        }}
         onRestaurar={(id) =>
           executar(async () => {
             await apagarExcecao(id);
@@ -259,6 +330,27 @@ export function EscalasPage() {
           Excluir <strong>{funcionarioParaApagar?.nome}</strong> e todos os ajustes de dia dele? Pra só tirar da escala sem perder o histórico, desmarque "Ativo".
         </p>
       </Modal>
+
+      <GerarEscalaModal
+        open={gerarAberto}
+        funcionarios={funcionarios}
+        setores={setores}
+        ctx={ctx}
+        mesesGerados={mesesGerados}
+        onAplicar={onAplicarGeracao}
+        onClose={() => setGerarAberto(false)}
+      />
+
+      <TrocaModal
+        open={trocando !== null}
+        funcionario={trocando?.funcionario ?? null}
+        dia={trocando?.dia ?? null}
+        funcionarios={funcionarios}
+        setores={setores}
+        ctx={ctx}
+        onConfirmar={onConfirmarTroca}
+        onClose={() => setTrocando(null)}
+      />
 
       <Modal
         open={setorParaApagar !== null}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { formatarHoras, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
+import { formatarHoras, horasLiquidas, NOMES_DIA, NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
 import type { EscalaParametros } from '../types';
 
 interface ParametrosPanelProps {
@@ -40,7 +40,20 @@ export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) 
 
   const alterado = JSON.stringify(form) !== JSON.stringify(parametros);
   const horasDia = horasLiquidas(form.horarioInicio, form.horarioFim, form.pausaMinutos);
-  const horasSemana = horasDia * form.diasTrabalhoSemana;
+  // Horas de cada dia aberto (usando o horário específico do dia, se houver); a semana mais pesada = os N dias mais longos.
+  const horasDosDias = ORDEM_DIAS.filter((d) => !form.diasSemExpediente.includes(d))
+    .map((d) => {
+      const h = form.horariosDia[d] ?? { inicio: form.horarioInicio, fim: form.horarioFim };
+      return horasLiquidas(h.inicio, h.fim, form.pausaMinutos);
+    })
+    .sort((a, b) => b - a);
+  const horasSemana = horasDosDias.slice(0, form.diasTrabalhoSemana).reduce((s, h) => s + h, 0);
+  function alterarHorarioDia(dia: number, campo: 'inicio' | 'fim' | null, valor?: string) {
+    const novo = { ...form.horariosDia };
+    if (campo === null) delete novo[dia];
+    else novo[dia] = { ...(novo[dia] ?? { inicio: form.horarioInicio, fim: form.horarioFim }), [campo]: valor as string };
+    setForm({ ...form, horariosDia: novo });
+  }
   const folgasSemana = 7 - form.diasTrabalhoSemana;
 
   return (
@@ -81,6 +94,31 @@ export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) 
             Avisar se trabalhar no domingo
           </label>
         </div>
+        <div className="space-y-2 border-t border-[var(--color-line)] pt-3">
+          <label className={rotuloClasse}>Horário diferente em algum dia da semana (ex.: sábado mais curto)</label>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {ORDEM_DIAS.filter((d) => !form.diasSemExpediente.includes(d)).map((d) => {
+              const h = form.horariosDia[d];
+              return (
+                <div key={d} className="flex items-center gap-2 text-sm">
+                  <label className="flex w-28 items-center gap-1.5 text-[var(--color-text)]">
+                    <input type="checkbox" checked={!!h} onChange={(e) => (e.target.checked ? alterarHorarioDia(d, 'inicio', form.horarioInicio) : alterarHorarioDia(d, null))} className="accent-[var(--color-navy)]" />
+                    {NOMES_DIA[d]}
+                  </label>
+                  {h ? (
+                    <>
+                      <input type="time" value={h.inicio} onChange={(e) => alterarHorarioDia(d, 'inicio', e.target.value)} className={campoClasse} />
+                      <span className="text-xs text-[var(--color-text-soft)]">às</span>
+                      <input type="time" value={h.fim} onChange={(e) => alterarHorarioDia(d, 'fim', e.target.value)} className={campoClasse} />
+                    </>
+                  ) : (
+                    <span className="text-xs text-[var(--color-text-soft)]">horário geral</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
         <div className="grid grid-cols-1 gap-4 border-t border-[var(--color-line)] pt-3 sm:grid-cols-2">
           <div>
             <label className={rotuloClasse}>Dias sem expediente (empresa fechada — todos folgam)</label>
@@ -92,7 +130,7 @@ export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) 
           </div>
         </div>
         <p className="text-xs text-[var(--color-text-soft)]">
-          Com essas regras: <strong>{formatarHoras(horasDia)}</strong> líquidas por dia × {form.diasTrabalhoSemana} dias = <strong>{formatarHoras(horasSemana)}</strong> por semana, com{' '}
+          Com essas regras: <strong>{formatarHoras(horasDia)}</strong> líquidas no horário geral; a semana mais cheia (os {form.diasTrabalhoSemana} dias mais longos) soma <strong>{formatarHoras(horasSemana)}</strong>, com{' '}
           {folgasSemana} folga{folgasSemana === 1 ? '' : 's'}.
           {horasSemana > form.horasSemanais + 0.001 && (
             <span className="font-semibold text-bad"> Passa do limite de {formatarHoras(form.horasSemanais)} — reduza o horário ou a pausa.</span>

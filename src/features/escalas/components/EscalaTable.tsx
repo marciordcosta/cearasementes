@@ -12,19 +12,22 @@ interface EscalaTableProps {
 
 const ROTULO_AFASTAMENTO = { ferias: 'Férias', atestado: 'Atestado', outro: 'Afastado' };
 
-function Celula({ dia, onClick }: { dia: DiaEscala; onClick: () => void }) {
+function Celula({ dia, hoje, onClick }: { dia: DiaEscala; hoje: string; onClick: () => void }) {
   let classe = 'bg-[var(--color-line)]/50 text-[var(--color-text-soft)]';
   let conteudo;
   if (dia.trabalha) {
-    classe = dia.compensatoria ? 'bg-warn-soft text-warn' : 'bg-good-soft text-good';
+    // Dia que já passou = cinza; hoje = amarelo; de hoje pra frente = verde.
+    classe = dia.data < hoje ? 'bg-[var(--color-line)] text-[var(--color-text-soft)]' : dia.data === hoje ? 'bg-warn-soft text-warn ring-1 ring-warn' : 'bg-good-soft text-good';
     conteudo = (
       <>
         <span className="num block font-semibold">
           {dia.inicio}–{dia.fim}
         </span>
-        <span className="num block opacity-80">{dia.feriado ? `${formatarHoras(dia.horas)} · feriado` : formatarHoras(dia.horas)}</span>
+        <span className="num block opacity-80">{dia.compensatoria ? `${formatarHoras(dia.horas)} · compens.` : dia.feriado ? `${formatarHoras(dia.horas)} · feriado` : formatarHoras(dia.horas)}</span>
       </>
     );
+  } else if (dia.status === 'sem_escala') {
+    conteudo = <span className="block py-1 font-semibold opacity-50">—</span>;
   } else if (dia.status === 'afastamento') {
     classe = 'bg-warn-soft text-warn';
     conteudo = <span className="block py-1 font-semibold">{ROTULO_AFASTAMENTO[dia.afastamento ?? 'outro']}</span>;
@@ -45,7 +48,9 @@ function Celula({ dia, onClick }: { dia: DiaEscala; onClick: () => void }) {
     ? `Ajustado manualmente${dia.excecao.observacao ? `: ${dia.excecao.observacao}` : ''}`
     : dia.feriado
       ? `${dia.feriado} — clique para ajustar este dia`
-      : 'Clique para ajustar este dia';
+      : dia.status === 'sem_escala'
+        ? 'Escala deste mês ainda não gerada'
+        : 'Clique para ajustar este dia';
 
   return (
     <button
@@ -68,6 +73,7 @@ export function EscalaTable({ funcionarios, setores, ctx, segunda, onClicarDia }
   const datas = diasDaSemana(segunda);
   const hoje = paraISO(new Date());
   const resumos = funcionarios.map((f) => ({ f, resumo: resumirSemana(f, segunda, ctx) }));
+  const semEscala = resumos.some((r) => r.resumo.semEscala);
 
   // Cobertura por setor: quantos do setor trabalham em cada dia, contra o mínimo/máximo cadastrado.
   const grupos = [...setores.map((s) => ({ setor: s as Setor | null, id: s.id })), { setor: null, id: '' }].map((g) => ({
@@ -109,15 +115,17 @@ export function EscalaTable({ funcionarios, setores, ctx, segunda, onClicarDia }
                 </td>
                 {resumo.dias.map((dia) => (
                   <td key={dia.data} className="px-1 py-1.5 text-center">
-                    <Celula dia={dia} onClick={() => onClicarDia(f, dia)} />
+                    <Celula dia={dia} hoje={hoje} onClick={() => onClicarDia(f, dia)} />
                   </td>
                 ))}
                 <td className={`num px-4 py-2 text-right font-semibold ${temErro ? 'text-bad' : 'text-[var(--color-text)]'}`}>
-                  {formatarHoras(resumo.horasTotais)}
-                  <div className="text-xs font-normal text-[var(--color-text-soft)]">{resumo.diasTrabalhados} dias</div>
+                  {resumo.semEscala ? '—' : formatarHoras(resumo.horasTotais)}
+                  <div className="text-xs font-normal text-[var(--color-text-soft)]">{resumo.semEscala ? '' : `${resumo.diasTrabalhados} dias`}</div>
                 </td>
                 <td className="px-4 py-2 text-xs">
-                  {resumo.alertas.length === 0 ? (
+                  {resumo.semEscala ? (
+                    <span className="text-[var(--color-text-soft)]">Escala do mês não gerada</span>
+                  ) : resumo.alertas.length === 0 ? (
                     <span className="font-semibold text-good">✓ Dentro das regras</span>
                   ) : (
                     <ul className="space-y-0.5">
@@ -156,7 +164,7 @@ export function EscalaTable({ funcionarios, setores, ctx, segunda, onClicarDia }
                     )}
                   </td>
                   {g.contagem.map((n, i) => {
-                    const fora = g.setor !== null && (n < g.setor.minimo || (g.setor.maximo !== null && n > g.setor.maximo));
+                    const fora = !semEscala && g.setor !== null && (n < g.setor.minimo || (g.setor.maximo !== null && n > g.setor.maximo));
                     return (
                       <td
                         key={i}

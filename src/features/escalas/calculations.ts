@@ -12,6 +12,7 @@ export const PARAMETROS_PADRAO: EscalaParametros = {
   domingoFolgaMinimo: 1,
   diasSemExpediente: [0],
   diasSemFolga: [],
+  horariosDia: {},
 };
 
 export const NOMES_DIA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -65,14 +66,23 @@ export function diasDaSemana(segunda: Date): Date[] {
   return Array.from({ length: 7 }, (_, i) => somarDias(segunda, i));
 }
 
-export function horarioDoFuncionario(f: Funcionario, p: EscalaParametros): { inicio: string; fim: string } {
-  return { inicio: f.horarioInicio ?? p.horarioInicio, fim: f.horarioFim ?? p.horarioFim };
+/** Horário do dia: horário próprio do funcionário (se tiver) → horário específico do dia da semana (ex.: sábado) → horário geral. */
+export function horarioDoFuncionario(f: Funcionario, p: EscalaParametros, diaSemana?: number): { inicio: string; fim: string } {
+  if (f.horarioInicio || f.horarioFim) return { inicio: f.horarioInicio ?? p.horarioInicio, fim: f.horarioFim ?? p.horarioFim };
+  const doDia = diaSemana === undefined ? undefined : p.horariosDia[diaSemana];
+  return doDia ?? { inicio: p.horarioInicio, fim: p.horarioFim };
+}
+
+/** Mês (chave `yyyy-mm`) a que a semana de `d` pertence: o mês da quinta-feira dela. */
+export function chaveMesDaSemana(d: Date): string {
+  const quinta = somarDias(segundaDaSemana(d), 3);
+  return `${quinta.getFullYear()}-${String(quinta.getMonth() + 1).padStart(2, '0')}`;
 }
 
 /**
  * Resolve o que o funcionário faz em uma data. Ordem de prioridade:
  * ajuste manual do dia → afastamento (férias/atestado) → dia da semana sem expediente →
- * feriado fechado → folga fixa → trabalho.
+ * feriado fechado → folga (fixa se travada; senão a gerada pro mês) → trabalho.
  */
 export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala): DiaEscala {
   const p = ctx.parametros;
@@ -98,10 +108,16 @@ export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala
     if (afastamento) return semTrabalho('afastamento', afastamento.tipo);
     if (p.diasSemExpediente.includes(diaSemana)) return semTrabalho('fechado');
     if (feriado?.tratamento === 'fechado') return semTrabalho('feriado');
-    if (f.folgas.includes(diaSemana)) return semTrabalho('folga');
+    if (f.folgaTravada) {
+      if (f.folgas.includes(diaSemana)) return semTrabalho('folga');
+    } else if (!ctx.mesesGerados.has(chaveMesDaSemana(data))) {
+      return semTrabalho('sem_escala');
+    } else if (ctx.folgasGeradas.has(`${f.id}|${iso}`)) {
+      return semTrabalho('folga');
+    }
   }
 
-  const padrao = horarioDoFuncionario(f, p);
+  const padrao = horarioDoFuncionario(f, p, diaSemana);
   const inicio = excecao?.horarioInicio ?? padrao.inicio;
   const fim = excecao?.horarioFim ?? padrao.fim;
   return {
@@ -125,6 +141,8 @@ export interface ResumoSemana {
   horasTotais: number;
   diasTrabalhados: number;
   alertas: Alerta[];
+  /** Alguma folga da semana ainda não foi gerada (mês sem escala) — sem conferência. */
+  semEscala: boolean;
 }
 
 /** Confere a semana (segunda → domingo) de um funcionário contra as regras de Parametrização. */
@@ -134,6 +152,8 @@ export function resumirSemana(f: Funcionario, segunda: Date, ctx: ContextoEscala
   const trabalhados = dias.filter((d) => d.trabalha);
   const horasTotais = trabalhados.reduce((s, d) => s + d.horas, 0);
   const alertas: Alerta[] = [];
+  const semEscala = dias.some((d) => d.status === 'sem_escala');
+  if (semEscala) return { dias, horasTotais, diasTrabalhados: trabalhados.length, alertas, semEscala };
   const temAfastamento = dias.some((d) => d.status === 'afastamento');
 
   if (horasTotais > p.horasSemanais + 0.001)
@@ -169,5 +189,5 @@ export function resumirSemana(f: Funcionario, segunda: Date, ctx: ContextoEscala
       });
   }
 
-  return { dias, horasTotais, diasTrabalhados: trabalhados.length, alertas };
+  return { dias, horasTotais, diasTrabalhados: trabalhados.length, alertas, semEscala };
 }

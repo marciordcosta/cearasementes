@@ -12,6 +12,8 @@ export interface EscalaParametros {
   diasSemExpediente: number[];
   /** Dias da semana em que ninguém pode folgar — a conferência avisa se alguém folgar neles. */
   diasSemFolga: number[];
+  /** Horário diferente em certos dias da semana (chave 0-6), ex.: sábado mais curto. Dia sem entrada usa o horário geral. */
+  horariosDia: Record<number, { inicio: string; fim: string }>;
 }
 
 export interface Setor {
@@ -87,9 +89,13 @@ export interface ContextoEscala {
   excecoes: Excecao[];
   feriados: FeriadoSalvo[];
   afastamentos: Afastamento[];
+  /** Folgas geradas automaticamente: chave `funcionarioId|yyyy-mm-dd`. */
+  folgasGeradas: Set<string>;
+  /** Meses já gerados: chave `yyyy-mm` (mes 1-12), pelo mês da QUINTA-feira de cada semana. */
+  mesesGerados: Set<string>;
 }
 
-export type StatusDia = 'trabalho' | 'folga' | 'fechado' | 'feriado' | 'afastamento';
+export type StatusDia = 'trabalho' | 'folga' | 'fechado' | 'feriado' | 'afastamento' | 'sem_escala';
 
 export interface DiaEscala {
   data: string;

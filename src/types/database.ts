@@ -446,6 +446,7 @@ export interface Database {
           domingo_folga_minimo: number;
           dias_sem_expediente: number[];
           dias_sem_folga: number[];
+          horarios_dia: Record<string, { inicio: string; fim: string }>;
           atualizado_em: string;
         };
         Insert: Partial<Database['public']['Tables']['escala_parametros']['Row']>;
@@ -486,6 +487,18 @@ export interface Database {
         Row: { id: string; funcionario_id: string; tipo: 'ferias' | 'atestado' | 'outro'; data_inicio: string; data_fim: string; observacao: string; criado_em: string };
         Insert: Partial<Database['public']['Tables']['escala_afastamentos']['Row']> & { funcionario_id: string; tipo: 'ferias' | 'atestado' | 'outro'; data_inicio: string; data_fim: string };
         Update: Partial<Database['public']['Tables']['escala_afastamentos']['Row']>;
+        Relationships: [];
+      };
+      escala_folgas: {
+        Row: { id: string; funcionario_id: string; data: string };
+        Insert: { funcionario_id: string; data: string };
+        Update: Partial<Database['public']['Tables']['escala_folgas']['Row']>;
+        Relationships: [];
+      };
+      escala_geracoes: {
+        Row: { ano: number; mes: number; gerado_em: string };
+        Insert: { ano: number; mes: number; gerado_em?: string };
+        Update: Partial<Database['public']['Tables']['escala_geracoes']['Row']>;
         Relationships: [];
       };
       escala_excecoes: {

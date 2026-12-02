@@ -13,6 +13,8 @@ interface DiaModalProps {
   onSalvar: (input: ExcecaoInput) => void;
   /** Remove o ajuste e volta ao padrão do funcionário. */
   onRestaurar: (excecaoId: string) => void;
+  /** Abre a troca de folga com um colega do mesmo setor. */
+  onTrocar: () => void;
   onClose: () => void;
 }
 
@@ -20,7 +22,7 @@ const campoClasse = 'w-full rounded-md border border-[var(--color-line)] bg-[var
 const rotuloClasse = 'mb-1 block text-xs font-semibold text-[var(--color-text-soft)]';
 
 /** Ajuste de UM dia de UM funcionário (folga extra/trocada, horário diferente) sem mexer no padrão semanal dele. */
-export function DiaModal({ open, funcionario, dia, parametros, onSalvar, onRestaurar, onClose }: DiaModalProps) {
+export function DiaModal({ open, funcionario, dia, parametros, onSalvar, onRestaurar, onTrocar, onClose }: DiaModalProps) {
   const [tipo, setTipo] = useState<'folga' | 'trabalho'>('trabalho');
   const [inicio, setInicio] = useState('');
   const [fim, setFim] = useState('');
@@ -28,7 +30,7 @@ export function DiaModal({ open, funcionario, dia, parametros, onSalvar, onResta
 
   useEffect(() => {
     if (!open || !funcionario || !dia) return;
-    const padrao = horarioDoFuncionario(funcionario, parametros);
+    const padrao = horarioDoFuncionario(funcionario, parametros, dia.diaSemana);
     setTipo(dia.trabalha ? 'trabalho' : 'folga');
     setInicio(dia.inicio ?? padrao.inicio);
     setFim(dia.fim ?? padrao.fim);
@@ -37,7 +39,7 @@ export function DiaModal({ open, funcionario, dia, parametros, onSalvar, onResta
 
   if (!funcionario || !dia) return null;
   const dataFmt = deISO(dia.data).toLocaleDateString('pt-BR');
-  const padrao = horarioDoFuncionario(funcionario, parametros);
+  const padrao = horarioDoFuncionario(funcionario, parametros, dia.diaSemana);
   const igualAoPadrao = tipo === 'trabalho' && inicio === padrao.inicio && fim === padrao.fim;
 
   return (
@@ -53,6 +55,9 @@ export function DiaModal({ open, funcionario, dia, parametros, onSalvar, onResta
               Voltar ao padrão
             </Button>
           )}
+          <Button onClick={onTrocar} title="Trocar folga com um colega do mesmo setor">
+            Trocar folga…
+          </Button>
           <Button onClick={onClose}>Cancelar</Button>
           <Button
             variant="primary"

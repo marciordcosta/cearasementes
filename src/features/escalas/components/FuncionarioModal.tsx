@@ -23,7 +23,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, onSal
   const [cargo, setCargo] = useState('');
   const [setorId, setSetorId] = useState('');
   const [folgaTravada, setFolgaTravada] = useState(false);
-  const [folgas, setFolgas] = useState<number[]>([6, 0]);
+  const [folgas, setFolgas] = useState<number[]>([]);
   const [horarioProprio, setHorarioProprio] = useState(false);
   const [inicio, setInicio] = useState(parametros.horarioInicio);
   const [fim, setFim] = useState(parametros.horarioFim);
@@ -34,14 +34,14 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, onSal
     setCargo(funcionario?.cargo ?? '');
     setSetorId(funcionario?.setorId ?? '');
     setFolgaTravada(funcionario?.folgaTravada ?? false);
-    setFolgas(funcionario?.folgas ?? [6, 0]);
+    setFolgas(funcionario?.folgaTravada ? funcionario.folgas : []);
     setHorarioProprio(!!(funcionario?.horarioInicio || funcionario?.horarioFim));
     setInicio(funcionario?.horarioInicio ?? parametros.horarioInicio);
     setFim(funcionario?.horarioFim ?? parametros.horarioFim);
   }, [open, funcionario, parametros]);
 
   const folgasEsperadas = 7 - parametros.diasTrabalhoSemana;
-  const folgasDiferentes = folgas.length !== folgasEsperadas;
+  const folgasDiferentes = folgaTravada && folgas.length !== folgasEsperadas;
 
   function alternarFolga(dia: number) {
     setFolgas((atual) => (atual.includes(dia) ? atual.filter((d) => d !== dia) : [...atual, dia]));
@@ -54,7 +54,8 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, onSal
       cargo: cargo.trim(),
       setorId: setorId || null,
       folgaTravada,
-      folgas: [...folgas].sort((a, b) => a - b),
+      // Sem folga travada, os dias de folga são sorteados pelo gerador — nada fixo no cadastro.
+      folgas: folgaTravada ? [...folgas].sort((a, b) => a - b) : [],
       horarioInicio: horarioProprio ? inicio : null,
       horarioFim: horarioProprio ? fim : null,
     });
@@ -97,35 +98,37 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, onSal
             </select>
           </div>
         </div>
-        <div>
-          <label className={rotuloClasse}>Dias de folga fixos na semana</label>
-          <div className="flex flex-wrap gap-1.5">
-            {ORDEM_DIAS.map((dia) => {
-              const marcado = folgas.includes(dia);
-              return (
-                <button
-                  key={dia}
-                  type="button"
-                  onClick={() => alternarFolga(dia)}
-                  className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
-                    marcado ? 'border-[var(--color-navy)] bg-[var(--color-navy)] text-white' : 'border-[var(--color-line)] text-[var(--color-text-soft)] hover:bg-[var(--color-line)]/40'
-                  }`}
-                >
-                  {NOMES_DIA_CURTO[dia]}
-                </button>
-              );
-            })}
-          </div>
-          {folgasDiferentes && (
-            <p className="mt-1 text-xs text-bad">
-              As regras pedem {folgasEsperadas} folga{folgasEsperadas === 1 ? '' : 's'} por semana ({parametros.diasTrabalhoSemana} dias de trabalho).
-            </p>
-          )}
-        </div>
         <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
           <input type="checkbox" checked={folgaTravada} onChange={(e) => setFolgaTravada(e.target.checked)} className="accent-[var(--color-navy)]" />
-          Folga travada (o gerador automático nunca muda os dias de folga dele)
+          Folga fixa (travada) — senão o sistema sorteia as folgas todo mês
         </label>
+        {folgaTravada && (
+          <div>
+            <label className={rotuloClasse}>Dias de folga fixos</label>
+            <div className="flex flex-wrap gap-1.5">
+              {ORDEM_DIAS.map((dia) => {
+                const marcado = folgas.includes(dia);
+                return (
+                  <button
+                    key={dia}
+                    type="button"
+                    onClick={() => alternarFolga(dia)}
+                    className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
+                      marcado ? 'border-[var(--color-navy)] bg-[var(--color-navy)] text-white' : 'border-[var(--color-line)] text-[var(--color-text-soft)] hover:bg-[var(--color-line)]/40'
+                    }`}
+                  >
+                    {NOMES_DIA_CURTO[dia]}
+                  </button>
+                );
+              })}
+            </div>
+            {folgasDiferentes && (
+              <p className="mt-1 text-xs text-bad">
+                As regras pedem {folgasEsperadas} folga{folgasEsperadas === 1 ? '' : 's'} por semana ({parametros.diasTrabalhoSemana} dias de trabalho).
+              </p>
+            )}
+          </div>
+        )}
         <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
           <input type="checkbox" checked={horarioProprio} onChange={(e) => setHorarioProprio(e.target.checked)} className="accent-[var(--color-navy)]" />
           Horário próprio (senão usa {parametros.horarioInicio}–{parametros.horarioFim} das regras)

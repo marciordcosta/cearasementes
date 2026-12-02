@@ -32,7 +32,13 @@ export function FuncionariosTable({ funcionarios, parametros, setores, onToggleA
               <td className="px-4 py-2 font-semibold text-[var(--color-text)]">{f.nome}</td>
               <td className="px-4 py-2 text-[var(--color-text-soft)]">{f.cargo || '—'}</td>
               <td className="px-4 py-2 text-[var(--color-text-soft)]">{setores.find((x) => x.id === f.setorId)?.nome ?? '—'}</td>
-              <td className="px-4 py-2 text-[var(--color-text-soft)]">{f.folgas.map((d) => NOMES_DIA_CURTO[d]).join(', ') || '—'}{f.folgaTravada && <span title="Folga travada"> 🔒</span>}</td>
+              <td className="px-4 py-2 text-[var(--color-text-soft)]">{f.folgaTravada ? (
+                  <>
+                    {f.folgas.map((d) => NOMES_DIA_CURTO[d]).join(', ') || '—'} <span title="Folga travada">🔒</span>
+                  </>
+                ) : (
+                  'Automática'
+                )}</td>
               <td className="num px-4 py-2 text-[var(--color-text-soft)]">
                 {f.horarioInicio || f.horarioFim ? `${f.horarioInicio ?? parametros.horarioInicio}–${f.horarioFim ?? parametros.horarioFim}` : 'Padrão'}
               </td>
