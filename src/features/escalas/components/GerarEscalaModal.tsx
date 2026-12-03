@@ -121,7 +121,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx, mesesGerado
                         <div className="num font-normal">{String(d.getDate()).padStart(2, '0')}</div>
                       </th>
                     ))}
-                    <th className="px-3 py-2 text-right font-medium">Horas</th>
+                    <th className="whitespace-nowrap px-3 py-2 text-right font-medium">Média semanal</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -149,7 +149,12 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx, mesesGerado
                           </td>
                         );
                       })}
-                      <td className="num px-3 py-1.5 text-right font-semibold text-[var(--color-text)]">{formatarHoras(resultado.horasPorFuncionario.get(f.id) ?? 0)}</td>
+                      <td
+                        title={`Total do período: ${formatarHoras(resultado.horasPorFuncionario.get(f.id) ?? 0)} em ${resultado.semanas.length} semanas`}
+                        className="num px-3 py-1.5 text-right font-semibold text-[var(--color-text)]"
+                      >
+                        {formatarHoras((resultado.horasPorFuncionario.get(f.id) ?? 0) / resultado.semanas.length)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
