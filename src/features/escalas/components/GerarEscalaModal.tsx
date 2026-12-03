@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { diaDoFuncionario, formatarHoras, NOMES_DIA_CURTO, paraISO } from '../calculations';
-import { formatarDataCurta, gerarEscalaMes, type ResultadoGeracao } from '../gerador';
+import { diaDoFuncionario, formatarHoras, NOMES_DIA_CURTO, paraISO, somarDias } from '../calculations';
+import { formatarDataCurta, gerarEscalaMes, semanasDoMes, type ResultadoGeracao } from '../gerador';
 import type { ContextoEscala, Funcionario, Setor } from '../types';
 
 interface GerarEscalaModalProps {
@@ -31,10 +31,15 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx, mesesGerado
   const ativos = useMemo(() => funcionarios.filter((f) => f.ativo), [funcionarios]);
   const [ano, mes1] = mes.split('-').map(Number);
   const jaGerado = mesesGerados.has(mes);
+  // Mês que já tem escala: tudo até hoje é dia cumprido e não muda. Mês nunca gerado: sorteia inteiro.
+  const hoje = paraISO(new Date());
+  const congeladoAte = jaGerado ? hoje : null;
+  const ultimaSemana = ano && mes1 ? semanasDoMes(ano, mes1 - 1).at(-1) : undefined;
+  const mesCumprido = jaGerado && !!ultimaSemana && paraISO(somarDias(ultimaSemana, 6)) <= hoje;
 
   function gerar() {
-    if (!ano || !mes1) return;
-    setResultado(gerarEscalaMes(ano, mes1 - 1, ativos, setores, ctx));
+    if (!ano || !mes1 || mesCumprido) return;
+    setResultado(gerarEscalaMes(ano, mes1 - 1, ativos, setores, ctx, congeladoAte));
   }
 
   async function aplicar() {
@@ -52,9 +57,13 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx, mesesGerado
   const ctxPrevia: ContextoEscala | null = resultado
     ? {
         ...ctx,
-        excecoes: [],
-        folgasGeradas: new Set(resultado.folgas.map((f) => `${f.funcionarioId}|${f.data}`)),
-        mesesGerados: new Set([mes]),
+        // Dias cumpridos continuam como estão; dali pra frente vale só o sorteio novo.
+        excecoes: ctx.excecoes.filter((e) => resultado.congeladoAte !== null && e.data <= resultado.congeladoAte),
+        folgasGeradas: new Set([
+          ...[...ctx.folgasGeradas].filter((k) => resultado.congeladoAte !== null && k.split('|')[1] <= resultado.congeladoAte),
+          ...resultado.folgas.map((f) => `${f.funcionarioId}|${f.data}`),
+        ]),
+        mesesGerados: new Set([...ctx.mesesGerados, mes]),
       }
     : null;
   const datas = resultado ? resultado.semanas.flatMap((s) => Array.from({ length: 7 }, (_, i) => new Date(s.getFullYear(), s.getMonth(), s.getDate() + i))) : [];
@@ -80,7 +89,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx, mesesGerado
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           <input type="month" value={mes} onChange={(e) => (setMes(e.target.value), setResultado(null))} className={campoClasse} />
-          <Button variant="action" onClick={gerar} disabled={ativos.length === 0}>
+          <Button variant="action" onClick={gerar} disabled={ativos.length === 0 || mesCumprido}>
             {resultado ? 'Gerar' : 'Gerar prévia'}
           </Button>
           <p className="text-xs text-[var(--color-text-soft)]">
@@ -88,9 +97,15 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx, mesesGerado
           </p>
         </div>
 
-        {jaGerado && (
+        {mesCumprido && (
+          <p className="rounded-md border border-[var(--color-line)] bg-[var(--color-page)] p-2.5 text-xs text-[var(--color-text-soft)]">
+            Este mês já foi todo cumprido — não dá pra gerar de novo. Correções só pela Parametrização → Ajustes de dia.
+          </p>
+        )}
+
+        {jaGerado && !mesCumprido && (
           <p className="rounded-md border border-warn/40 bg-warn-soft p-2.5 text-xs text-warn">
-            Este mês já tem escala gerada. Aplicar uma nova <strong>substitui</strong> as folgas e apaga os ajustes manuais de dia do período.
+            Este mês já tem escala gerada. Os dias <strong>até hoje não mudam</strong>; de amanhã em diante, aplicar uma nova substitui as folgas e apaga ajustes e trocas.
           </p>
         )}
 
@@ -143,7 +158,10 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx, mesesGerado
                         const letra = dia.trabalha ? '' : dia.status === 'folga' ? 'F' : dia.status === 'afastamento' ? 'A' : '–';
                         return (
                           <td key={paraISO(d)} className="px-0.5 py-1">
-                            <div title={dia.feriado ?? undefined} className={`mx-auto flex h-6 w-6 items-center justify-center rounded font-semibold ${classe}`}>
+                            <div
+                              title={dia.feriado ?? undefined}
+                              className={`mx-auto flex h-6 w-6 items-center justify-center rounded font-semibold ${classe} ${resultado.congeladoAte && dia.data <= resultado.congeladoAte ? 'opacity-40' : ''}`}
+                            >
                               {letra}
                             </div>
                           </td>

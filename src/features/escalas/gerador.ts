@@ -1,4 +1,4 @@
-import { deISO, diasDaSemana, horarioDoFuncionario, horasLiquidas, NOMES_DIA_CURTO, paraISO, segundaDaSemana, somarDias } from './calculations';
+import { deISO, diaDoFuncionario, diasDaSemana, horarioDoFuncionario, horasLiquidas, NOMES_DIA_CURTO, paraISO, segundaDaSemana, somarDias } from './calculations';
 import { feriadoDaData } from './feriados';
 import type { ContextoEscala, Funcionario, Setor } from './types';
 
@@ -13,6 +13,8 @@ export interface ResultadoGeracao {
   /** Segundas-feiras das semanas do mês (a semana pertence ao mês da quinta-feira dela). */
   semanas: Date[];
   folgas: FolgaGerada[];
+  /** Até essa data (inclusive) nada foi mexido: dias já cumpridos de um mês que já tinha escala. */
+  congeladoAte: string | null;
   /** Problemas que o sorteio não conseguiu evitar (setor abaixo do mínimo etc.). */
   avisos: string[];
   /** Horas líquidas totais do mês por funcionário — pra conferir se ficaram equilibradas. */
@@ -52,24 +54,22 @@ interface Tentativa {
  * da folga de uma semana pra outra, folgas coladas, e equilibrar as horas do mês entre todos.
  * Faz várias tentativas aleatórias e fica com a de menor custo.
  */
-export function gerarEscalaMes(ano: number, mes0: number, funcionarios: Funcionario[], setores: Setor[], ctx: ContextoEscala, tentativas = 200): ResultadoGeracao {
-  const p = ctx.parametros;
+export function gerarEscalaMes(ano: number, mes0: number, funcionarios: Funcionario[], setores: Setor[], ctx: ContextoEscala, congeladoAte: string | null = null, tentativas = 200): ResultadoGeracao {
   const semanas = semanasDoMes(ano, mes0);
   const ativos = funcionarios.filter((f) => f.ativo);
   const setorPorId = new Map(setores.map((s) => [s.id, s]));
 
   let melhor: Tentativa | null = null;
   for (let t = 0; t < tentativas; t++) {
-    const tentativa = executarTentativa(semanas, ativos, setorPorId, ctx);
+    const tentativa = executarTentativa(semanas, ativos, setorPorId, ctx, congeladoAte);
     if (!melhor || tentativa.custo < melhor.custo) melhor = tentativa;
     if (melhor.custo < 1) break;
   }
   const escolhida = melhor ?? { custo: 0, folgas: [], avisos: [], horas: new Map() };
-  void p;
-  return { ano, mes0, semanas, folgas: escolhida.folgas, avisos: escolhida.avisos, horasPorFuncionario: escolhida.horas };
+  return { ano, mes0, semanas, congeladoAte, folgas: escolhida.folgas, avisos: escolhida.avisos, horasPorFuncionario: escolhida.horas };
 }
 
-function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: Map<string, Setor>, ctx: ContextoEscala): Tentativa {
+function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: Map<string, Setor>, ctx: ContextoEscala, congeladoAte: string | null): Tentativa {
   const p = ctx.parametros;
   const folgas: FolgaGerada[] = [];
   const avisos: string[] = [];
@@ -93,6 +93,10 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
     const disponivel = (f: Funcionario, i: number) =>
       aberto[i] && !ctx.afastamentos.some((a) => a.funcionarioId === f.id && isos[i] >= a.dataInicio && isos[i] <= a.dataFim);
 
+    // Dias já cumpridos: valem como estão na escala atual (inclusive ajustes e faltas), o sorteio não mexe neles.
+    const fixo = isos.map((s) => congeladoAte !== null && s <= congeladoAte);
+    const cumprido = (f: Funcionario, i: number) => diaDoFuncionario(f, datas[i], ctx);
+
     // Quantos de cada setor estão trabalhando em cada dia (começa com todo mundo disponível; as folgas vão tirando).
     const contagem = new Map<string, number[]>();
     const chaveSetor = (f: Funcionario) => f.setorId ?? '';
@@ -100,12 +104,12 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
       const c = contagem.get(chaveSetor(f)) ?? [0, 0, 0, 0, 0, 0, 0];
       datas.forEach((_, i) => {
         const folgaFixa = f.folgaTravada && f.folgas.includes(datas[i].getDay());
-        if (disponivel(f, i) && !folgaFixa) c[i]++;
+        if (fixo[i] ? cumprido(f, i).trabalha : disponivel(f, i) && !folgaFixa) c[i]++;
       });
       contagem.set(chaveSetor(f), c);
     });
 
-    const folgaDoDia = (f: Funcionario) => datas.map((d, i) => !disponivel(f, i) || (f.folgaTravada && f.folgas.includes(d.getDay())));
+    const folgaDoDia = (f: Funcionario) => datas.map((d, i) => (fixo[i] ? !cumprido(f, i).trabalha : !disponivel(f, i) || (f.folgaTravada && f.folgas.includes(d.getDay()))));
     const semanaFolgas = new Map<string, Set<number>>();
     const mediaHoras = [...horas.values()].reduce((a, b) => a + b, 0) / Math.max(1, ativos.length);
 
@@ -114,8 +118,9 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
     for (const f of livres) {
       const disp = datas.map((_, i) => disponivel(f, i));
       const nDisp = disp.filter(Boolean).length;
-      const k = Math.max(0, nDisp - p.diasTrabalhoSemana);
-      const candidatos = datas.map((_, i) => i).filter((i) => disp[i] && !p.diasSemFolga.includes(datas[i].getDay()));
+      const jaFolgou = datas.filter((_, i) => fixo[i] && disp[i] && cumprido(f, i).status === 'folga').length;
+      const k = Math.max(0, nDisp - p.diasTrabalhoSemana - jaFolgou);
+      const candidatos = datas.map((_, i) => i).filter((i) => !fixo[i] && disp[i] && !p.diasSemFolga.includes(datas[i].getDay()));
       const escolher = Math.min(k, candidatos.length);
       if (escolher < k) avisos.push(`${f.nome}: semana de ${paraISO(segunda).split('-').reverse().slice(0, 2).join('/')} sem dias livres suficientes pra todas as folgas (dias "sem folga").`);
 
@@ -123,7 +128,8 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
       const cont = contagem.get(chaveSetor(f))!;
       const ult = ultima.get(f.id) ?? new Set<number>();
       const usoF = uso.get(f.id)!;
-      const horasDia = datas.map((d) => {
+      const horasDia = datas.map((d, i) => {
+        if (fixo[i]) return cumprido(f, i).horas;
         const h = horarioDoFuncionario(f, p, d.getDay());
         return horasLiquidas(h.inicio, h.fim, p.pausaMinutos);
       });
@@ -177,7 +183,8 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
       let total = 0;
       datas.forEach((d, i) => {
         const folgouGerada = dias?.has(d.getDay()) && !off[i];
-        if (!off[i] && !folgouGerada) {
+        if (fixo[i]) total += cumprido(f, i).horas;
+        else if (!off[i] && !folgouGerada) {
           const h = horarioDoFuncionario(f, p, d.getDay());
           total += horasLiquidas(h.inicio, h.fim, p.pausaMinutos);
         }
@@ -189,7 +196,7 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
       const setor = setorPorId.get(setorId);
       if (!setor) continue;
       cont.forEach((n, i) => {
-        if (!aberto[i]) return;
+        if (!aberto[i] || fixo[i]) return;
         const dataFmt = `${NOMES_DIA_CURTO[datas[i].getDay()]} ${String(datas[i].getDate()).padStart(2, '0')}/${String(datas[i].getMonth() + 1).padStart(2, '0')}`;
         if (n < setor.minimo) {
           avisos.push(`${setor.nome} — ${dataFmt}: ${n} presente(s), mínimo ${setor.minimo}.`);

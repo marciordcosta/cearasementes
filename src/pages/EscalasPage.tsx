@@ -31,7 +31,7 @@ import {
   type ExcecaoInput,
   type FuncionarioInput,
 } from '@/features/escalas/api';
-import { chaveMesDaSemana, PARAMETROS_PADRAO, paraISO, segundaDaSemana, somarDias } from '@/features/escalas/calculations';
+import { chaveMesDaSemana, deISO, PARAMETROS_PADRAO, paraISO, segundaDaSemana, somarDias } from '@/features/escalas/calculations';
 import { GerarEscalaModal } from '@/features/escalas/components/GerarEscalaModal';
 import { TrocaModal } from '@/features/escalas/components/TrocaModal';
 import type { ResultadoGeracao } from '@/features/escalas/gerador';
@@ -45,6 +45,8 @@ import { FuncionariosTable } from '@/features/escalas/components/FuncionariosTab
 import { ParametrosPanel } from '@/features/escalas/components/ParametrosPanel';
 import { SetoresPanel } from '@/features/escalas/components/SetoresPanel';
 import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario, Setor } from '@/features/escalas/types';
+import { ehAdministrador } from '@/features/auth/allowedEmails';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { mensagemDeErro } from '@/lib/errors';
 
 function formatarSemana(segunda: Date): string {
@@ -55,6 +57,8 @@ function formatarSemana(segunda: Date): string {
 
 export function EscalasPage() {
   const queryClient = useQueryClient();
+  const { session } = useAuth();
+  const admin = ehAdministrador(session?.user.email);
   const { data: parametros = PARAMETROS_PADRAO } = useQuery({ queryKey: ['escalas', 'parametros'], queryFn: fetchEscalaParametros });
   const { data: funcionarios = [] } = useQuery({ queryKey: ['escalas', 'funcionarios'], queryFn: fetchFuncionarios });
   const { data: excecoes = [] } = useQuery({ queryKey: ['escalas', 'excecoes'], queryFn: fetchExcecoes });
@@ -94,9 +98,11 @@ export function EscalasPage() {
 
   async function onAplicarGeracao(r: ResultadoGeracao) {
     const inicio = r.semanas[0];
+    // Em mês já cumprido em parte, só apaga/grava de amanhã em diante.
+    const aPartirDe = r.congeladoAte ? paraISO(somarDias(deISO(r.congeladoAte), 1)) : paraISO(inicio);
     const fim = somarDias(r.semanas[r.semanas.length - 1], 6);
     try {
-      await aplicarGeracao({ ano: r.ano, mes: r.mes0 + 1, inicio: paraISO(inicio), fim: paraISO(fim), folgas: r.folgas });
+      await aplicarGeracao({ ano: r.ano, mes: r.mes0 + 1, inicio: aPartirDe > paraISO(inicio) ? aPartirDe : paraISO(inicio), fim: paraISO(fim), folgas: r.folgas });
       invalidar();
       setGerarAberto(false);
       setSegunda(inicio);
@@ -153,16 +159,18 @@ export function EscalasPage() {
     <AppShell
       topbarNavy
       title="Escalas de Trabalho"
-      mostrarParametrizacao
+      mostrarParametrizacao={admin}
       onAbrirParametrizacao={() => setMostrarConfiguracao(true)}
       actions={
         <div className="flex gap-2">
           <Button variant="navy" onClick={() => setSegunda(segundaDaSemana(new Date()))}>
             Hoje
           </Button>
-          <Button variant="navy" onClick={() => setGerarAberto(true)}>
-            Gerar escala
-          </Button>
+          {admin && (
+            <Button variant="navy" onClick={() => setGerarAberto(true)}>
+              Gerar escala
+            </Button>
+          )}
         </div>
       }
     >
@@ -199,9 +207,11 @@ export function EscalasPage() {
         {semanaSemEscala && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-warn/40 bg-warn-soft p-3 text-sm text-warn">
             <span>A escala de {mesSemana}/{anoSemana} ainda não foi gerada — as folgas são montadas pelo sistema.</span>
-            <Button variant="primary" onClick={() => setGerarAberto(true)}>
-              Gerar escala
-            </Button>
+            {admin && (
+              <Button variant="primary" onClick={() => setGerarAberto(true)}>
+                Gerar escala
+              </Button>
+            )}
           </div>
         )}
 
@@ -214,7 +224,7 @@ export function EscalasPage() {
         />
       </div>
 
-      <Modal open={mostrarConfiguracao} title="Parametrização — Escalas de Trabalho" onClose={() => setMostrarConfiguracao(false)} widthClassName="max-w-[95vw]">
+      <Modal open={admin && mostrarConfiguracao} title="Parametrização — Escalas de Trabalho" onClose={() => setMostrarConfiguracao(false)} widthClassName="max-w-[95vw]">
         <div className="space-y-5">
           <TabToggle
             value={abaConfig}
@@ -301,6 +311,8 @@ export function EscalasPage() {
         open={diaEditando !== null}
         funcionario={diaEditando?.funcionario ?? null}
         dia={diaEditando?.dia ?? null}
+        admin={admin}
+        parametros={parametros}
         onSalvar={onSalvarDia}
         onTrocar={() => {
           setTrocando(diaEditando);
@@ -342,7 +354,7 @@ export function EscalasPage() {
       </Modal>
 
       <GerarEscalaModal
-        open={gerarAberto}
+        open={admin && gerarAberto}
         funcionarios={funcionarios}
         setores={setores}
         ctx={ctx}

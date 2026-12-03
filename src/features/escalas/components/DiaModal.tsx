@@ -1,13 +1,17 @@
+import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { deISO, formatarHoras, NOMES_DIA, paraISO } from '../calculations';
+import { deISO, formatarHoras, horarioDoFuncionario, NOMES_DIA, paraISO } from '../calculations';
 import type { ExcecaoInput } from '../api';
-import type { DiaEscala, Funcionario } from '../types';
+import type { DiaEscala, EscalaParametros, Funcionario } from '../types';
 
 interface DiaModalProps {
   open: boolean;
   funcionario: Funcionario | null;
   dia: DiaEscala | null;
+  /** Administrador também altera a escala (folga/trabalho/horário) direto por aqui. */
+  admin: boolean;
+  parametros: EscalaParametros;
   /** Registra uma falta nesse dia (só dias de trabalho, de hoje pra trás). */
   onSalvar: (input: ExcecaoInput) => void;
   /** Desfaz a falta registrada. */
@@ -17,11 +21,68 @@ interface DiaModalProps {
   onClose: () => void;
 }
 
+const campoClasse = 'w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]';
+
+/** Só administrador: muda o dia (folga ou trabalho com o horário que quiser), inclusive dias já cumpridos. */
+function AlterarDia({ funcionario, dia, parametros, onSalvar, onRestaurar }: { funcionario: Funcionario; dia: DiaEscala; parametros: EscalaParametros; onSalvar: (i: ExcecaoInput) => void; onRestaurar: (id: string) => void }) {
+  const padrao = horarioDoFuncionario(funcionario, parametros, dia.diaSemana);
+  const [tipo, setTipo] = useState<'trabalho' | 'folga'>(dia.trabalha ? 'trabalho' : 'folga');
+  const [inicio, setInicio] = useState(dia.inicio ?? padrao.inicio);
+  const [fim, setFim] = useState(dia.fim ?? padrao.fim);
+  const [observacao, setObservacao] = useState(dia.excecao?.observacao ?? '');
+  const personalizado = inicio !== padrao.inicio || fim !== padrao.fim;
+
+  return (
+    <div className="space-y-2 border-t border-[var(--color-line)] pt-3">
+      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-soft)]">Alterar a escala (administrador)</p>
+      <div className="flex gap-2">
+        {(['trabalho', 'folga'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTipo(t)}
+            className={`flex-1 rounded-md border px-3 py-1.5 text-sm font-semibold transition ${
+              tipo === t ? 'border-[var(--color-navy)] bg-[var(--color-navy)] text-white' : 'border-[var(--color-line)] text-[var(--color-text-soft)] hover:bg-[var(--color-line)]/40'
+            }`}
+          >
+            {t === 'trabalho' ? 'Trabalha' : 'Folga'}
+          </button>
+        ))}
+      </div>
+      {tipo === 'trabalho' && (
+        <div className="grid grid-cols-2 gap-2">
+          <input type="time" value={inicio} onChange={(e) => setInicio(e.target.value)} className={campoClasse} title="Início" />
+          <input type="time" value={fim} onChange={(e) => setFim(e.target.value)} className={campoClasse} title="Fim" />
+        </div>
+      )}
+      <input value={observacao} onChange={(e) => setObservacao(e.target.value)} placeholder="Observação (opcional)" className={campoClasse} />
+      <div className="flex justify-end gap-2">
+        {dia.excecao && <Button onClick={() => onRestaurar(dia.excecao!.id)}>Voltar ao padrão</Button>}
+        <Button
+          variant="primary"
+          onClick={() =>
+            onSalvar({
+              funcionarioId: funcionario.id,
+              data: dia.data,
+              tipo,
+              horarioInicio: tipo === 'trabalho' && personalizado ? inicio : null,
+              horarioFim: tipo === 'trabalho' && personalizado ? fim : null,
+              observacao: observacao.trim(),
+            })
+          }
+        >
+          Salvar alteração
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Tela que os operadores veem ao clicar num dia da escala: só dá pra TROCAR folga ou registrar FALTA.
- * Ajustar horário, folga ou qualquer outra coisa do dia fica na Parametrização ("Ajustes de dia").
+ * Tela ao clicar num dia da escala. Operador: só TROCAR folga ou registrar FALTA.
+ * Administrador: além disso, altera o próprio dia.
  */
-export function DiaModal({ open, funcionario, dia, onSalvar, onRestaurar, onTrocar, onClose }: DiaModalProps) {
+export function DiaModal({ open, funcionario, dia, admin, parametros, onSalvar, onRestaurar, onTrocar, onClose }: DiaModalProps) {
   if (!funcionario || !dia) return null;
   const hoje = paraISO(new Date());
   const data = deISO(dia.data);
@@ -66,7 +127,7 @@ export function DiaModal({ open, funcionario, dia, onSalvar, onRestaurar, onTroc
             </Button>
           )}
         </div>
-        <p className="text-xs text-[var(--color-text-soft)]">Pra ajustar horário ou o dia em si, use a engrenagem (Parametrização) → Ajustes de dia.</p>
+        {admin && <AlterarDia key={`${funcionario.id}-${dia.data}`} funcionario={funcionario} dia={dia} parametros={parametros} onSalvar={onSalvar} onRestaurar={onRestaurar} />}
       </div>
     </Modal>
   );
