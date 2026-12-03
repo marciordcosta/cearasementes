@@ -1,4 +1,4 @@
-import { deISO, diaDoFuncionario, diasDaSemana, horarioDoFuncionario, horasLiquidas, NOMES_DIA_CURTO, paraISO, segundaDaSemana, somarDias } from './calculations';
+import { deISO, diaDoFuncionario, diasDaSemana, horarioDoFuncionario, horasLiquidas, pausaDoDia, NOMES_DIA_CURTO, paraISO, segundaDaSemana, somarDias } from './calculations';
 import { feriadoDaData } from './feriados';
 import type { ContextoEscala, Funcionario, Setor } from './types';
 
@@ -131,7 +131,7 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
       const horasDia = datas.map((d, i) => {
         if (fixo[i]) return cumprido(f, i).horas;
         const h = horarioDoFuncionario(f, p, d.getDay());
-        return horasLiquidas(h.inicio, h.fim, p.pausaMinutos);
+        return horasLiquidas(h.inicio, h.fim, pausaDoDia(f, p, d.getDay()));
       });
       const base = folgaDoDia(f);
 
@@ -186,7 +186,7 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
         if (fixo[i]) total += cumprido(f, i).horas;
         else if (!off[i] && !folgouGerada) {
           const h = horarioDoFuncionario(f, p, d.getDay());
-          total += horasLiquidas(h.inicio, h.fim, p.pausaMinutos);
+          total += horasLiquidas(h.inicio, h.fim, pausaDoDia(f, p, d.getDay()));
         }
       });
       horas.set(f.id, (horas.get(f.id) ?? 0) + total);

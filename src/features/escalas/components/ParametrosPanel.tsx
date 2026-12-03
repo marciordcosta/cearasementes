@@ -44,10 +44,14 @@ export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) 
   const horasDosDias = ORDEM_DIAS.filter((d) => !form.diasSemExpediente.includes(d))
     .map((d) => {
       const h = form.horariosDia[d] ?? { inicio: form.horarioInicio, fim: form.horarioFim };
-      return horasLiquidas(h.inicio, h.fim, form.pausaMinutos);
+      return horasLiquidas(h.inicio, h.fim, form.horariosDia[d]?.pausaMinutos ?? form.pausaMinutos);
     })
     .sort((a, b) => b - a);
   const horasSemana = horasDosDias.slice(0, form.diasTrabalhoSemana).reduce((s, h) => s + h, 0);
+  function alterarPausaDia(dia: number, minutos: number) {
+    const atual = form.horariosDia[dia];
+    if (atual) setForm({ ...form, horariosDia: { ...form.horariosDia, [dia]: { ...atual, pausaMinutos: minutos } } });
+  }
   function alterarHorarioDia(dia: number, campo: 'inicio' | 'fim' | null, valor?: string) {
     const novo = { ...form.horariosDia };
     if (campo === null) delete novo[dia];
@@ -96,7 +100,7 @@ export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) 
         </div>
         <div className="space-y-2 border-t border-[var(--color-line)] pt-3">
           <label className={rotuloClasse}>Horário diferente em algum dia da semana (ex.: sábado mais curto)</label>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
             {ORDEM_DIAS.filter((d) => !form.diasSemExpediente.includes(d)).map((d) => {
               const h = form.horariosDia[d];
               return (
@@ -110,6 +114,15 @@ export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) 
                       <input type="time" value={h.inicio} onChange={(e) => alterarHorarioDia(d, 'inicio', e.target.value)} className={campoClasse} />
                       <span className="text-xs text-[var(--color-text-soft)]">às</span>
                       <input type="time" value={h.fim} onChange={(e) => alterarHorarioDia(d, 'fim', e.target.value)} className={campoClasse} />
+                      <span className="whitespace-nowrap text-xs text-[var(--color-text-soft)]">pausa (min)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="5"
+                        value={h.pausaMinutos ?? form.pausaMinutos}
+                        onChange={(e) => alterarPausaDia(d, parseInt(e.target.value) || 0)}
+                        className={`num ${campoClasse} !w-20`}
+                      />
                     </>
                   ) : (
                     <span className="text-xs text-[var(--color-text-soft)]">horário geral</span>

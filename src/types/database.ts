@@ -446,7 +446,7 @@ export interface Database {
           domingo_folga_minimo: number;
           dias_sem_expediente: number[];
           dias_sem_folga: number[];
-          horarios_dia: Record<string, { inicio: string; fim: string }>;
+          horarios_dia: Record<string, { inicio: string; fim: string; pausaMinutos?: number }>;
           atualizado_em: string;
         };
         Insert: Partial<Database['public']['Tables']['escala_parametros']['Row']>;

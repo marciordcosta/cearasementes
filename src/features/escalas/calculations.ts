@@ -79,6 +79,12 @@ export function chaveMesDaSemana(d: Date): string {
   return `${quinta.getFullYear()}-${String(quinta.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/** Pausa do dia: a específica do dia da semana (ex.: sábado sem intervalo), senão a geral. Quem tem horário próprio usa a geral. */
+export function pausaDoDia(f: Funcionario, p: EscalaParametros, diaSemana: number): number {
+  if (f.horarioInicio || f.horarioFim) return p.pausaMinutos;
+  return p.horariosDia[diaSemana]?.pausaMinutos ?? p.pausaMinutos;
+}
+
 /**
  * Resolve o que o funcionário faz em uma data. Ordem de prioridade:
  * ajuste manual do dia → afastamento (férias/atestado) → dia da semana sem expediente →
@@ -127,7 +133,7 @@ export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala
     trabalha: true,
     inicio,
     fim,
-    horas: horasLiquidas(inicio, fim, p.pausaMinutos),
+    horas: horasLiquidas(inicio, fim, pausaDoDia(f, p, diaSemana)),
     compensatoria: feriado?.tratamento === 'compensatoria',
   };
 }

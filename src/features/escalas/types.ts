@@ -13,7 +13,7 @@ export interface EscalaParametros {
   /** Dias da semana em que ninguém pode folgar — a conferência avisa se alguém folgar neles. */
   diasSemFolga: number[];
   /** Horário diferente em certos dias da semana (chave 0-6), ex.: sábado mais curto. Dia sem entrada usa o horário geral. */
-  horariosDia: Record<number, { inicio: string; fim: string }>;
+  horariosDia: Record<number, { inicio: string; fim: string; pausaMinutos?: number }>;
 }
 
 export interface Setor {
