@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { formatarHoras, horasLiquidas, NOMES_DIA, NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
-import type { EscalaParametros } from '../types';
+import { folgaPelaMedia, formatarHoras, horasLiquidas, NOMES_DIA, NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
+import type { EscalaParametros, MudancaHora } from '../types';
 
 interface ParametrosPanelProps {
   parametros: EscalaParametros;
@@ -33,6 +33,56 @@ function SeletorDias({ valor, onChange }: { valor: number[]; onChange: (v: numbe
 }
 
 const rotuloClasse = 'mb-1 block text-xs font-semibold text-[var(--color-text-soft)]';
+
+const CAMPOS_HORA = [
+  ['divisorHoras', 'Divisor do salário (horas/mês)'],
+  ['adicionalExtra', 'Adicional de hora extra (%)'],
+  ['adicionalDomingo', 'Adicional domingo/feriado (%)'],
+] as const;
+
+/** Divisor e adicionais: valores atuais + mudanças programadas por mês (não recalculam o que veio antes). */
+function ValorDaHora({ form, setForm }: { form: EscalaParametros; setForm: (p: EscalaParametros) => void }) {
+  const mudar = (i: number, campos: Partial<MudancaHora>) => setForm({ ...form, mudancasHora: form.mudancasHora.map((m, j) => (j === i ? { ...m, ...campos } : m)) });
+  return (
+    <div className="space-y-2 border-t border-[var(--color-line)] pt-3">
+      <p className="text-sm font-semibold text-[var(--color-text)]">Valor da hora extra</p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {CAMPOS_HORA.map(([campo, rotulo]) => (
+          <div key={campo}>
+            <label className={rotuloClasse}>{rotulo}</label>
+            <input type="number" min="0" value={form[campo]} onChange={(e) => setForm({ ...form, [campo]: parseFloat(e.target.value) || 0 })} className={`num ${campoClasse}`} />
+          </div>
+        ))}
+      </div>
+      {form.mudancasHora.map((m, i) => (
+        <div key={i} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label className={rotuloClasse}>A partir do mês</label>
+            <div className="flex items-center gap-2">
+              <input type="month" value={m.desde} onChange={(e) => mudar(i, { desde: e.target.value })} className={campoClasse} />
+              <button type="button" onClick={() => setForm({ ...form, mudancasHora: form.mudancasHora.filter((_, j) => j !== i) })} title="Remover mudança" className="px-1 text-[var(--color-text-soft)] hover:text-bad">
+                ✕
+              </button>
+            </div>
+          </div>
+          {CAMPOS_HORA.map(([campo, rotulo]) => (
+            <div key={campo}>
+              <label className={rotuloClasse}>{rotulo}</label>
+              <input type="number" min="0" value={m[campo]} onChange={(e) => mudar(i, { [campo]: parseFloat(e.target.value) || 0 })} className={`num ${campoClasse}`} />
+            </div>
+          ))}
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => setForm({ ...form, mudancasHora: [...form.mudancasHora, { desde: '', divisorHoras: form.divisorHoras, adicionalExtra: form.adicionalExtra, adicionalDomingo: form.adicionalDomingo }] })}
+        className="text-xs font-semibold text-[var(--color-accent)] hover:underline"
+      >
+        + Programar mudança a partir de um mês
+      </button>
+    </div>
+  );
+}
 
 export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) {
   const [form, setForm] = useState(parametros);
@@ -89,15 +139,40 @@ export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) 
             <label className={rotuloClasse}>Descanso mínimo entre jornadas (h)</label>
             <input type="number" step="0.5" min="0" value={form.descansoMinimoHoras} onChange={(e) => setForm({ ...form, descansoMinimoHoras: parseFloat(e.target.value) || 0 })} className={`num ${campoClasse}`} />
           </div>
+          <div>
+            <label className={rotuloClasse}>Avisar jornada acima de (h por dia)</label>
+            <input type="number" step="0.5" min="0" value={form.maxHorasDia} onChange={(e) => setForm({ ...form, maxHorasDia: parseFloat(e.target.value) || 0 })} className={`num ${campoClasse}`} />
+          </div>
+          <div>
+            <label className={rotuloClasse}>Máximo de dias seguidos sem folga</label>
+            <input type="number" step="1" min="0" value={form.maxDiasSeguidos} onChange={(e) => setForm({ ...form, maxDiasSeguidos: parseInt(e.target.value) || 0 })} className={`num ${campoClasse}`} />
+          </div>
+          <div>
+            <label className={rotuloClasse}>Máximo de folgas por semana (nas trocas)</label>
+            <input type="number" min="1" max="6" value={form.maxFolgasSemana} onChange={(e) => setForm({ ...form, maxFolgasSemana: Math.min(6, Math.max(1, parseInt(e.target.value) || 1)) })} className={`num ${campoClasse}`} />
+            <p className="mt-1 text-xs text-[var(--color-text-soft)]">
+              {folgaPelaMedia(form) ? 'Troca liberada em dias de escala, pela média do mês (exige acordo/convenção).' : `Troca só clicando na folga. Acima de ${7 - form.diasTrabalhoSemana} libera os dias de escala.`} Dia fechado conta.
+            </p>
+          </div>
+          <div>
+            <label className={rotuloClasse}>Mínimo de intervalo (min)</label>
+            <input type="number" min="0" step="5" value={form.intervaloMinimoMinutos} onChange={(e) => setForm({ ...form, intervaloMinimoMinutos: parseInt(e.target.value) || 0 })} className={`num ${campoClasse}`} />
+            <p className="mt-1 text-xs text-[var(--color-text-soft)]">O cronômetro só para depois disso, e o horário do dia não aceita intervalo menor.</p>
+          </div>
+          <div>
+            <label className={rotuloClasse}>Tolerância de ponto (min no dia)</label>
+            <input type="number" min="0" value={form.toleranciaMinutos} onChange={(e) => setForm({ ...form, toleranciaMinutos: parseInt(e.target.value) || 0 })} className={`num ${campoClasse}`} />
+          </div>
           <label className="flex items-center gap-2 self-end pb-2 text-sm text-[var(--color-text)]">
             <input type="checkbox" checked={form.folgasConsecutivas} onChange={(e) => setForm({ ...form, folgasConsecutivas: e.target.checked })} className="accent-[var(--color-navy)]" />
-            Folgas em dias seguidos
+            Preferir folgas seguidas no sorteio
           </label>
           <label className="flex items-center gap-2 self-end pb-2 text-sm text-[var(--color-text)]">
             <input type="checkbox" checked={form.domingoFolgaMinimo > 0} onChange={(e) => setForm({ ...form, domingoFolgaMinimo: e.target.checked ? 1 : 0 })} className="accent-[var(--color-navy)]" />
             Avisar se trabalhar no domingo
           </label>
         </div>
+        <ValorDaHora form={form} setForm={setForm} />
         <div className="space-y-2 border-t border-[var(--color-line)] pt-3">
           <label className={rotuloClasse}>Horário diferente em algum dia da semana (ex.: sábado mais curto)</label>
           <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
@@ -151,7 +226,7 @@ export function ParametrosPanel({ parametros, onSalvar }: ParametrosPanelProps) 
           O horário vale pra todos; cada funcionário pode ter um horário próprio no cadastro. O limite semanal e os avisos aparecem na tabela da escala.
         </p>
         <div className="flex justify-end">
-          <Button variant="primary" disabled={!alterado} onClick={() => onSalvar(form)}>
+          <Button variant="primary" disabled={!alterado || form.mudancasHora.some((m) => !m.desde)} onClick={() => onSalvar(form)}>
             Salvar regras
           </Button>
         </div>

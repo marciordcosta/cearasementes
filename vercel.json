@@ -1,3 +1,4 @@
 {
+  "git": { "deploymentEnabled": { "escalas-previa": false } },
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }

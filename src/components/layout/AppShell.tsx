@@ -14,9 +14,11 @@ interface AppShellProps {
   mostrarParametrizacao?: boolean;
   /** Chamado ao clicar na engrenagem do menu lateral — a página decide o que abrir (normalmente um modal). */
   onAbrirParametrizacao?: () => void;
+  /** Reserva sempre o espaço da barra de rolagem, pra tela não pular de lado quando o conteúdo muda de altura. */
+  rolagemEstavel?: boolean;
 }
 
-export function AppShell({ title, actions, children, topbarNavy = false, hideTopbar = false, mostrarParametrizacao, onAbrirParametrizacao }: AppShellProps) {
+export function AppShell({ title, actions, children, topbarNavy = false, hideTopbar = false, mostrarParametrizacao, onAbrirParametrizacao, rolagemEstavel = false }: AppShellProps) {
   return (
     <div className="flex h-screen flex-col bg-[var(--color-page)]">
       {!hideTopbar && <Topbar title={title} actions={actions} navy={topbarNavy} />}
@@ -25,7 +27,7 @@ export function AppShell({ title, actions, children, topbarNavy = false, hideTop
           pegadinha do flexbox sem isso. */}
       <div className="flex min-h-0 flex-1">
         <Sidebar mostrarParametrizacao={mostrarParametrizacao} onAbrirParametrizacao={onAbrirParametrizacao} />
-        <main className="min-w-0 flex-1 space-y-8 overflow-y-auto px-6 py-6">
+        <main className={`min-w-0 flex-1 space-y-8 overflow-y-auto px-6 py-6 ${rolagemEstavel ? '[scrollbar-gutter:stable]' : ''}`}>
           <ErrorBoundary>{children}</ErrorBoundary>
         </main>
       </div>

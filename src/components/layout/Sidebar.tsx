@@ -1,5 +1,9 @@
-import { CalendarDays, FolderOpen, Landmark, LayoutDashboard, Settings, Tag, Truck, Upload, type LucideIcon } from 'lucide-react';
+import { CalendarDays, FolderOpen, Landmark, LayoutDashboard, Settings, Tag, Truck, Upload, Users, type LucideIcon } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
+import { ehAdministrador } from '@/features/auth/allowedEmails';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { emRascunho } from '@/features/escalas/modo';
+import { useVerComo } from '@/features/usuarios/store';
 
 interface NavItem {
   to: string;
@@ -20,6 +24,9 @@ const NAV_ITEMS_PRINCIPAIS: NavItem[] = [
 // Fica isolado embaixo, separado dos itens principais — Uploads é uma ação
 // mais esporádica do que navegar entre BI e Precificação no dia a dia.
 const ITEM_UPLOADS: NavItem = { to: '/uploads', label: 'Uploads', Icone: Upload };
+
+// Por enquanto só no rascunho do PC, e só pro administrador.
+const ITEM_USUARIOS: NavItem = { to: '/usuarios', label: 'Usuários', Icone: Users };
 
 function IconNavLink({ item }: { item: NavItem }) {
   if (item.disabled) {
@@ -60,10 +67,16 @@ interface SidebarProps {
 // flex-1 + justify-center no <nav>), reajustando sozinhos conforme mais
 // módulos entram na lista; Uploads continua fixo embaixo, separado do grupo.
 export function Sidebar({ mostrarParametrizacao, onAbrirParametrizacao }: SidebarProps) {
+  const { session } = useAuth();
+  const simulado = useVerComo();
+  const usuario = emRascunho() ? simulado : null;
+  const liberado = (item: NavItem) => !usuario || usuario.modulos.includes(item.to);
+  const principais = NAV_ITEMS_PRINCIPAIS.filter(liberado);
+  if (emRascunho() && !usuario && (!session || ehAdministrador(session.user.email))) principais.push(ITEM_USUARIOS);
   return (
     <aside className="flex h-full w-[68px] shrink-0 flex-col items-center gap-2 py-4">
       <nav className="flex flex-1 flex-col items-center justify-center gap-2">
-        {NAV_ITEMS_PRINCIPAIS.map((item) => (
+        {principais.map((item) => (
           <IconNavLink key={item.to} item={item} />
         ))}
       </nav>
@@ -86,7 +99,7 @@ export function Sidebar({ mostrarParametrizacao, onAbrirParametrizacao }: Sideba
       >
         <Settings className="h-5 w-5" strokeWidth={1.75} />
       </button>
-      <IconNavLink item={ITEM_UPLOADS} />
+      {liberado(ITEM_UPLOADS) ? <IconNavLink item={ITEM_UPLOADS} /> : <span className="h-12 w-12" />}
     </aside>
   );
 }

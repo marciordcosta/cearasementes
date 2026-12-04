@@ -1,0 +1,422 @@
+import { fetchAllRows } from '@/lib/fetchAll';
+import { supabase } from '@/lib/supabase';
+import type { Database } from '@/types/database';
+import { PARAMETROS_PADRAO } from './calculations';
+import type { Afastamento, EscalaParametros, Excecao, FeriadoSalvo, Funcionario, Intervalo, Justificativa, Registro, RegistroPonto, Salario, Setor, Solicitacao, StatusSolicitacao, TipoAfastamento, TratamentoFeriado } from './types';
+
+type ParametrosRow = Database['public']['Tables']['escala_parametros']['Row'];
+type FuncionarioRow = Database['public']['Tables']['escala_funcionarios']['Row'];
+type ExcecaoRow = Database['public']['Tables']['escala_excecoes']['Row'];
+type SetorRow = Database['public']['Tables']['escala_setores']['Row'];
+type FeriadoRow = Database['public']['Tables']['escala_feriados']['Row'];
+type AfastamentoRow = Database['public']['Tables']['escala_afastamentos']['Row'];
+
+function funcionarioFromRow(r: FuncionarioRow): Funcionario {
+  return {
+    id: r.id,
+    nome: r.nome,
+    cargo: r.cargo,
+    setorId: r.setor_id,
+    folgas: r.folgas ?? [],
+    folgaTravada: r.folga_travada,
+    horarioInicio: r.horario_inicio,
+    horarioFim: r.horario_fim,
+    ativo: r.ativo,
+    ordem: r.ordem,
+    calculaPonto: r.calcula_ponto ?? true,
+    telefone: r.telefone ?? '',
+  };
+}
+
+function excecaoFromRow(r: ExcecaoRow): Excecao {
+  return {
+    id: r.id,
+    funcionarioId: r.funcionario_id,
+    data: r.data,
+    tipo: r.tipo,
+    horarioInicio: r.horario_inicio,
+    horarioFim: r.horario_fim,
+    observacao: r.observacao,
+  };
+}
+
+export async function fetchEscalaParametros(): Promise<EscalaParametros> {
+  const { data, error } = await supabase.from('escala_parametros').select('*').eq('id', 1).maybeSingle();
+  if (error) throw error;
+  if (!data) return PARAMETROS_PADRAO;
+  const r = data as ParametrosRow;
+  return {
+    horasSemanais: Number(r.horas_semanais),
+    diasTrabalhoSemana: r.dias_trabalho_semana,
+    pausaMinutos: r.pausa_minutos,
+    horarioInicio: r.horario_inicio,
+    horarioFim: r.horario_fim,
+    descansoMinimoHoras: Number(r.descanso_minimo_horas),
+    folgasConsecutivas: r.folgas_consecutivas,
+    maxFolgasSemana: r.max_folgas_semana ?? PARAMETROS_PADRAO.maxFolgasSemana,
+    domingoFolgaMinimo: r.domingo_folga_minimo,
+    diasSemExpediente: r.dias_sem_expediente ?? [],
+    diasSemFolga: r.dias_sem_folga ?? [],
+    horariosDia: Object.fromEntries(Object.entries(r.horarios_dia ?? {}).map(([k, v]) => [Number(k), v])),
+    maxHorasDia: Number(r.max_horas_dia ?? PARAMETROS_PADRAO.maxHorasDia),
+    maxDiasSeguidos: r.max_dias_seguidos ?? PARAMETROS_PADRAO.maxDiasSeguidos,
+    toleranciaMinutos: r.tolerancia_minutos ?? PARAMETROS_PADRAO.toleranciaMinutos,
+    intervaloMinimoMinutos: r.intervalo_minimo_minutos ?? PARAMETROS_PADRAO.intervaloMinimoMinutos,
+    divisorHoras: Number(r.divisor_horas ?? PARAMETROS_PADRAO.divisorHoras),
+    adicionalExtra: Number(r.adicional_extra ?? PARAMETROS_PADRAO.adicionalExtra),
+    adicionalDomingo: Number(r.adicional_domingo ?? PARAMETROS_PADRAO.adicionalDomingo),
+    mudancasHora: r.mudancas_hora ?? [],
+  };
+}
+
+export async function salvarEscalaParametros(p: EscalaParametros): Promise<void> {
+  const { error } = await supabase.from('escala_parametros').upsert({
+    id: 1,
+    horas_semanais: p.horasSemanais,
+    dias_trabalho_semana: p.diasTrabalhoSemana,
+    pausa_minutos: p.pausaMinutos,
+    horario_inicio: p.horarioInicio,
+    horario_fim: p.horarioFim,
+    descanso_minimo_horas: p.descansoMinimoHoras,
+    folgas_consecutivas: p.folgasConsecutivas,
+    max_folgas_semana: p.maxFolgasSemana,
+    domingo_folga_minimo: p.domingoFolgaMinimo,
+    dias_sem_expediente: p.diasSemExpediente,
+    dias_sem_folga: p.diasSemFolga,
+    horarios_dia: p.horariosDia,
+    max_horas_dia: p.maxHorasDia,
+    max_dias_seguidos: p.maxDiasSeguidos,
+    tolerancia_minutos: p.toleranciaMinutos,
+    intervalo_minimo_minutos: p.intervaloMinimoMinutos,
+    divisor_horas: p.divisorHoras,
+    adicional_extra: p.adicionalExtra,
+    adicional_domingo: p.adicionalDomingo,
+    mudancas_hora: p.mudancasHora,
+    atualizado_em: new Date().toISOString(),
+  });
+  if (error) throw error;
+}
+
+export async function fetchFuncionarios(): Promise<Funcionario[]> {
+  const rows = await fetchAllRows<FuncionarioRow>((from, to) =>
+    supabase.from('escala_funcionarios').select('*').order('ordem').order('nome').range(from, to),
+  );
+  return rows.map(funcionarioFromRow);
+}
+
+export interface FuncionarioInput {
+  nome: string;
+  cargo: string;
+  setorId: string | null;
+  folgas: number[];
+  folgaTravada: boolean;
+  horarioInicio: string | null;
+  horarioFim: string | null;
+  calculaPonto: boolean;
+  telefone: string;
+}
+
+function funcionarioParaRow(i: FuncionarioInput) {
+  return {
+    nome: i.nome,
+    cargo: i.cargo,
+    setor_id: i.setorId,
+    folgas: i.folgas,
+    folga_travada: i.folgaTravada,
+    horario_inicio: i.horarioInicio,
+    horario_fim: i.horarioFim,
+    calcula_ponto: i.calculaPonto,
+    telefone: i.telefone,
+  };
+}
+
+export async function inserirFuncionario(input: FuncionarioInput, ordem: number): Promise<string> {
+  const { data, error } = await supabase.from('escala_funcionarios').insert({ ...funcionarioParaRow(input), ativo: true, ordem }).select('id').single();
+  if (error) throw error;
+  return data.id;
+}
+
+export async function atualizarFuncionario(id: string, input: FuncionarioInput): Promise<void> {
+  const { error } = await supabase.from('escala_funcionarios').update(funcionarioParaRow(input)).eq('id', id);
+  if (error) throw error;
+}
+
+export async function alternarFuncionarioAtivo(id: string, ativo: boolean): Promise<void> {
+  const { error } = await supabase.from('escala_funcionarios').update({ ativo }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function apagarFuncionario(id: string): Promise<void> {
+  const { error } = await supabase.from('escala_funcionarios').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function fetchExcecoes(): Promise<Excecao[]> {
+  const rows = await fetchAllRows<ExcecaoRow>((from, to) => supabase.from('escala_excecoes').select('*').order('data').range(from, to));
+  return rows.map(excecaoFromRow);
+}
+
+export interface ExcecaoInput {
+  funcionarioId: string;
+  data: string;
+  tipo: 'folga' | 'trabalho' | 'falta';
+  horarioInicio: string | null;
+  horarioFim: string | null;
+  observacao: string;
+}
+
+export async function salvarExcecao(input: ExcecaoInput): Promise<void> {
+  const { error } = await supabase.from('escala_excecoes').upsert(
+    {
+      funcionario_id: input.funcionarioId,
+      data: input.data,
+      tipo: input.tipo,
+      horario_inicio: input.horarioInicio,
+      horario_fim: input.horarioFim,
+      observacao: input.observacao,
+    },
+    { onConflict: 'funcionario_id,data' },
+  );
+  if (error) throw error;
+}
+
+export async function apagarExcecao(id: string): Promise<void> {
+  const { error } = await supabase.from('escala_excecoes').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Setores
+
+export async function fetchSetores(): Promise<Setor[]> {
+  const rows = await fetchAllRows<SetorRow>((from, to) => supabase.from('escala_setores').select('*').order('ordem').order('nome').range(from, to));
+  return rows.map((r) => ({ id: r.id, nome: r.nome, minimo: r.minimo, maximo: r.maximo, ordem: r.ordem }));
+}
+
+export async function inserirSetor(nome: string, ordem: number): Promise<void> {
+  const { error } = await supabase.from('escala_setores').insert({ nome, minimo: 0, maximo: null, ordem });
+  if (error) throw error;
+}
+
+export async function atualizarSetor(id: string, campos: { nome?: string; minimo?: number; maximo?: number | null }): Promise<void> {
+  const { error } = await supabase.from('escala_setores').update(campos).eq('id', id);
+  if (error) throw error;
+}
+
+export async function apagarSetor(id: string): Promise<void> {
+  const { error } = await supabase.from('escala_setores').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Feriados
+
+export async function fetchFeriadosSalvos(): Promise<FeriadoSalvo[]> {
+  const rows = await fetchAllRows<FeriadoRow>((from, to) => supabase.from('escala_feriados').select('*').order('data').range(from, to));
+  return rows.map((r) => ({ id: r.id, data: r.data, nome: r.nome, tratamento: r.tratamento, local: r.local }));
+}
+
+export async function salvarFeriado(input: { data: string; nome: string; tratamento: TratamentoFeriado; local: boolean }): Promise<void> {
+  const { error } = await supabase.from('escala_feriados').upsert(input, { onConflict: 'data' });
+  if (error) throw error;
+}
+
+export async function apagarFeriado(id: string): Promise<void> {
+  const { error } = await supabase.from('escala_feriados').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Afastamentos (férias, atestados)
+
+export async function fetchAfastamentos(): Promise<Afastamento[]> {
+  const rows = await fetchAllRows<AfastamentoRow>((from, to) => supabase.from('escala_afastamentos').select('*').order('data_inicio', { ascending: false }).range(from, to));
+  return rows.map((r) => ({ id: r.id, funcionarioId: r.funcionario_id, tipo: r.tipo, dataInicio: r.data_inicio, dataFim: r.data_fim, observacao: r.observacao }));
+}
+
+export async function inserirAfastamento(input: { funcionarioId: string; tipo: TipoAfastamento; dataInicio: string; dataFim: string; observacao: string }): Promise<void> {
+  const { error } = await supabase.from('escala_afastamentos').insert({
+    funcionario_id: input.funcionarioId,
+    tipo: input.tipo,
+    data_inicio: input.dataInicio,
+    data_fim: input.dataFim,
+    observacao: input.observacao,
+  });
+  if (error) throw error;
+}
+
+export async function apagarAfastamento(id: string): Promise<void> {
+  const { error } = await supabase.from('escala_afastamentos').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Geração automática
+
+export async function fetchFolgasGeradas(): Promise<{ funcionarioId: string; data: string }[]> {
+  const rows = await fetchAllRows<{ id: string; funcionario_id: string; data: string }>((from, to) =>
+    supabase.from('escala_folgas').select('*').order('data').range(from, to),
+  );
+  return rows.map((r) => ({ funcionarioId: r.funcionario_id, data: r.data }));
+}
+
+export async function fetchGeracoes(): Promise<{ ano: number; mes: number; geradoEm: string }[]> {
+  const { data, error } = await supabase.from('escala_geracoes').select('*').order('ano', { ascending: false }).order('mes', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ ano: r.ano, mes: r.mes, geradoEm: r.gerado_em }));
+}
+
+/**
+ * Grava a escala gerada do mês: apaga as folgas e os ajustes manuais do período (a escala nova substitui a anterior),
+ * insere as novas folgas e marca o mês como gerado.
+ */
+export async function aplicarGeracao(input: { ano: number; mes: number; inicio: string; fim: string; folgas: { funcionarioId: string; data: string }[]; manterAjustes?: boolean }): Promise<void> {
+  const del1 = await supabase.from('escala_folgas').delete().gte('data', input.inicio).lte('data', input.fim);
+  if (del1.error) throw del1.error;
+  if (!input.manterAjustes) {
+    const del2 = await supabase.from('escala_excecoes').delete().gte('data', input.inicio).lte('data', input.fim);
+    if (del2.error) throw del2.error;
+  }
+  for (let i = 0; i < input.folgas.length; i += 500) {
+    const bloco = input.folgas.slice(i, i + 500).map((f) => ({ funcionario_id: f.funcionarioId, data: f.data }));
+    const { error } = await supabase.from('escala_folgas').insert(bloco);
+    if (error) throw error;
+  }
+  const { error } = await supabase.from('escala_geracoes').upsert({ ano: input.ano, mes: input.mes, gerado_em: new Date().toISOString() });
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Pedidos (troca / folga) e histórico
+
+type SolicitacaoRow = Database['public']['Tables']['escala_solicitacoes']['Row'];
+
+export type SolicitacaoInput = Pick<Solicitacao, 'tipo' | 'status' | 'funcionarioId' | 'colegaId' | 'dataA' | 'dataB' | 'compensatoria' | 'horas' | 'motivo' | 'criadoPor'>;
+
+export async function fetchSolicitacoes(): Promise<Solicitacao[]> {
+  const rows = await fetchAllRows<SolicitacaoRow>((from, to) => supabase.from('escala_solicitacoes').select('*').order('criado_em', { ascending: false }).range(from, to));
+  return rows.map((r) => ({
+    id: r.id,
+    tipo: r.tipo,
+    status: r.status,
+    funcionarioId: r.funcionario_id,
+    colegaId: r.colega_id,
+    dataA: r.data_a,
+    dataB: r.data_b,
+    compensatoria: r.compensatoria,
+    horas: r.horas === null || r.horas === undefined ? null : Number(r.horas),
+    motivo: r.motivo,
+    resposta: r.resposta,
+    criadoPor: r.criado_por,
+    criadoEm: r.criado_em,
+    resolvidoPor: r.resolvido_por,
+    resolvidoEm: r.resolvido_em,
+  }));
+}
+
+export async function inserirSolicitacao(i: SolicitacaoInput): Promise<void> {
+  const resolvida = i.status !== 'pendente';
+  const { error } = await supabase.from('escala_solicitacoes').insert({
+    tipo: i.tipo,
+    status: i.status,
+    funcionario_id: i.funcionarioId,
+    colega_id: i.colegaId,
+    data_a: i.dataA,
+    data_b: i.dataB,
+    compensatoria: i.compensatoria,
+    horas: i.horas,
+    motivo: i.motivo,
+    criado_por: i.criadoPor,
+    resolvido_por: resolvida ? i.criadoPor : null,
+    resolvido_em: resolvida ? new Date().toISOString() : null,
+  });
+  if (error) throw error;
+}
+
+export async function resolverSolicitacao(id: string, status: StatusSolicitacao, resposta: string, quem: string): Promise<void> {
+  const { data, error } = await supabase.from('escala_solicitacoes').update({ status, resposta, resolvido_por: quem, resolvido_em: new Date().toISOString() }).eq('id', id).select('id');
+  if (error) throw error;
+  // Sem permissão o banco não acusa erro, só não altera nada.
+  if (!data?.length) throw new Error('O pedido não pôde ser alterado: já foi resolvido ou falta permissão.');
+}
+
+export async function fetchHistorico(): Promise<Registro[]> {
+  const { data, error } = await supabase.from('escala_historico').select('*').order('quando', { ascending: false }).limit(300);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ id: r.id, quando: r.quando, quem: r.quem, acao: r.acao }));
+}
+
+export async function registrarHistorico(quem: string, acao: string): Promise<void> {
+  const { error } = await supabase.from('escala_historico').insert({ quem, acao });
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Ponto, justificativas e salários
+
+type PontoRow = Database['public']['Tables']['escala_ponto']['Row'];
+
+export type PontoInput = Omit<RegistroPonto, 'id'>;
+
+export async function fetchPontos(): Promise<RegistroPonto[]> {
+  const rows = await fetchAllRows<PontoRow>((from, to) => supabase.from('escala_ponto').select('*').order('data').range(from, to));
+  return rows.map((r) => ({
+    id: r.id,
+    funcionarioId: r.funcionario_id,
+    data: r.data,
+    entrada: r.entrada,
+    saida: r.saida,
+    pausaMinutos: r.pausa_minutos,
+    saidas: r.saidas ?? [],
+    abonado: r.abonado,
+    observacao: r.observacao,
+  }));
+}
+
+export async function salvarPonto(i: PontoInput): Promise<void> {
+  const { error } = await supabase.from('escala_ponto').upsert(
+    {
+      funcionario_id: i.funcionarioId,
+      data: i.data,
+      entrada: i.entrada,
+      saida: i.saida,
+      pausa_minutos: i.pausaMinutos,
+      saidas: i.saidas,
+      abonado: i.abonado,
+      observacao: i.observacao,
+    },
+    { onConflict: 'funcionario_id,data' },
+  );
+  if (error) throw error;
+}
+
+export async function apagarPonto(id: string): Promise<void> {
+  const { error } = await supabase.from('escala_ponto').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function fetchJustificativas(): Promise<Justificativa[]> {
+  const rows = await fetchAllRows<{ funcionario_id: string; data: string; texto: string }>((from, to) => supabase.from('escala_justificativas').select('*').order('data').range(from, to));
+  return rows.map((r) => ({ funcionarioId: r.funcionario_id, data: r.data, texto: r.texto }));
+}
+
+export async function salvarJustificativa(i: Justificativa): Promise<void> {
+  const { error } = await supabase.from('escala_justificativas').upsert({ funcionario_id: i.funcionarioId, data: i.data, texto: i.texto }, { onConflict: 'funcionario_id,data' });
+  if (error) throw error;
+}
+
+export async function fetchIntervalos(): Promise<Intervalo[]> {
+  const rows = await fetchAllRows<Database['public']['Tables']['escala_intervalos']['Row']>((from, to) => supabase.from('escala_intervalos').select('*').order('data').range(from, to));
+  return rows.map((r) => ({ funcionarioId: r.funcionario_id, data: r.data, periodos: r.periodos ?? [] }));
+}
+
+export async function salvarIntervalo(i: Intervalo): Promise<void> {
+  const { error } = await supabase.from('escala_intervalos').upsert({ funcionario_id: i.funcionarioId, data: i.data, periodos: i.periodos }, { onConflict: 'funcionario_id,data' });
+  if (error) throw error;
+}
+
+/** O banco só devolve linhas pro administrador (RLS). */
+export async function fetchSalarios(): Promise<Salario[]> {
+  const { data, error } = await supabase.from('escala_salarios').select('*');
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ funcionarioId: r.funcionario_id, valor: Number(r.valor) }));
+}
+
+export async function salvarSalario(funcionarioId: string, valor: number | null): Promise<void> {
+  const { error } = valor === null ? await supabase.from('escala_salarios').delete().eq('funcionario_id', funcionarioId) : await supabase.from('escala_salarios').upsert({ funcionario_id: funcionarioId, valor });
+  if (error) throw error;
+}

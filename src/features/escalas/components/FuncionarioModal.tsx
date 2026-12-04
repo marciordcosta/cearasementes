@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
+import { linkWhatsApp } from '../intervalo';
 import type { FuncionarioInput } from '../api';
 import type { EscalaParametros, Funcionario, Setor } from '../types';
 
@@ -11,14 +12,16 @@ interface FuncionarioModalProps {
   funcionario: Funcionario | null;
   parametros: EscalaParametros;
   setores: Setor[];
-  onSalvar: (input: FuncionarioInput) => void;
+  /** Salário atual (null = não informado). */
+  salario: number | null;
+  onSalvar: (input: FuncionarioInput, salario: number | null) => void;
   onClose: () => void;
 }
 
 const campoClasse = 'w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]';
 const rotuloClasse = 'mb-1 block text-xs font-semibold text-[var(--color-text-soft)]';
 
-export function FuncionarioModal({ open, funcionario, parametros, setores, onSalvar, onClose }: FuncionarioModalProps) {
+export function FuncionarioModal({ open, funcionario, parametros, setores, salario, onSalvar, onClose }: FuncionarioModalProps) {
   const [nome, setNome] = useState('');
   const [cargo, setCargo] = useState('');
   const [setorId, setSetorId] = useState('');
@@ -27,6 +30,9 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, onSal
   const [horarioProprio, setHorarioProprio] = useState(false);
   const [inicio, setInicio] = useState(parametros.horarioInicio);
   const [fim, setFim] = useState(parametros.horarioFim);
+  const [calculaPonto, setCalculaPonto] = useState(true);
+  const [valorSalario, setValorSalario] = useState('');
+  const [telefone, setTelefone] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -38,7 +44,10 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, onSal
     setHorarioProprio(!!(funcionario?.horarioInicio || funcionario?.horarioFim));
     setInicio(funcionario?.horarioInicio ?? parametros.horarioInicio);
     setFim(funcionario?.horarioFim ?? parametros.horarioFim);
-  }, [open, funcionario, parametros]);
+    setCalculaPonto(funcionario?.calculaPonto ?? true);
+    setTelefone(funcionario?.telefone ?? '');
+    setValorSalario(salario === null ? '' : String(salario));
+  }, [open, funcionario, parametros, salario]);
 
   const folgasEsperadas = 7 - parametros.diasTrabalhoSemana;
   const folgasDiferentes = folgaTravada && folgas.length !== folgasEsperadas;
@@ -49,7 +58,10 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, onSal
 
   function salvar() {
     if (!nome.trim()) return;
-    onSalvar({
+    onSalvar(
+      {
+      calculaPonto,
+      telefone: telefone.trim(),
       nome: nome.trim(),
       cargo: cargo.trim(),
       setorId: setorId || null,
@@ -58,7 +70,9 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, onSal
       folgas: folgaTravada ? [...folgas].sort((a, b) => a - b) : [],
       horarioInicio: horarioProprio ? inicio : null,
       horarioFim: horarioProprio ? fim : null,
-    });
+      },
+      valorSalario.trim() === '' ? null : Math.max(0, Number(valorSalario) || 0),
+    );
   }
 
   return (
@@ -97,6 +111,11 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, onSal
               ))}
             </select>
           </div>
+        </div>
+        <div>
+          <label className={rotuloClasse}>Celular (WhatsApp), com DDD</label>
+          <input type="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="(85) 90000-0000" className={`num ${campoClasse}`} />
+          {telefone.trim() !== '' && !linkWhatsApp(telefone, '') && <p className="mt-1 text-xs text-bad">Informe o DDD e o número.</p>}
         </div>
         <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
           <input type="checkbox" checked={folgaTravada} onChange={(e) => setFolgaTravada(e.target.checked)} className="accent-[var(--color-navy)]" />
@@ -145,6 +164,19 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, onSal
             </div>
           </div>
         )}
+        <div className="space-y-3 border-t border-[var(--color-line)] pt-3">
+          <label className="flex items-start gap-2 text-sm text-[var(--color-text)]">
+            <input type="checkbox" checked={calculaPonto} onChange={(e) => setCalculaPonto(e.target.checked)} className="mt-1 accent-[var(--color-navy)]" />
+            <span>
+              Horário padrão
+              <span className="block text-xs text-[var(--color-text-soft)]">Calcula hora extra, desconto e folga compensatória. Desmarcado: as horas só ficam registradas.</span>
+            </span>
+          </label>
+          <div>
+            <label className={rotuloClasse}>Salário mensal (R$) — só o administrador vê</label>
+            <input type="number" min="0" step="0.01" value={valorSalario} onChange={(e) => setValorSalario(e.target.value)} placeholder="Não informado" className={`num ${campoClasse}`} />
+          </div>
+        </div>
       </div>
     </Modal>
   );

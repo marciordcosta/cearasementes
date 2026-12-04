@@ -6,6 +6,11 @@ export interface EscalaParametros {
   horarioFim: string;
   descansoMinimoHoras: number;
   folgasConsecutivas: boolean;
+  /**
+   * Máximo de dias sem trabalhar numa semana depois de uma troca (dia fechado conta). Acima do padrão (7 − dias de
+   * trabalho) libera a folga pela média do mês: troca a partir de dia de escala e entre semanas.
+   */
+  maxFolgasSemana: number;
   /** Alerta se o funcionário trabalhar no domingo (0 desliga o alerta). */
   domingoFolgaMinimo: number;
   /** Dias da semana (0 = domingo ... 6 = sábado) em que a empresa não abre — todos folgam. */
@@ -14,6 +19,29 @@ export interface EscalaParametros {
   diasSemFolga: number[];
   /** Horário diferente em certos dias da semana (chave 0-6), ex.: sábado mais curto. Dia sem entrada usa o horário geral. */
   horariosDia: Record<number, { inicio: string; fim: string; pausaMinutos?: number }>;
+  /** Alerta quando a jornada líquida de um dia passa disso (0 desliga). */
+  maxHorasDia: number;
+  /** Máximo de dias trabalhados em sequência, sem folga (0 desliga). */
+  maxDiasSeguidos: number;
+  /** Variação de ponto que não conta no dia (metade por marcação). */
+  toleranciaMinutos: number;
+  /** Mínimo de intervalo: o cronômetro só para depois disso e não se lança menos no dia. */
+  intervaloMinimoMinutos: number;
+  /** Divisor do salário mensal pra achar o valor da hora. */
+  divisorHoras: number;
+  /** Adicional (%) da hora extra comum e de domingo/feriado. */
+  adicionalExtra: number;
+  adicionalDomingo: number;
+  /** Mudanças programadas desses três valores: valem do mês indicado em diante, sem recalcular os anteriores. */
+  mudancasHora: MudancaHora[];
+}
+
+export interface MudancaHora {
+  /** `yyyy-mm` */
+  desde: string;
+  divisorHoras: number;
+  adicionalExtra: number;
+  adicionalDomingo: number;
 }
 
 export interface Setor {
@@ -40,6 +68,10 @@ export interface Funcionario {
   horarioFim: string | null;
   ativo: boolean;
   ordem: number;
+  /** Horário padrão: o ponto gera hora extra, desconto e folga compensatória. Desligado: só registra as horas. */
+  calculaPonto: boolean;
+  /** Celular com DDD, pro botão do WhatsApp (vazio = sem botão). */
+  telefone: string;
 }
 
 export interface Excecao {
@@ -93,6 +125,16 @@ export interface ContextoEscala {
   folgasGeradas: Set<string>;
   /** Meses já gerados: chave `yyyy-mm` (mes 1-12), pelo mês da QUINTA-feira de cada semana. */
   mesesGerados: Set<string>;
+  /** Folgas compensatórias aprovadas (folga EXTRA, usa saldo): chave `funcionarioId|yyyy-mm-dd`. */
+  folgasCompensatorias: Set<string>;
+  /** Pedidos de folga aprovados que o sorteio deve atender: chave `funcionarioId|yyyy-mm-dd`. */
+  folgasPedidas: Set<string>;
+  /** Horários lançados: chave `funcionarioId|yyyy-mm-dd`. */
+  pontos: Map<string, RegistroPonto>;
+  /** Texto da justificativa, mesma chave. */
+  justificativas: Map<string, string>;
+  /** Cronômetro do intervalo, mesma chave. */
+  intervalos: Map<string, Intervalo>;
 }
 
 export type StatusDia = 'trabalho' | 'folga' | 'fechado' | 'feriado' | 'afastamento' | 'sem_escala' | 'falta';
@@ -112,4 +154,80 @@ export interface DiaEscala {
   /** Trabalhando num feriado marcado como compensatório. */
   compensatoria: boolean;
   afastamento: TipoAfastamento | null;
+}
+
+export type TipoSolicitacao = 'troca' | 'folga';
+export type StatusSolicitacao = 'pendente' | 'aprovada' | 'recusada' | 'cancelada';
+
+/** Pedido feito na tela da escala, que o administrador aprova ou recusa. */
+export interface Solicitacao {
+  id: string;
+  tipo: TipoSolicitacao;
+  status: StatusSolicitacao;
+  funcionarioId: string;
+  /** Só na troca: o colega do mesmo setor. */
+  colegaId: string | null;
+  /** Troca: a folga do funcionário que passa pro colega. Folga: o dia pedido. */
+  dataA: string;
+  /** Só na troca: a folga do colega que passa pro funcionário. */
+  dataB: string | null;
+  /** Só na folga: usa o saldo de compensatórias (não precisa repor). */
+  compensatoria: boolean;
+  /** Folga compensatória trocada por horas extras: quantas horas ela consome (null = não é por horas). */
+  horas: number | null;
+  motivo: string;
+  resposta: string;
+  criadoPor: string;
+  criadoEm: string;
+  resolvidoPor: string | null;
+  resolvidoEm: string | null;
+}
+
+export interface Registro {
+  id: string;
+  quando: string;
+  quem: string;
+  acao: string;
+}
+
+/** Saída não programada no meio do expediente. */
+export interface SaidaAvulsa {
+  inicio: string;
+  fim: string;
+  motivo: string;
+}
+
+/** Horário real de um dia, lançado pelo administrador. */
+export interface RegistroPonto {
+  id: string;
+  funcionarioId: string;
+  data: string;
+  entrada: string | null;
+  saida: string | null;
+  pausaMinutos: number;
+  saidas: SaidaAvulsa[];
+  /** Atraso/saída/falta aceitos: não descontam. */
+  abonado: boolean;
+  observacao: string;
+}
+
+/** Explicação do funcionário sobre o dia (atraso, saída). */
+export interface Justificativa {
+  funcionarioId: string;
+  data: string;
+  texto: string;
+}
+
+/** Visível só pro administrador. */
+export interface Salario {
+  funcionarioId: string;
+  valor: number;
+}
+
+/** Intervalo (almoço) marcado no cronômetro: um dia pode ter vários períodos. */
+export interface Intervalo {
+  funcionarioId: string;
+  data: string;
+  /** Instantes ISO; `fim` null = em andamento. */
+  periodos: { inicio: string; fim: string | null }[];
 }
