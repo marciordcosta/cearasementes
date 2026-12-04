@@ -1,0 +1,76 @@
+import { MarcaAdiantamento } from './Adiantamentos';
+import { ArrowLeftRight } from 'lucide-react';
+import { diaDoFuncionario, formatarHoras, paraISO, segundaDaSemana, somarDias } from '../calculations';
+import { agruparPorSetor, rotuloDoDia } from '../compartilhar';
+import type { ContextoEscala, DiaEscala, Funcionario, Setor } from '../types';
+import { folgaDeTroca } from '../solicitacoes';
+import { ResumoFolgas } from './ResumoFolgas';
+import { GradeEmLinha, QUADRO_BASE, QUADRO_DE_TRABALHO } from './GradeEmLinha';
+import { COR_AFASTAMENTO, textoPendente, type DiaPendente } from './visual';
+
+interface EscalaMesProps {
+  funcionarios: Funcionario[];
+  setores: Setor[];
+  ctx: ContextoEscala;
+  admin: boolean;
+  ano: number;
+  mes0: number;
+  pendentes: Map<string, DiaPendente>;
+  onClicarDia: (funcionario: Funcionario, dia: DiaEscala) => void;
+}
+
+function marca(dia: DiaEscala, hoje: string): [string, string] {
+  // Dia trabalhado é o normal: quase em branco, pra folga e ausências saltarem aos olhos.
+  if (dia.extra) return ['E', `bg-[#f97316] text-white${dia.data < hoje ? ' opacity-70' : ''}`];
+  if (dia.trabalha) return ['', QUADRO_DE_TRABALHO];
+  if (dia.status === 'folga' || dia.status === 'fechado') return ['', `bg-[#2563eb]${dia.data < hoje ? ' opacity-60' : ''}`];
+  if (dia.status === 'falta') return ['X', 'bg-bad text-white'];
+  if (dia.status === 'afastamento') return [dia.afastamento === 'ferias' ? 'Fé' : 'At', COR_AFASTAMENTO[dia.afastamento ?? 'outro']];
+  if (dia.status === 'sem_escala') return ['', 'border border-dashed border-[var(--color-line)]'];
+  return ['–', 'text-[var(--color-text-soft)]'];
+}
+
+export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, pendentes, onClicarDia }: EscalaMesProps) {
+  const hoje = paraISO(new Date());
+  // Semanas completas (segunda a domingo): os dias dos meses vizinhos aparecem apagados e não entram no total.
+  const primeiro = segundaDaSemana(new Date(ano, mes0, 1));
+  const fimDaGrade = somarDias(segundaDaSemana(new Date(ano, mes0 + 1, 0)), 6);
+  const datas: Date[] = [];
+  for (let d = primeiro; d <= fimDaGrade; d = somarDias(d, 1)) datas.push(d);
+  const foraDoMes = (d: Date) => d.getMonth() !== mes0;
+
+  const semanas = Array.from({ length: datas.length / 7 }, (_, i) => datas.slice(i * 7, i * 7 + 7));
+  const ordenados = agruparPorSetor(funcionarios, setores).flatMap((g) => g.membros);
+
+  return (
+    <div className="space-y-2">
+      <GradeEmLinha
+        semanas={semanas}
+        funcionarios={ordenados}
+        apagado={foraDoMes}
+        coluna={admin ? { titulo: 'Horas', valor: (f) => formatarHoras(datas.reduce((s, d) => (foraDoMes(d) ? s : s + diaDoFuncionario(f, d, ctx).horas), 0)) } : undefined}
+        quadro={(f, d) => {
+          const dia = diaDoFuncionario(f, d, ctx);
+          const [letra, classe] = marca(dia, hoje);
+          const pendente = pendentes.get(`${f.id}|${dia.data}`);
+          const aviso = ctx.justificativas.get(`${f.id}|${dia.data}`);
+          return (
+            <button
+              type="button"
+              onClick={() => onClicarDia(f, dia)}
+              disabled={f.semHorario}
+              title={f.semHorario && !aviso ? undefined : `${rotuloDoDia(dia, f.semHorario)}${dia.feriado ? ` · ${dia.feriado}` : ''}${pendente ? ` · ${textoPendente(pendente, dia.trabalha)} (aguardando aprovação)` : ''}${aviso ? ` · aviso: ${aviso}` : ''}`}
+              className={`${QUADRO_BASE} ${f.semHorario ? 'cursor-default hover:!ring-0' : ''} ${classe} ${pendente ? 'ring-2 ring-warn' : ''} ${foraDoMes(d) ? 'opacity-40' : ''}`}
+            >
+              {pendente?.com || folgaDeTroca(dia) ? <ArrowLeftRight data-troca size={14} strokeWidth={2.5} className={dia.trabalha ? 'text-warn' : 'text-white'} /> : letra}
+              <MarcaAdiantamento ctx={ctx} funcionarioId={f.id} data={dia.data} className="absolute bottom-0 right-0 !px-0.5 !text-[7px] !leading-[10px]" />
+              {aviso && <span data-alerta className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-warn text-[8px] font-bold text-white">!</span>}
+            </button>
+          );
+        }}
+      />
+      <p className="text-xs text-[var(--color-text-soft)]">Quadro claro = trabalha · linhas verdes = hoje · azul = folga e dia sem expediente · ⇄ troca · E extra · X falta · At atestado · Fé férias · – feriado · tracejado = mês sem escala · ! aviso do funcionário · R$ adiantamento</p>
+      <ResumoFolgas funcionarios={ordenados} ctx={ctx} ano={ano} mes0={mes0} />
+    </div>
+  );
+}

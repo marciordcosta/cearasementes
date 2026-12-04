@@ -7,7 +7,7 @@ interface SetoresPanelProps {
   setores: Setor[];
   funcionarios: Funcionario[];
   onAdicionar: (nome: string) => void;
-  onAtualizar: (id: string, campos: { nome?: string; minimo?: number; maximo?: number | null }) => void;
+  onAtualizar: (id: string, campos: { nome?: string; minimo?: number }) => void;
   onApagar: (setor: Setor) => void;
 }
 
@@ -25,10 +25,7 @@ export function SetoresPanel({ setores, funcionarios, onAdicionar, onAtualizar, 
 
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-soft)]">Setores e limites por dia</p>
-      <p className="text-xs text-[var(--color-text-soft)]">
-        Mínimo e máximo de pessoas <strong>trabalhando</strong> no setor em cada dia. A tabela da escala mostra a contagem e destaca o dia que fica fora do limite. Máximo vazio = sem limite.
-      </p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-soft)]">Setores e mínimo por dia</p>
       <Card className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead>
@@ -36,7 +33,6 @@ export function SetoresPanel({ setores, funcionarios, onAdicionar, onAtualizar, 
               <th className="px-4 py-2.5 font-medium">Setor</th>
               <th className="px-4 py-2.5 text-center font-medium">Funcionários</th>
               <th className="px-4 py-2.5 text-center font-medium">Mínimo/dia</th>
-              <th className="px-4 py-2.5 text-center font-medium">Máximo/dia</th>
               <th className="px-4 py-2.5" />
             </tr>
           </thead>
@@ -66,20 +62,6 @@ export function SetoresPanel({ setores, funcionarios, onAdicionar, onAtualizar, 
                       className={`num ${campoClasse} w-20 text-center`}
                     />
                   </td>
-                  <td className="px-4 py-2 text-center">
-                    <input
-                      key={`max-${s.id}-${s.maximo ?? ''}`}
-                      type="number"
-                      min="0"
-                      defaultValue={s.maximo ?? ''}
-                      placeholder="—"
-                      onBlur={(e) => {
-                        const v = e.target.value === '' ? null : Math.max(0, parseInt(e.target.value) || 0);
-                        if (v !== s.maximo) onAtualizar(s.id, { maximo: v });
-                      }}
-                      className={`num ${campoClasse} w-20 text-center`}
-                    />
-                  </td>
                   <td className="px-4 py-2 text-right">
                     <button type="button" onClick={() => onApagar(s)} title="Excluir setor" className="text-[var(--color-text-soft)] hover:text-bad">
                       🗑
@@ -90,7 +72,7 @@ export function SetoresPanel({ setores, funcionarios, onAdicionar, onAtualizar, 
             })}
             {setores.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
+                <td colSpan={4} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
                   Nenhum setor cadastrado ainda.
                 </td>
               </tr>

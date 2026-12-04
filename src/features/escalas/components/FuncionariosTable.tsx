@@ -1,17 +1,24 @@
 import { Card } from '@/components/ui/Card';
-import { NOMES_DIA_CURTO } from '../calculations';
-import type { EscalaParametros, Funcionario, Setor } from '../types';
+import { NOMES_DIA_CURTO, paraISO } from '../calculations';
+import { dataCurta } from '../solicitacoes';
+import type { Afastamento, EscalaParametros, Funcionario, Setor } from '../types';
 
 interface FuncionariosTableProps {
   funcionarios: Funcionario[];
   parametros: EscalaParametros;
   setores: Setor[];
+  afastamentos: Afastamento[];
+  onFerias: (f: Funcionario) => void;
   onToggleAtivo: (id: string, ativo: boolean) => void;
   onEditar: (f: Funcionario) => void;
   onApagar: (f: Funcionario) => void;
 }
 
-export function FuncionariosTable({ funcionarios, parametros, setores, onToggleAtivo, onEditar, onApagar }: FuncionariosTableProps) {
+export function FuncionariosTable({ funcionarios, parametros, setores, afastamentos, onFerias, onToggleAtivo, onEditar, onApagar }: FuncionariosTableProps) {
+  const hoje = paraISO(new Date());
+  /** Férias em andamento ou a próxima marcada. */
+  const proximas = (id: string) => afastamentos.filter((a) => a.funcionarioId === id && a.tipo === 'ferias' && a.dataFim >= hoje).sort((a, b) => a.dataInicio.localeCompare(b.dataInicio))[0];
+
   return (
     <Card className="overflow-x-auto p-0">
       <table className="w-full text-sm">
@@ -22,6 +29,7 @@ export function FuncionariosTable({ funcionarios, parametros, setores, onToggleA
             <th className="px-4 py-2.5 font-medium">Setor</th>
             <th className="px-4 py-2.5 font-medium">Folgas</th>
             <th className="px-4 py-2.5 font-medium">Horário</th>
+            <th className="px-4 py-2.5 text-center font-medium">Férias</th>
             <th className="px-4 py-2.5 text-center font-medium">Ativo</th>
             <th className="px-4 py-2.5" />
           </tr>
@@ -43,6 +51,16 @@ export function FuncionariosTable({ funcionarios, parametros, setores, onToggleA
                 {f.horarioInicio || f.horarioFim ? `${f.horarioInicio ?? parametros.horarioInicio}–${f.horarioFim ?? parametros.horarioFim}` : 'Padrão'}
               </td>
               <td className="px-4 py-2 text-center">
+                <button
+                  type="button"
+                  data-ferias
+                  onClick={() => onFerias(f)}
+                  className="num whitespace-nowrap rounded-md border border-[var(--color-line)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] hover:border-[var(--color-accent)]"
+                >
+                  {proximas(f.id) ? `${dataCurta(proximas(f.id).dataInicio)} a ${dataCurta(proximas(f.id).dataFim)}` : 'Férias'}
+                </button>
+              </td>
+              <td className="px-4 py-2 text-center">
                 <input type="checkbox" checked={f.ativo} onChange={(e) => onToggleAtivo(f.id, e.target.checked)} className="accent-[var(--color-navy)]" />
               </td>
               <td className="whitespace-nowrap px-4 py-2 text-right">
@@ -57,7 +75,7 @@ export function FuncionariosTable({ funcionarios, parametros, setores, onToggleA
           ))}
           {funcionarios.length === 0 && (
             <tr>
-              <td colSpan={7} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
+              <td colSpan={8} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
                 Nenhum funcionário cadastrado ainda.
               </td>
             </tr>

@@ -1,17 +1,30 @@
-import { useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell, BellOff } from 'lucide-react';
+import { useAlertaDeIntervalo, useSomDoIntervalo } from '@/features/escalas/alertaIntervalo';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { TabToggle } from '@/components/ui/TabToggle';
 import {
   alternarFuncionarioAtivo,
   apagarAfastamento,
+  apagarAnexo,
+  apagarQuitacao,
+  fetchAdiantamentos,
+  inserirAdiantamento,
+  apagarAdiantamento,
+  fetchQuitacoes,
+  inserirQuitacao,
+  definirAnexo,
+  enviarAnexo,
   apagarExcecao,
   apagarFeriado,
   apagarFuncionario,
-  aplicarGeracao,
+  apagarPonto,
   apagarSetor,
+  aplicarGeracao,
   atualizarFuncionario,
   atualizarSetor,
   fetchAfastamentos,
@@ -19,68 +32,155 @@ import {
   fetchExcecoes,
   fetchFeriadosSalvos,
   fetchFolgasGeradas,
-  fetchGeracoes,
   fetchFuncionarios,
+  fetchGeracoes,
+    fetchJustificativas,
+  fetchIntervalos,
+  fetchPontos,
+  fetchSalarios,
   fetchSetores,
+  fetchSolicitacoes,
   inserirAfastamento,
   inserirFuncionario,
   inserirSetor,
+  inserirSolicitacao,
+  registrarHistorico,
+  resolverSolicitacao,
   salvarEscalaParametros,
   salvarExcecao,
   salvarFeriado,
+  salvarJustificativa,
+  salvarIntervalo,
+  salvarPonto,
+  salvarSalario,
   type ExcecaoInput,
+  type PontoInput,
   type FuncionarioInput,
 } from '@/features/escalas/api';
-import { chaveMesDaSemana, deISO, PARAMETROS_PADRAO, paraISO, segundaDaSemana, somarDias } from '@/features/escalas/calculations';
-import { GerarEscalaModal } from '@/features/escalas/components/GerarEscalaModal';
-import { TrocaModal } from '@/features/escalas/components/TrocaModal';
-import type { ResultadoGeracao } from '@/features/escalas/gerador';
-import { AjustesPanel } from '@/features/escalas/components/AjustesPanel';
-import { AfastamentosPanel } from '@/features/escalas/components/AfastamentosPanel';
+import { carregarExemplo, descartarRascunho } from '@/features/escalas/apiLocal';
+import { chaveMesDaSemana, deISO, diaDoFuncionario, PARAMETROS_PADRAO, paraISO, segundaDaSemana, somarDias } from '@/features/escalas/calculations';
+import { AgendaFuncionario } from '@/features/escalas/components/AgendaFuncionario';
+import { AfastamentoModal } from '@/features/escalas/components/AfastamentoModal';
+import { AvisosEquipe } from '@/features/escalas/components/AvisosEquipe';
+import { CompartilharModal } from '@/features/escalas/components/CompartilharModal';
+import { baixarMinhaEscala, type Periodo } from '@/features/escalas/compartilhar';
 import { DiaModal } from '@/features/escalas/components/DiaModal';
-import { EscalaTable } from '@/features/escalas/components/EscalaTable';
+import { FolgaModal } from '@/features/escalas/components/FolgaModal';
+import { EscalaDia } from '@/features/escalas/components/EscalaDia';
+import { EscalaMes } from '@/features/escalas/components/EscalaMes';
+import { EscalaSemana } from '@/features/escalas/components/EscalaSemana';
+import { FechamentoModal } from '@/features/escalas/components/FechamentoModal';
+import { formatarReais } from '@/features/escalas/ponto';
+import { AdiantamentoModal } from '@/features/escalas/components/AdiantamentoModal';
+import { DescontarDoBancoModal, LinhaDoBanco } from '@/features/escalas/components/BancoDeHoras';
 import { FeriadosPanel } from '@/features/escalas/components/FeriadosPanel';
 import { FuncionarioModal } from '@/features/escalas/components/FuncionarioModal';
 import { FuncionariosTable } from '@/features/escalas/components/FuncionariosTable';
+import { GerarEscalaModal } from '@/features/escalas/components/GerarEscalaModal';
 import { ParametrosPanel } from '@/features/escalas/components/ParametrosPanel';
+import { PedidosModal } from '@/features/escalas/components/PedidosModal';
 import { SetoresPanel } from '@/features/escalas/components/SetoresPanel';
-import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario, Setor } from '@/features/escalas/types';
+import { TrocaModal } from '@/features/escalas/components/TrocaModal';
+import { bloqueioDeSorteio, gerarEscalaMes, mesIniciado, semanasDoMes, type ResultadoGeracao } from '@/features/escalas/gerador';
+import { definirRascunho, emRascunho, RASCUNHO_DISPONIVEL } from '@/features/escalas/modo';
+import { ajustesDaFolga, ajustesDaSubstituicao, ajustesDaTroca, comTrocasPendentes, dataCurta, excessoDeFolgas, folgaTrocavel, folgasDosPedidos, pedidosDoDia, planejarFolga, problemaDaTroca, MOTIVO_BANCO_ZERADO } from '@/features/escalas/solicitacoes';
+import type { FeriadoSalvo, ContextoEscala, DiaEscala, EscalaParametros, Funcionario, Intervalo, Setor, Solicitacao } from '@/features/escalas/types';
 import { ehAdministrador } from '@/features/auth/allowedEmails';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { definirVerComo, DOMINIO_USUARIOS, useUsuarios, useVerComo } from '@/features/usuarios/store';
 import { mensagemDeErro } from '@/lib/errors';
 
-function formatarSemana(segunda: Date): string {
+type Visao = 'dia' | 'semana' | 'mes';
+type Aba = 'regras' | 'calendario' | 'setores' | 'funcionarios';
+
+const campoClasse = 'rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]';
+
+const diaMes = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+
+function rotuloPeriodo(visao: Visao, ref: Date): string {
+  if (visao === 'dia') return ref.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+  if (visao === 'mes') return ref.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const segunda = segundaDaSemana(ref);
   const fim = somarDias(segunda, 6);
-  const f = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-  return `${f(segunda)} a ${f(fim)}/${fim.getFullYear()}`;
+  return `${diaMes(segunda)} a ${diaMes(fim)}/${fim.getFullYear()}`;
+}
+
+function Indicador({ rotulo, valor, destaque, onClick }: { rotulo: string; valor: number; destaque?: string; onClick?: () => void }) {
+  return (
+    <Card className={`px-4 py-2.5 ${onClick ? 'cursor-pointer hover:ring-2 hover:ring-[var(--color-accent)]' : ''}`} onClick={onClick}>
+      <p className={`num text-2xl font-bold leading-tight ${destaque ?? 'text-[var(--color-text)]'}`}>{valor}</p>
+      <p className="text-xs text-[var(--color-text-soft)]">{rotulo}</p>
+    </Card>
+  );
 }
 
 export function EscalasPage() {
   const queryClient = useQueryClient();
   const { session } = useAuth();
-  const admin = ehAdministrador(session?.user.email);
-  const { data: parametros = PARAMETROS_PADRAO } = useQuery({ queryKey: ['escalas', 'parametros'], queryFn: fetchEscalaParametros });
-  const { data: funcionarios = [] } = useQuery({ queryKey: ['escalas', 'funcionarios'], queryFn: fetchFuncionarios });
-  const { data: excecoes = [] } = useQuery({ queryKey: ['escalas', 'excecoes'], queryFn: fetchExcecoes });
-  const { data: setores = [] } = useQuery({ queryKey: ['escalas', 'setores'], queryFn: fetchSetores });
-  const { data: feriados = [] } = useQuery({ queryKey: ['escalas', 'feriados'], queryFn: fetchFeriadosSalvos });
-  const { data: afastamentos = [] } = useQuery({ queryKey: ['escalas', 'afastamentos'], queryFn: fetchAfastamentos });
-  const { data: folgasGeradas = [] } = useQuery({ queryKey: ['escalas', 'folgas'], queryFn: fetchFolgasGeradas });
-  const { data: geracoes = [] } = useQuery({ queryKey: ['escalas', 'geracoes'], queryFn: fetchGeracoes });
+  const email = session?.user.email ?? '';
+  const [rascunho, setRascunho] = useState(emRascunho);
+  const usuarios = useUsuarios();
+  const simulado = useVerComo();
+  // Só no rascunho: a tela como um usuário criado no módulo Usuários veria.
+  const usuario = rascunho ? simulado : null;
+  // Sem sessão só se chega aqui pela prévia local (ver App.tsx), que é do próprio administrador.
+  const admin = (!session || ehAdministrador(email)) && !usuario;
+  const quem = usuario ? `${usuario.usuario}@${DOMINIO_USUARIOS}` : email || 'prévia local';
 
-  const [segunda, setSegunda] = useState(() => segundaDaSemana(new Date()));
+  const chave = ['escalas', rascunho ? 'rascunho' : 'banco'];
+  const consultaFuncionarios = useQuery({ queryKey: [...chave, 'funcionarios'], queryFn: fetchFuncionarios });
+  const funcionarios = consultaFuncionarios.data ?? [];
+  const { data: parametros = PARAMETROS_PADRAO } = useQuery({ queryKey: [...chave, 'parametros'], queryFn: fetchEscalaParametros });
+  const { data: excecoes = [] } = useQuery({ queryKey: [...chave, 'excecoes'], queryFn: fetchExcecoes });
+  const { data: setores = [] } = useQuery({ queryKey: [...chave, 'setores'], queryFn: fetchSetores });
+  const { data: feriados = [] } = useQuery({ queryKey: [...chave, 'feriados'], queryFn: fetchFeriadosSalvos });
+  const { data: afastamentos = [] } = useQuery({ queryKey: [...chave, 'afastamentos'], queryFn: fetchAfastamentos });
+  const { data: folgasGeradas = [] } = useQuery({ queryKey: [...chave, 'folgas'], queryFn: fetchFolgasGeradas });
+  const { data: geracoes = [] } = useQuery({ queryKey: [...chave, 'geracoes'], queryFn: fetchGeracoes });
+  const { data: solicitacoes = [] } = useQuery({ queryKey: [...chave, 'solicitacoes'], queryFn: fetchSolicitacoes });
+  const { data: pontos = [] } = useQuery({ queryKey: [...chave, 'pontos'], queryFn: fetchPontos });
+  const { data: justificativas = [] } = useQuery({ queryKey: [...chave, 'justificativas'], queryFn: fetchJustificativas });
+  // Relê sozinho: o intervalo iniciado num computador aparece nos outros.
+  const { data: intervalos = [] } = useQuery({ queryKey: [...chave, 'intervalos'], queryFn: fetchIntervalos, refetchInterval: 15000, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
+  const { data: salariosLidos = [] } = useQuery({ queryKey: [...chave, 'salarios'], queryFn: fetchSalarios, enabled: admin });
+  const { data: quitacoes = [] } = useQuery({ queryKey: [...chave, 'quitacoes'], queryFn: fetchQuitacoes });
+  const { data: adiantamentosLidos = [] } = useQuery({ queryKey: [...chave, 'adiantamentos'], queryFn: fetchAdiantamentos });
+  // Fora do administrador nem o que já estiver em memória aparece.
+  const salarios = admin ? salariosLidos : [];
+
+  const [visao, setVisao] = useState<Visao>(() => (window.innerWidth < 768 ? 'dia' : 'semana'));
+  const [ref, setRef] = useState(() => new Date());
+  const [filtroSetor, setFiltroSetor] = useState('');
+  const [filtroFuncionario, setFiltroFuncionario] = useState('');
   const [mostrarConfiguracao, setMostrarConfiguracao] = useState(false);
-  const [abaConfig, setAbaConfig] = useState<'regras' | 'calendario' | 'setores' | 'funcionarios' | 'afastamentos' | 'ajustes'>('regras');
+  const [abaConfig, setAbaConfig] = useState<Aba>('regras');
+  const [afastando, setAfastando] = useState<{ funcionario: Funcionario; tipo: 'ferias' | 'atestado'; dia?: string } | null>(null);
   const [setorParaApagar, setSetorParaApagar] = useState<Setor | null>(null);
   const [modalFuncionarioAberto, setModalFuncionarioAberto] = useState(false);
   const [funcionarioEditando, setFuncionarioEditando] = useState<Funcionario | null>(null);
   const [funcionarioParaApagar, setFuncionarioParaApagar] = useState<Funcionario | null>(null);
   const [diaEditando, setDiaEditando] = useState<{ funcionario: Funcionario; dia: DiaEscala } | null>(null);
   const [gerarAberto, setGerarAberto] = useState(false);
+  const [pedidosAberto, setPedidosAberto] = useState(false);
+  const [compartilharAberto, setCompartilharAberto] = useState(false);
   const [trocando, setTrocando] = useState<{ funcionario: Funcionario; dia: DiaEscala } | null>(null);
+  const [folgando, setFolgando] = useState<{ funcionario: Funcionario; dia: DiaEscala } | null>(null);
+  const [fechamentoAberto, setFechamentoAberto] = useState(false);
+  const [descontando, setDescontando] = useState<{ funcionario: Funcionario; dia: DiaEscala } | null>(null);
+  const [adiantando, setAdiantando] = useState<{ funcionario: Funcionario; data: string } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   const ativos = funcionarios.filter((f) => f.ativo);
+  // Usuário funcionário: vê a escala da equipe toda, mas pedidos, horas e ações são só os dele.
+  const meuId = usuario ? (usuario.funcionarioId ?? '') : undefined;
+  // Dos colegas, sem horários nem apuração de ponto: o cartão só diz se está escalado, de folga, em falta etc.
+  const equipe = usuario ? ativos.map((f) => (f.id === meuId ? f : { ...f, calculaPonto: false, semHorario: true })) : ativos;
+  const meus = usuario ? ativos.filter((f) => f.id === usuario.funcionarioId) : ativos;
+  const meusPedidos = usuario ? solicitacoes.filter((s) => s.funcionarioId === usuario.funcionarioId || s.colegaId === usuario.funcionarioId) : solicitacoes;
+  const doSetor = usuario ? equipe : filtroSetor ? ativos.filter((f) => f.setorId === filtroSetor) : ativos;
+  const escolhido = usuario ? null : (doSetor.find((f) => f.id === filtroFuncionario) ?? null);
+  const visiveis = escolhido ? [escolhido] : doSetor;
   const mesesGerados = useMemo(() => new Set(geracoes.map((g) => `${g.ano}-${String(g.mes).padStart(2, '0')}`)), [geracoes]);
   const ctx: ContextoEscala = useMemo(
     () => ({
@@ -90,48 +190,89 @@ export function EscalasPage() {
       afastamentos,
       folgasGeradas: new Set(folgasGeradas.map((f) => `${f.funcionarioId}|${f.data}`)),
       mesesGerados,
+      // O funcionário recebe só os dele.
+      adiantamentos: admin ? adiantamentosLidos : adiantamentosLidos.filter((a) => a.funcionarioId === meuId),
+      ...folgasDosPedidos(solicitacoes),
+      pontos: new Map(pontos.map((p) => [`${p.funcionarioId}|${p.data}`, p])),
+      justificativas: new Map(justificativas.filter((j) => j.texto).map((j) => [`${j.funcionarioId}|${j.data}`, j.texto])),
+      intervalos: new Map(intervalos.map((i) => [`${i.funcionarioId}|${i.data}`, i])),
     }),
-    [parametros, excecoes, feriados, afastamentos, folgasGeradas, mesesGerados],
+    [parametros, excecoes, feriados, afastamentos, folgasGeradas, mesesGerados, solicitacoes, pontos, justificativas, intervalos, admin, adiantamentosLidos, meuId],
   );
-  const semanaSemEscala = ativos.some((f) => !f.folgaTravada) && !mesesGerados.has(chaveMesDaSemana(segunda));
-  const [anoSemana, mesSemana] = chaveMesDaSemana(segunda).split('-');
 
-  async function onAplicarGeracao(r: ResultadoGeracao) {
-    const inicio = r.semanas[0];
-    // Em mês já cumprido em parte, só apaga/grava de amanhã em diante.
-    const aPartirDe = r.congeladoAte ? paraISO(somarDias(deISO(r.congeladoAte), 1)) : paraISO(inicio);
-    const fim = somarDias(r.semanas[r.semanas.length - 1], 6);
-    try {
-      await aplicarGeracao({ ano: r.ano, mes: r.mes0 + 1, inicio: aPartirDe > paraISO(inicio) ? aPartirDe : paraISO(inicio), fim: paraISO(fim), folgas: r.folgas });
-      invalidar();
-      setGerarAberto(false);
-      setSegunda(inicio);
-    } catch (e) {
-      setErro(mensagemDeErro(e, 'Falha ao salvar a escala gerada.'));
-    }
+  // Nem o horário que o colega realizou (é o que revela atraso e extra).
+  const ctxVisto = useMemo(() => (meuId === undefined ? ctx : { ...ctx, pontos: new Map([...ctx.pontos].filter(([chave]) => chave.startsWith(`${meuId}|`))), excecoes: ctx.excecoes.map((e) => (e.tipo === 'extra' && e.funcionarioId !== meuId ? { ...e, tipo: 'trabalho' as const } : e)), afastamentos: ctx.afastamentos.map((a) => (a.funcionarioId === meuId ? a : { ...a, observacao: '', anexo: null })) }), [ctx, meuId]);
+
+  const pedidosPendentes = meusPedidos.filter((s) => s.status === 'pendente');
+  /** O que espera uma resposta de quem está na tela: a troca é do colega; a folga, do administrador. */
+  const paraResponder = pedidosPendentes.filter((s) => (s.tipo === 'troca' ? meuId !== undefined && s.colegaId === meuId : admin));
+  // Os dias presos valem pra equipe toda, pra ninguém pedir troca sobre um dia que já está em outro pedido.
+  const diasPendentes = new Map(
+    solicitacoes.filter((s) => s.status === 'pendente').flatMap((s) => {
+      if (s.tipo === 'folga') return [[`${s.funcionarioId}|${s.dataA}`, { com: null as string | null }] as const];
+      const lados = [
+        [s.funcionarioId, s.colegaId],
+        [s.colegaId, s.funcionarioId],
+      ];
+      return lados.flatMap(([id, outro]) => [s.dataA, s.dataB].map((data) => [`${id}|${data}`, { com: (funcionarios.find((x) => x.id === outro)?.nome ?? '—').trim().split(/\s+/)[0] as string | null }] as const));
+    }),
+  );
+
+  const segunda = segundaDaSemana(ref);
+  const mesVisto = visao === 'mes' ? `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}` : chaveMesDaSemana(ref);
+  const [anoVisto, mes1Visto] = mesVisto.split('-');
+  const semEscala = ativos.some((f) => !f.folgaTravada) && !mesesGerados.has(mesVisto);
+  const hojeDias = visiveis.map((f) => diaDoFuncionario(f, new Date(), ctx));
+
+  /** Para quem não administra, a folga que dá pra trocar abre direto a troca; a janela do dia só entra se houver o que ver. */
+  function abrirDia(funcionario: Funcionario, dia: DiaEscala) {
+    // O dia do colega é só pra olhar.
+    if (meuId !== undefined && funcionario.id !== meuId) return;
+    const chaveDoDia = `${funcionario.id}|${dia.data}`;
+    const direto = !admin && folgaTrocavel(dia) && !ctx.adiantamentos?.some((a) => a.funcionarioId === funcionario.id && a.data === dia.data) && !pedidosDoDia(solicitacoes, funcionario.id, dia.data).length && !ctx.justificativas.has(chaveDoDia) && !ctx.pontos.get(chaveDoDia)?.entrada;
+    (direto ? setTrocando : setDiaEditando)({ funcionario, dia });
   }
 
-  async function onConfirmarTroca(ajustes: ExcecaoInput[]) {
-    try {
-      for (const a of ajustes) await salvarExcecao(a);
-      invalidar();
-      setTrocando(null);
-    } catch (e) {
-      setErro(mensagemDeErro(e, 'Falha ao salvar a troca de folga.'));
-    }
+  function navegar(passo: number) {
+    if (visao === 'mes') setRef(new Date(ref.getFullYear(), ref.getMonth() + passo, 1));
+    else setRef(somarDias(ref, passo * (visao === 'semana' ? 7 : 1)));
+  }
+
+  function irParaMes(valor: string) {
+    if (!valor) return;
+    const [ano, mes1] = valor.split('-').map(Number);
+    setRef(visao === 'semana' ? semanasDoMes(ano, mes1 - 1)[0] : new Date(ano, mes1 - 1, 1));
   }
 
   function invalidar() {
-    queryClient.invalidateQueries({ queryKey: ['escalas'] });
+    return queryClient.invalidateQueries({ queryKey: ['escalas'] });
   }
 
-  async function executar(acao: () => Promise<void>, falha: string) {
+  /** Executa uma gravação, anota no histórico e recarrega. */
+  async function executar(acao: () => Promise<void>, falha: string, registro?: string): Promise<boolean> {
+    setAviso(null);
     try {
       await acao();
-      invalidar();
     } catch (e) {
       setErro(mensagemDeErro(e, falha));
+      await invalidar();
+      return false;
     }
+    // O histórico é acessório: se falhar, a alteração já foi salva.
+    if (registro) await registrarHistorico(quem, registro).catch(() => setAviso('A alteração foi salva, mas não entrou no histórico.'));
+    await invalidar();
+    return true;
+  }
+
+  const [somLigado, alternarSom] = useSomDoIntervalo();
+  useAlertaDeIntervalo(meus, ctx, somLigado, setAviso);
+
+  const nomeDe = (id: string | null) => funcionarios.find((f) => f.id === id)?.nome ?? '—';
+
+  const onSalvarIntervalo = (i: Intervalo, acao: string) => executar(() => salvarIntervalo(i), 'Falha ao gravar o intervalo.', `${acao}: ${nomeDe(i.funcionarioId)}, ${dataCurta(i.data)}`);
+
+  async function gravarAjustes(ajustes: ExcecaoInput[]) {
+    for (const a of ajustes) await salvarExcecao(a);
   }
 
   function fecharModalFuncionario() {
@@ -139,35 +280,297 @@ export function EscalasPage() {
     setFuncionarioEditando(null);
   }
 
-  async function onSalvarFuncionario(input: FuncionarioInput) {
+  async function onSalvarFuncionario(input: FuncionarioInput, salario: number | null) {
     const editando = funcionarioEditando;
-    await executar(async () => {
-      if (editando) await atualizarFuncionario(editando.id, input);
-      else await inserirFuncionario(input, funcionarios.reduce((max, f) => Math.max(max, f.ordem), -1) + 1);
-      fecharModalFuncionario();
-    }, 'Falha ao salvar funcionário.');
+    await executar(
+      async () => {
+        let id = editando?.id;
+        if (id) await atualizarFuncionario(id, input);
+        else id = await inserirFuncionario(input, funcionarios.reduce((max, f) => Math.max(max, f.ordem), -1) + 1);
+        if (salario !== (salarios.find((s) => s.funcionarioId === id)?.valor ?? null)) await salvarSalario(id, salario);
+        fecharModalFuncionario();
+      },
+      'Falha ao salvar funcionário.',
+      `${editando ? 'Alterou' : 'Cadastrou'} o funcionário ${input.nome}`,
+    );
   }
 
   async function onSalvarDia(input: ExcecaoInput) {
-    await executar(async () => {
-      await salvarExcecao(input);
-      setDiaEditando(null);
-    }, 'Falha ao salvar o ajuste do dia.');
+    const rotulo = input.tipo === 'falta' ? 'Registrou falta' : input.tipo === 'extra' ? 'Marcou dia extra' : input.tipo === 'folga' ? 'Marcou folga' : 'Ajustou o dia (trabalha)';
+    await executar(
+      async () => {
+        await salvarExcecao(input);
+        setDiaEditando(null);
+      },
+      'Falha ao salvar o ajuste do dia.',
+      `${rotulo}: ${nomeDe(input.funcionarioId)}, ${dataCurta(input.data)}`,
+    );
   }
+
+  function onExtra() {
+    if (!diaEditando) return;
+    const { funcionario, dia } = diaEditando;
+    onSalvarDia({ funcionarioId: funcionario.id, data: dia.data, tipo: 'extra', horarioInicio: null, horarioFim: null, observacao: '' });
+  }
+
+  async function onDesfazerExtra() {
+    if (!diaEditando) return;
+    const { funcionario, dia } = diaEditando;
+    const ajuste = excecoes.find((e) => e.funcionarioId === funcionario.id && e.data === dia.data);
+    if (!ajuste) return;
+    // Se sem o ajuste o dia seria de trabalho, o descanso vinha de uma troca ou mudança: grava a folga de volta.
+    if (diaDoFuncionario(funcionario, deISO(dia.data), { ...ctx, excecoes: excecoes.filter((e) => e !== ajuste) }).trabalha)
+      await onSalvarDia({ funcionarioId: funcionario.id, data: dia.data, tipo: 'folga', horarioInicio: null, horarioFim: null, observacao: '' });
+    else await desfazerAjuste(ajuste.id);
+  }
+
+  function desfazerAjuste(id: string) {
+    const e = excecoes.find((x) => x.id === id);
+    return executar(
+      async () => {
+        await apagarExcecao(id);
+        setDiaEditando(null);
+      },
+      'Falha ao desfazer o ajuste.',
+      e ? `Desfez ajuste: ${nomeDe(e.funcionarioId)}, ${dataCurta(e.data)}` : undefined,
+    );
+  }
+
+  async function onTroca(t: { colega: Funcionario; dataA: string; dataB: string; motivo: string }) {
+    if (!trocando) return;
+    const f = trocando.funcionario;
+    const descricao = `troca de folga entre ${f.nome} (${dataCurta(t.dataA)}) e ${t.colega.nome} (${dataCurta(t.dataB)})`;
+    const ok = await executar(
+      async () => {
+        const problema = problemaDaTroca(f, t.colega, t.dataA, t.dataB, ctx) ?? excessoDeFolgas(f, t.colega, t.dataA, t.dataB, comTrocasPendentes(ctx, solicitacoes, funcionarios));
+        if (problema) throw new Error(problema);
+        if (admin) await gravarAjustes(ajustesDaTroca(f, t.colega, t.dataA, t.dataB));
+        await inserirSolicitacao({
+          tipo: 'troca',
+          status: admin ? 'aprovada' : 'pendente',
+          funcionarioId: f.id,
+          colegaId: t.colega.id,
+          dataA: t.dataA,
+          dataB: t.dataB,
+          compensatoria: false,
+          horas: null,
+          motivo: t.motivo,
+          criadoPor: quem,
+        });
+      },
+      'Falha ao salvar a troca de folga.',
+      `${admin ? 'Fez' : 'Pediu'} ${descricao}`,
+    );
+    if (ok) {
+      setTrocando(null);
+      if (!admin) setAviso(`Pedido de troca enviado. A escala só muda quando ${t.colega.nome} aprovar.`);
+    }
+  }
+
+  async function onSalvarHorario(ponto: PontoInput) {
+    if (!diaEditando) return;
+    const { funcionario, dia } = diaEditando;
+    const horario = ponto.entrada ? ` (${ponto.entrada}–${ponto.saida ?? '…'})` : '';
+    const ok = await executar(() => salvarPonto(ponto), 'Falha ao salvar o horário do dia.', `Lançou horário${horario}: ${funcionario.nome}, ${dataCurta(dia.data)}`);
+    if (ok) setDiaEditando(null);
+  }
+
+  /** O dia clicado vira folga e a folga escolhida vira trabalho. */
+  /** `outra`: o segundo dia escolhido (a folga que sai, ou o dia pra onde ela vai). */
+  async function onSubstituirFolga(outra: string) {
+    if (!folgando) return;
+    const { funcionario, dia } = folgando;
+    const [novaFolga, folgaAntiga] = dia.status === 'folga' ? [outra, dia.data] : [dia.data, outra];
+    const eraFalta = dia.status === 'falta';
+    const registro = ctx.pontos.get(`${funcionario.id}|${dia.data}`);
+    const ok = await executar(
+      async () => {
+        await gravarAjustes(ajustesDaSubstituicao(funcionario, novaFolga, folgaAntiga));
+        // O abono e a observação eram da falta, que deixou de existir.
+        if (eraFalta && registro && !registro.entrada) await apagarPonto(registro.id);
+      },
+      'Falha ao mudar a folga.',
+      eraFalta
+        ? `Trocou a falta de ${funcionario.nome} (${dataCurta(novaFolga)}) por folga; passa a trabalhar ${dataCurta(folgaAntiga)}`
+        : `Passou a folga de ${funcionario.nome} de ${dataCurta(folgaAntiga)} para ${dataCurta(novaFolga)}`,
+    );
+    if (ok) setFolgando(null);
+  }
+
+  /** Volta o dia ao padrão: apaga horário, ajuste/falta e cronômetro. A observação do funcionário fica. */
+  async function onRedefinirDia() {
+    if (!diaEditando) return;
+    const { funcionario, dia } = diaEditando;
+    const chave = `${funcionario.id}|${dia.data}`;
+    const ponto = ctx.pontos.get(chave);
+    const ajuste = excecoes.find((e) => e.funcionarioId === funcionario.id && e.data === dia.data);
+    const ok = await executar(
+      async () => {
+        // Sob uma folga pelo banco o ajuste fica guardado: volta a valer se a folga for desfeita.
+        const doBanco = ctx.folgasCompensatorias.has(chave);
+        if (ajuste && ajuste.tipo !== 'extra' && ajuste.tipo !== 'falta' && !doBanco) await apagarExcecao(ajuste.id);
+        if (ponto) await apagarPonto(ponto.id);
+        if (ctx.intervalos.get(chave)?.periodos.length) await salvarIntervalo({ funcionarioId: funcionario.id, data: dia.data, periodos: [] });
+      },
+      'Falha ao redefinir o dia.',
+      `Redefiniu o dia: ${funcionario.nome}, ${dataCurta(dia.data)}`,
+    );
+    if (ok) setDiaEditando(null);
+  }
+
+  async function onDescontarDoBanco(horas: number, motivo: string) {
+    if (!descontando) return;
+    const f = descontando.funcionario;
+    const data = descontando.dia.data;
+    const ok = await executar(
+      async () => {
+        await inserirSolicitacao({ tipo: 'folga', status: 'aprovada', funcionarioId: f.id, colegaId: null, dataA: data, dataB: null, compensatoria: true, horas, motivo, criadoPor: quem });
+      },
+      'Falha ao dar a folga.',
+      `Deu folga pelo banco de horas${motivo === MOTIVO_BANCO_ZERADO ? ' (saldo zerado)' : ''}: ${f.nome}, ${dataCurta(data)}`,
+    );
+    if (ok) setDescontando(null);
+  }
+
+  async function onAprovar(s: Solicitacao, reposicao: string | null) {
+    const f = funcionarios.find((x) => x.id === s.funcionarioId);
+    if (!f) return;
+    const colega = funcionarios.find((x) => x.id === s.colegaId);
+    await executar(
+      async () => {
+        if (s.tipo === 'troca') {
+          const problema = colega && s.dataB ? problemaDaTroca(f, colega, s.dataA, s.dataB, ctx) : 'Troca incompleta.';
+          if (problema) throw new Error(problema);
+          await gravarAjustes(ajustesDaTroca(f, colega!, s.dataA, s.dataB!));
+        } else {
+          const plano = planejarFolga(f, s.dataA, s.compensatoria, ctx, funcionarios);
+          if (plano.problema) throw new Error(plano.problema);
+          if (!s.compensatoria && !plano.aguardaGeracao) {
+            if (!reposicao) throw new Error('Escolha o dia de reposição.');
+            await gravarAjustes(ajustesDaFolga(f, s.dataA, reposicao));
+          }
+        }
+        await resolverSolicitacao(s.id, 'aprovada', '', quem);
+      },
+      'Falha ao aprovar o pedido.',
+      `Aprovou ${s.tipo === 'troca' ? `troca de folga entre ${f.nome} e ${nomeDe(s.colegaId)}` : `folga de ${f.nome} em ${dataCurta(s.dataA)}`}`,
+    );
+  }
+
+  async function onRecusar(s: Solicitacao, resposta: string) {
+    await executar(() => resolverSolicitacao(s.id, 'recusada', resposta, quem), 'Falha ao recusar o pedido.', `Recusou pedido de ${nomeDe(s.funcionarioId)} (${dataCurta(s.dataA)})`);
+  }
+
+  async function onExcluirPedido(s: Solicitacao) {
+    const ok = await executar(() => resolverSolicitacao(s.id, 'cancelada', '', quem), 'Falha ao excluir o pedido.', `Excluiu pedido de ${s.tipo === 'troca' ? `troca entre ${nomeDe(s.funcionarioId)} e ${nomeDe(s.colegaId)}` : `folga de ${nomeDe(s.funcionarioId)}`} (${dataCurta(s.dataA)})`);
+    if (ok) {
+      setDiaEditando(null);
+      setAviso('Pedido excluído.');
+    }
+  }
+
+  async function onCancelar(s: Solicitacao) {
+    await executar(() => resolverSolicitacao(s.id, 'cancelada', '', quem), 'Falha ao cancelar o pedido.', `Cancelou folga aprovada de ${nomeDe(s.funcionarioId)} (${dataCurta(s.dataA)})`);
+  }
+
+  /** Grava o sorteio. Em mês já iniciado, os ajustes manuais existentes são mantidos. */
+  function gravarGeracao(r: ResultadoGeracao, registro: string, ajustes: ExcecaoInput[] = [], decididos: FeriadoSalvo[] = []) {
+    const inicio = paraISO(r.semanas[0]);
+    const fim = paraISO(somarDias(r.semanas[r.semanas.length - 1], 6));
+    return executar(
+      async () => {
+        const bloqueio = bloqueioDeSorteio(r.ano, r.mes0, mesesGerados);
+        if (bloqueio) throw new Error(bloqueio);
+        for (const { data, nome, tratamento, local } of decididos) await salvarFeriado({ data, nome, tratamento, local });
+        await aplicarGeracao({ ano: r.ano, mes: r.mes0 + 1, inicio, fim, folgas: r.folgas, manterAjustes: mesIniciado(r.ano, r.mes0) });
+        await gravarAjustes(ajustes);
+      },
+      'Falha ao salvar a escala gerada.',
+      `${registro} a escala de ${String(r.mes0 + 1).padStart(2, '0')}/${r.ano}`,
+    );
+  }
+
+  async function onAplicarGeracao(r: ResultadoGeracao, ajustes: ExcecaoInput[], decididos: FeriadoSalvo[]) {
+    const refeita = mesesGerados.has(`${r.ano}-${String(r.mes0 + 1).padStart(2, '0')}`);
+    if (await gravarGeracao(r, refeita ? 'Gerou novamente' : 'Gerou', ajustes, decididos)) {
+      setGerarAberto(false);
+      setRef(r.semanas[0]);
+    }
+  }
+
+  // Começou um mês sem escala: o sistema gera sozinho no primeiro acesso do administrador. Só com todos os dados
+  // carregados; a primeiríssima escala é manual (a equipe ainda pode estar sendo cadastrada); e a prévia local
+  // apontada pro banco real nunca grava sozinha.
+  const buscando = useIsFetching({ queryKey: chave });
+  const carregado = ['funcionarios', 'parametros', 'excecoes', 'setores', 'feriados', 'afastamentos', 'folgas', 'geracoes', 'solicitacoes'].every((n) => queryClient.getQueryState([...chave, n])?.status === 'success');
+  const tentados = useRef(new Set<string>());
+  useEffect(() => {
+    if (!admin || !carregado || buscando > 0 || (import.meta.env.DEV && !rascunho)) return;
+    const mes = chaveMesDaSemana(new Date());
+    const id = `${chave[1]}|${mes}`;
+    if (tentados.current.has(id) || mesesGerados.has(mes) || geracoes.length === 0 || !ativos.some((f) => !f.folgaTravada)) return;
+    tentados.current.add(id);
+    const [ano, mes1] = mes.split('-').map(Number);
+    const r = gerarEscalaMes(ano, mes1 - 1, ativos, setores, ctx);
+    gravarGeracao(r, 'Gerou automaticamente').then((ok) => {
+      if (ok) setAviso(`A escala de ${mes.slice(5)}/${ano} foi gerada automaticamente${r.avisos.length ? ` — ${r.avisos.length} limite(s) não puderam ser cumpridos, confira os avisos` : ''}.`);
+    });
+  });
+
+  function trocarFonte(paraRascunho: boolean) {
+    definirRascunho(paraRascunho);
+    setRascunho(paraRascunho);
+    setDiaEditando(null);
+    setTrocando(null);
+    setFolgando(null);
+  }
+
+  function reiniciarRascunho(comExemplo: boolean) {
+    const pergunta = comExemplo ? 'Substituir o rascunho deste PC por uma equipe de exemplo?' : 'Descartar o rascunho deste PC e copiar o banco de novo?';
+    if (!window.confirm(pergunta)) return;
+    if (comExemplo) carregarExemplo();
+    else descartarRascunho();
+    queryClient.resetQueries({ queryKey: ['escalas'] });
+  }
+
+  /** O que o PDF e o compartilhamento levam: o mês na visão Mês, senão a semana. */
+  const periodoNaTela: Periodo = visao === 'mes' ? { tipo: 'mes', ano: ref.getFullYear(), mes0: ref.getMonth() } : { tipo: 'semana', segunda };
+
+  /** Mês que o PDF do funcionário leva: o da visão Mês, senão o da semana na tela (o da quinta-feira). */
+  const mesNaTela = visao === 'mes' ? ref : somarDias(segunda, 3);
 
   return (
     <AppShell
       topbarNavy
-      title="Escalas de Trabalho"
+      rolagemEstavel
+      title="Escalas"
       mostrarParametrizacao={admin}
       onAbrirParametrizacao={() => setMostrarConfiguracao(true)}
       actions={
         <div className="flex gap-2">
-          <Button variant="navy" onClick={() => setSegunda(segundaDaSemana(new Date()))}>
-            Hoje
+          <Button variant="navy" onClick={alternarSom} title={somLigado ? 'Som do intervalo ligado neste computador' : 'Som do intervalo desligado neste computador'} aria-label="Som do intervalo" aria-pressed={somLigado}>
+            {somLigado ? <Bell size={16} /> : <BellOff size={16} />}
           </Button>
+          <Button variant="navy" onClick={() => setPedidosAberto(true)}>
+            Pedidos{paraResponder.length > 0 && <span className="ml-1.5 rounded-full bg-warn px-1.5 text-xs">{paraResponder.length}</span>}
+          </Button>
+          <Button variant="navy" onClick={() => setFechamentoAberto(true)}>
+            Horas
+          </Button>
+          {usuario && meus.length > 0 && (
+            <Button variant="navy" onClick={() => baixarMinhaEscala(meus[0], visiveis, setores, ctxVisto, mesNaTela.getFullYear(), mesNaTela.getMonth())}>
+              Salvar PDF
+            </Button>
+          )}
           {admin && (
-            <Button variant="navy" onClick={() => setGerarAberto(true)}>
+            <>
+              <Button variant="navy" onClick={() => setCompartilharAberto(true)}>
+                Compartilhar
+              </Button>
+            </>
+          )}
+          {admin && (
+            <Button variant="navy" className="hidden sm:block" onClick={() => setGerarAberto(true)}>
               Gerar escala
             </Button>
           )}
@@ -175,39 +578,194 @@ export function EscalasPage() {
       }
     >
       <div className="space-y-4">
-        {erro && (
+        {RASCUNHO_DISPONIVEL && (
+          <div className={`flex flex-wrap items-center gap-3 rounded-lg border p-2.5 text-xs ${rascunho ? 'border-warn/40 bg-warn-soft text-warn' : 'border-bad/40 bg-bad-soft text-bad'}`}>
+            {rascunho ? (
+              <>
+                <span className="font-bold">Modo rascunho: tudo fica salvo só neste PC.</span>
+                <label className="flex items-center gap-1.5">
+                  Ver como
+                  <select
+                    aria-label="Ver como"
+                    value={usuario?.id ?? ''}
+                    onChange={(e) => {
+                      definirVerComo(e.target.value);
+                      setDiaEditando(null);
+                      setTrocando(null);
+                      setFolgando(null);
+                      setMostrarConfiguracao(false);
+                    }}
+                    className="rounded border border-warn/40 bg-[var(--color-surface)] px-1.5 py-1 text-xs text-[var(--color-text)]"
+                  >
+                    <option value="">Administrador (você)</option>
+                    {usuarios
+                      .filter((u) => !u.bloqueado)
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.usuario}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <button type="button" onClick={() => reiniciarRascunho(true)} className="font-semibold underline">
+                  Equipe de exemplo
+                </button>
+                {session ? (
+                  <>
+                    <button type="button" onClick={() => reiniciarRascunho(false)} className="font-semibold underline">
+                      Copiar do banco de novo
+                    </button>
+                    <button type="button" onClick={() => trocarFonte(false)} className="ml-auto font-semibold underline">
+                      Usar o banco real
+                    </button>
+                  </>
+                ) : (
+                  <span className="ml-auto">Prévia sem login: não acessa o banco.</span>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="font-bold">Banco REAL: o que você salvar aqui vale de verdade.</span>
+                <button type="button" onClick={() => trocarFonte(true)} className="ml-auto font-semibold underline">
+                  Voltar ao rascunho
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
+        {(erro || consultaFuncionarios.error) && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-bad/40 bg-bad-soft p-3 text-sm text-[#8F2E2E]">
-            <span>{erro}</span>
-            <button type="button" onClick={() => setErro(null)} className="font-semibold hover:underline">
+            <span>{erro ?? mensagemDeErro(consultaFuncionarios.error, 'Falha ao carregar a escala.')}</span>
+            {erro && (
+              <button type="button" onClick={() => setErro(null)} className="font-semibold hover:underline">
+                Fechar
+              </button>
+            )}
+          </div>
+        )}
+        {aviso && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-good/30 bg-good-soft p-3 text-sm text-good">
+            <span>{aviso}</span>
+            <button type="button" onClick={() => setAviso(null)} className="font-semibold hover:underline">
               Fechar
             </button>
           </div>
         )}
 
+        {admin && (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Indicador rotulo="Trabalhando hoje" valor={hojeDias.filter((d) => d.trabalha).length} destaque="text-good" onClick={() => (setVisao('dia'), setRef(new Date()))} />
+            <Indicador rotulo="De folga hoje" valor={hojeDias.filter((d) => d.status === 'folga').length} />
+            <Indicador rotulo="Faltas e afastados hoje" valor={hojeDias.filter((d) => d.status === 'falta' || d.status === 'afastamento').length} destaque={hojeDias.some((d) => d.status === 'falta') ? 'text-bad' : undefined} />
+            <Indicador rotulo="Pedidos aguardando" valor={pedidosPendentes.length} destaque={pedidosPendentes.length ? 'text-warn' : undefined} onClick={() => setPedidosAberto(true)} />
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => setSegunda(somarDias(segunda, -7))} title="Semana anterior">
-            ‹
-          </Button>
-          <p className="num min-w-[190px] text-center text-sm font-bold text-[var(--color-text)]">{formatarSemana(segunda)}</p>
-          <Button onClick={() => setSegunda(somarDias(segunda, 7))} title="Próxima semana">
-            ›
-          </Button>
-          <input
-            type="month"
-            value={`${anoSemana}-${mesSemana}`}
-            onChange={(e) => e.target.value && setSegunda(segundaDaSemana(new Date(Number(e.target.value.slice(0, 4)), Number(e.target.value.slice(5, 7)) - 1, 1)))}
-            title="Ir pra um mês (histórico)"
-            className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]"
+          <TabToggle
+            value={visao}
+            onChange={setVisao}
+            options={[
+              { value: 'dia', label: 'Dia' },
+              { value: 'semana', label: 'Semana' },
+              { value: 'mes', label: 'Mês' },
+            ]}
           />
-          <p className="text-xs text-[var(--color-text-soft)]">
-            Regras: {parametros.diasTrabalhoSemana}x{7 - parametros.diasTrabalhoSemana} · até {parametros.horasSemanais}h/semana · {parametros.horarioInicio}–{parametros.horarioFim} · pausa de {parametros.pausaMinutos} min
-          </p>
+          <div className="flex items-center gap-1">
+            <Button className="!bg-[var(--color-surface)]" onClick={() => navegar(-1)} title="Anterior">
+              ‹
+            </Button>
+            <Button className="!bg-[var(--color-surface)]" onClick={() => setRef(new Date())}>Hoje</Button>
+            <Button className="!bg-[var(--color-surface)]" onClick={() => navegar(1)} title="Próximo">
+              ›
+            </Button>
+          </div>
+          <p className="num text-base font-bold text-[var(--color-text)] first-letter:uppercase">{rotuloPeriodo(visao, ref)}</p>
+          <div className={`ml-auto flex flex-wrap items-center gap-2 ${usuario ? 'hidden' : ''}`}>
+            <select aria-label="Setor" value={filtroSetor} onChange={(e) => (setFiltroSetor(e.target.value), setFiltroFuncionario(''))} className={`${campoClasse} w-52`}>
+              <option value="">Todos os setores</option>
+              {setores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nome}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Funcionário"
+              value={escolhido?.id ?? ''}
+              onChange={(e) => {
+                setFiltroFuncionario(e.target.value);
+                // Escolheu uma pessoa: abre a escala completa dela no mês.
+                if (e.target.value) {
+                  if (visao !== 'mes') setRef(new Date(Number(anoVisto), Number(mes1Visto) - 1, 1));
+                  setVisao('mes');
+                }
+              }}
+              className={`${campoClasse} w-56`}
+            >
+              <option value="">Todos os funcionários</option>
+              {doSetor.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.nome}
+                </option>
+              ))}
+            </select>
+            {admin && <input type="month" value={mesVisto} onChange={(e) => irParaMes(e.target.value)} title="Ir pra um mês (histórico)" className={campoClasse} />}
+          </div>
         </div>
 
-        {semanaSemEscala && (
+        <AvisosEquipe funcionarios={visiveis} ctx={ctxVisto} onClicarDia={abrirDia} />
+
+        {usuario && meus.length === 0 ? (
+          <Card className="p-8 text-center text-sm text-[var(--color-text-soft)]">Este usuário não está ligado a um funcionário ativo.</Card>
+        ) : ativos.length === 0 ? (
+          <Card className="p-8 text-center text-sm text-[var(--color-text-soft)]">
+            Nenhum funcionário ativo. Cadastre na engrenagem (Parametrização){rascunho ? ' ou clique em "Equipe de exemplo" pra experimentar' : ''}.
+          </Card>
+        ) : visao === 'semana' ? (
+          <EscalaSemana meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} segunda={segunda} pendentes={diasPendentes} onClicarDia={abrirDia} />
+        ) : visao === 'mes' && usuario ? (
+          <>
+            <AgendaFuncionario
+              funcionario={meus[0]}
+              funcionarios={funcionarios}
+              setores={setores}
+              ctx={ctxVisto}
+              solicitacoes={meusPedidos}
+              admin={admin}
+              ano={ref.getFullYear()}
+              mes0={ref.getMonth()}
+              pendentes={diasPendentes}
+              onClicarDia={abrirDia}
+            />
+            <EscalaMes funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} />
+          </>
+        ) : visao === 'mes' && escolhido ? (
+          <AgendaFuncionario
+            funcionario={escolhido}
+            funcionarios={funcionarios}
+            setores={setores}
+            ctx={ctx}
+            solicitacoes={meusPedidos}
+            admin={admin}
+            ano={ref.getFullYear()}
+            mes0={ref.getMonth()}
+            pendentes={diasPendentes}
+            onClicarDia={abrirDia}
+          />
+        ) : visao === 'mes' ? (
+          <EscalaMes funcionarios={visiveis} setores={setores} ctx={ctx} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} />
+        ) : (
+          <EscalaDia meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} data={ref} pendentes={diasPendentes} onClicarDia={abrirDia} />
+        )}
+
+        {semEscala && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-warn/40 bg-warn-soft p-3 text-sm text-warn">
-            <span>A escala de {mesSemana}/{anoSemana} ainda não foi gerada — as folgas são montadas pelo sistema.</span>
-            {admin && (
+            <span>
+              A escala de {mes1Visto}/{anoVisto} ainda não foi gerada — as folgas são montadas pelo sistema.
+            </span>
+            {admin && !bloqueioDeSorteio(Number(anoVisto), Number(mes1Visto) - 1, mesesGerados) && (
               <Button variant="primary" onClick={() => setGerarAberto(true)}>
                 Gerar escala
               </Button>
@@ -215,18 +773,17 @@ export function EscalasPage() {
           </div>
         )}
 
-        <EscalaTable
-          funcionarios={ativos}
-          setores={setores}
-          ctx={ctx}
-          segunda={segunda}
-          onClicarDia={(funcionario, dia) => setDiaEditando({ funcionario, dia })}
-        />
+        {admin && (
+          <p className="text-xs text-[var(--color-text-soft)]">
+            Regras: {parametros.diasTrabalhoSemana}x{7 - parametros.diasTrabalhoSemana} · até {parametros.horasSemanais}h por semana · {parametros.horarioInicio}–{parametros.horarioFim} · pausa de {parametros.pausaMinutos} min
+          </p>
+        )}
       </div>
 
       <Modal open={admin && mostrarConfiguracao} title="Parametrização — Escalas de Trabalho" onClose={() => setMostrarConfiguracao(false)} widthClassName="max-w-[95vw]">
         <div className="space-y-5">
           <TabToggle
+            className="flex-wrap"
             value={abaConfig}
             onChange={setAbaConfig}
             options={[
@@ -234,29 +791,24 @@ export function EscalasPage() {
               { value: 'calendario', label: 'Feriados' },
               { value: 'setores', label: 'Setores' },
               { value: 'funcionarios', label: 'Funcionários' },
-              { value: 'afastamentos', label: 'Férias e atestados' },
-              { value: 'ajustes', label: 'Ajustes de dia' },
             ]}
           />
           {abaConfig === 'regras' && (
-            <ParametrosPanel
-              parametros={parametros}
-              onSalvar={(p: EscalaParametros) => executar(() => salvarEscalaParametros(p), 'Falha ao salvar as regras da escala.')}
-            />
+            <ParametrosPanel parametros={parametros} funcionarios={funcionarios} setores={setores} feriados={feriados} onSalvar={(p: EscalaParametros) => executar(() => salvarEscalaParametros(p), 'Falha ao salvar as regras da escala.', 'Alterou as regras da escala')} />
           )}
           {abaConfig === 'calendario' && (
             <FeriadosPanel
               salvos={feriados}
-              onSalvar={(input) => executar(() => salvarFeriado(input), 'Falha ao salvar o feriado.')}
-              onApagar={(id) => executar(() => apagarFeriado(id), 'Falha ao excluir o feriado.')}
+              onSalvar={(input) => executar(() => salvarFeriado(input), 'Falha ao salvar o feriado.', `Definiu o feriado ${input.nome} (${dataCurta(input.data)}): ${input.tratamento}`)}
+              onApagar={(id) => executar(() => apagarFeriado(id), 'Falha ao excluir o feriado.', 'Excluiu um feriado')}
             />
           )}
           {abaConfig === 'setores' && (
             <SetoresPanel
               setores={setores}
               funcionarios={funcionarios}
-              onAdicionar={(nome) => executar(() => inserirSetor(nome, setores.reduce((max, s) => Math.max(max, s.ordem), -1) + 1), 'Falha ao criar o setor.')}
-              onAtualizar={(id, campos) => executar(() => atualizarSetor(id, campos), 'Falha ao atualizar o setor.')}
+              onAdicionar={(nome) => executar(() => inserirSetor(nome, setores.reduce((max, s) => Math.max(max, s.ordem), -1) + 1), 'Falha ao criar o setor.', `Criou o setor ${nome}`)}
+              onAtualizar={(id, campos) => executar(() => atualizarSetor(id, campos), 'Falha ao atualizar o setor.', `Alterou o setor ${setores.find((s) => s.id === id)?.nome ?? ''}`)}
               onApagar={setSetorParaApagar}
             />
           )}
@@ -272,28 +824,13 @@ export function EscalasPage() {
                 funcionarios={funcionarios}
                 parametros={parametros}
                 setores={setores}
-                onToggleAtivo={(id, ativo) => executar(() => alternarFuncionarioAtivo(id, ativo), 'Falha ao atualizar funcionário.')}
+                afastamentos={afastamentos}
+                onFerias={(f) => setAfastando({ funcionario: f, tipo: 'ferias' })}
+                onToggleAtivo={(id, ativo) => executar(() => alternarFuncionarioAtivo(id, ativo), 'Falha ao atualizar funcionário.', `${ativo ? 'Ativou' : 'Desativou'} ${nomeDe(id)}`)}
                 onEditar={setFuncionarioEditando}
                 onApagar={setFuncionarioParaApagar}
               />
             </div>
-          )}
-          {abaConfig === 'ajustes' && (
-            <AjustesPanel
-              funcionarios={ativos}
-              excecoes={excecoes}
-              parametros={parametros}
-              onSalvar={(input) => executar(() => salvarExcecao(input), 'Falha ao salvar o ajuste do dia.')}
-              onApagar={(id) => executar(() => apagarExcecao(id), 'Falha ao desfazer o ajuste.')}
-            />
-          )}
-          {abaConfig === 'afastamentos' && (
-            <AfastamentosPanel
-              funcionarios={ativos}
-              afastamentos={afastamentos}
-              onAdicionar={(input) => executar(() => inserirAfastamento(input), 'Falha ao salvar o afastamento.')}
-              onApagar={(id) => executar(() => apagarAfastamento(id), 'Falha ao excluir o afastamento.')}
-            />
           )}
         </div>
       </Modal>
@@ -303,6 +840,7 @@ export function EscalasPage() {
         funcionario={funcionarioEditando}
         parametros={parametros}
         setores={setores}
+        salario={salarios.find((s) => s.funcionarioId === funcionarioEditando?.id)?.valor ?? null}
         onSalvar={onSalvarFuncionario}
         onClose={fecharModalFuncionario}
       />
@@ -310,21 +848,222 @@ export function EscalasPage() {
       <DiaModal
         open={diaEditando !== null}
         funcionario={diaEditando?.funcionario ?? null}
-        dia={diaEditando?.dia ?? null}
+        dia={diaEditando ? diaDoFuncionario(diaEditando.funcionario, deISO(diaEditando.dia.data), ctx) : null}
         admin={admin}
-        parametros={parametros}
         onSalvar={onSalvarDia}
+        onExtra={onExtra}
+        onDesfazerExtra={onDesfazerExtra}
         onTrocar={() => {
           setTrocando(diaEditando);
           setDiaEditando(null);
         }}
-        onRestaurar={(id) =>
-          executar(async () => {
-            await apagarExcecao(id);
+        pedidos={diaEditando ? pedidosDoDia(solicitacoes, diaEditando.funcionario.id, diaEditando.dia.data) : []}
+        nomeDe={nomeDe}
+        onExcluirPedido={onExcluirPedido}
+        ponto={{
+          ctx,
+          justificativa: diaEditando ? (ctx.justificativas.get(`${diaEditando.funcionario.id}|${diaEditando.dia.data}`) ?? '') : '',
+          vindoDeTroca: !!diaEditando && solicitacoes.some((s) => s.tipo === 'troca' && s.status === 'aprovada' && (s.funcionarioId === diaEditando.funcionario.id || s.colegaId === diaEditando.funcionario.id) && (s.dataA === diaEditando.dia.data || s.dataB === diaEditando.dia.data)),
+          onSalvarHorario,
+          onAtestado: () => {
+            if (diaEditando) setAfastando({ funcionario: diaEditando.funcionario, tipo: 'atestado', dia: diaEditando.dia.data });
             setDiaEditando(null);
-          }, 'Falha ao restaurar o dia.')
+          },
+          onAdiantamento: () => {
+            if (diaEditando) setAdiantando({ funcionario: diaEditando.funcionario, data: diaEditando.dia.data });
+            setDiaEditando(null);
+          },
+          onSubstituirFolga: () => {
+            setFolgando(diaEditando);
+            setDiaEditando(null);
+          },
+          onRedefinir: onRedefinirDia,
+          onJustificar: (texto) => {
+            if (diaEditando) executar(() => salvarJustificativa({ funcionarioId: diaEditando.funcionario.id, data: diaEditando.dia.data, texto }), 'Falha ao salvar a observação.', `${texto ? 'Observação' : 'Removeu a observação'}: ${diaEditando.funcionario.nome}, ${dataCurta(diaEditando.dia.data)}`);
+          },
+        }}
+        onRestaurar={desfazerAjuste}
+        banco={
+          diaEditando && (
+            <LinhaDoBanco
+              funcionario={diaEditando.funcionario}
+              dia={diaDoFuncionario(diaEditando.funcionario, deISO(diaEditando.dia.data), ctx)}
+              ctx={ctx}
+              solicitacoes={solicitacoes}
+              quitacoes={quitacoes}
+              admin={admin}
+              pendente={pedidosDoDia(solicitacoes, diaEditando.funcionario.id, diaEditando.dia.data).length > 0}
+              onDescontar={() => {
+                setDescontando({ funcionario: diaEditando.funcionario, dia: diaDoFuncionario(diaEditando.funcionario, deISO(diaEditando.dia.data), ctx) });
+                setDiaEditando(null);
+              }}
+              onDesfazer={async (folga) => {
+                if (!window.confirm('Desfazer a folga? O dia volta a ser de trabalho e as horas voltam pro banco.')) return;
+                await onCancelar(folga);
+                setDiaEditando(null);
+              }}
+            />
+          )
         }
         onClose={() => setDiaEditando(null)}
+      />
+
+      {admin && afastando && (
+        <AfastamentoModal
+          {...afastando}
+          ctx={ctx}
+          funcionarios={funcionarios}
+          setores={setores}
+          onSalvar={(input, substitui, arquivo) =>
+            executar(
+              async () => {
+                const antigo = afastamentos.find((a) => a.id === substitui)?.anexo;
+                const anexo = arquivo ? await enviarAnexo(arquivo) : input.anexo;
+                try {
+                  await inserirAfastamento({ ...input, anexo });
+                } catch (e) {
+                  if (arquivo && anexo) await apagarAnexo(anexo.caminho).catch(() => {});
+                  throw e;
+                }
+                if (substitui) await apagarAfastamento(substitui);
+                if (antigo && antigo.caminho !== anexo?.caminho) await apagarAnexo(antigo.caminho).catch(() => {});
+                setAfastando(null);
+              },
+              'Falha ao salvar.',
+              `Lançou ${input.tipo} de ${nomeDe(input.funcionarioId)} (${dataCurta(input.dataInicio)} a ${dataCurta(input.dataFim)})`,
+            )
+          }
+          onApagar={(id) =>
+            executar(
+              async () => {
+                const anexo = afastamentos.find((a) => a.id === id)?.anexo;
+                await apagarAfastamento(id);
+                if (anexo) await apagarAnexo(anexo.caminho).catch(() => {});
+                setAfastando(null);
+              },
+              'Falha ao excluir.',
+              `Excluiu ${afastando.tipo} de ${afastando.funcionario.nome}`,
+            )
+          }
+          onClose={() => setAfastando(null)}
+        />
+      )}
+
+      <TrocaModal
+        open={trocando !== null}
+        funcionario={trocando?.funcionario ?? null}
+        dia={trocando?.dia ?? null}
+        funcionarios={funcionarios}
+        setores={setores}
+        ctx={ctx}
+        ctxPendentes={comTrocasPendentes(ctx, solicitacoes, funcionarios)}
+        pendentes={diasPendentes}
+        direto={admin}
+        solicitacoes={meusPedidos}
+        nomeDe={nomeDe}
+        onResolver={() => {
+          setTrocando(null);
+          setPedidosAberto(true);
+        }}
+        onConfirmar={onTroca}
+        onClose={() => setTrocando(null)}
+      />
+
+      <FolgaModal
+        alvo={folgando}
+        funcionarios={funcionarios}
+        setores={setores}
+        ctx={ctx}
+        pendentes={diasPendentes}
+        solicitacoes={solicitacoes}
+        nomeDe={nomeDe}
+        onResolver={() => {
+          setFolgando(null);
+          setPedidosAberto(true);
+        }}
+        onConfirmar={onSubstituirFolga}
+        onClose={() => setFolgando(null)}
+      />
+
+      <PedidosModal
+        open={pedidosAberto}
+        solicitacoes={meusPedidos}
+        funcionarios={funcionarios}
+        setores={setores}
+        ctx={ctx}
+        admin={admin}
+        meuId={meuId}
+        onAprovar={onAprovar}
+        onRecusar={onRecusar}
+        onCancelar={onCancelar}
+        onExcluir={onExcluirPedido}
+        onClose={() => setPedidosAberto(false)}
+      />
+
+      {fechamentoAberto && (
+        <FechamentoModal
+          funcionarios={meus}
+          ctx={ctx}
+          solicitacoes={meusPedidos}
+          salarios={salarios}
+          quitacoes={quitacoes}
+          onQuitar={(q) => executar(() => inserirQuitacao({ ...q, quem }), 'Falha ao quitar.', `Quitou ${formatarReais(Math.abs(q.valor))} de ${nomeDe(q.funcionarioId)} (${q.mes.split('-').reverse().join('/')})`)}
+          onDesfazerQuitacao={(q) => executar(() => apagarQuitacao(q.id), 'Falha ao desfazer a quitação.', `Desfez quitação de ${formatarReais(Math.abs(q.valor))} de ${nomeDe(q.funcionarioId)}`)}
+          admin={admin}
+          mesInicial={`${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`}
+          onAnexar={(afastamento, arquivo) =>
+            executar(
+              async () => {
+                const novo = arquivo ? await enviarAnexo(arquivo) : null;
+                try {
+                  await definirAnexo(afastamento.id, novo);
+                } catch (e) {
+                  if (novo) await apagarAnexo(novo.caminho).catch(() => {});
+                  throw e;
+                }
+                if (afastamento.anexo) await apagarAnexo(afastamento.anexo.caminho).catch(() => {});
+              },
+              'Falha ao salvar o arquivo.',
+              `${arquivo ? 'Anexou' : 'Removeu'} o arquivo do atestado de ${nomeDe(afastamento.funcionarioId)} (${dataCurta(afastamento.dataInicio)})`,
+            )
+          }
+          onClose={() => setFechamentoAberto(false)}
+        />
+      )}
+
+      {admin && adiantando && (
+        <AdiantamentoModal
+          {...adiantando}
+          lista={adiantamentosLidos}
+          onSalvar={(a) => executar(() => inserirAdiantamento({ ...a, quem }), 'Falha ao lançar o adiantamento.', `Lançou adiantamento de ${formatarReais(a.valor)}${a.parcelas > 1 ? ` em ${a.parcelas}x` : ''} para ${nomeDe(a.funcionarioId)}`)}
+          onApagar={(a) => executar(() => apagarAdiantamento(a.id), 'Falha ao excluir o adiantamento.', `Excluiu adiantamento de ${formatarReais(a.valor)} de ${nomeDe(a.funcionarioId)}`)}
+          onClose={() => setAdiantando(null)}
+        />
+      )}
+
+      {admin && descontando && (
+        <DescontarDoBancoModal
+          {...descontando}
+          ctx={ctx}
+          solicitacoes={solicitacoes}
+          quitacoes={quitacoes}
+          funcionarios={funcionarios}
+          setores={setores}
+          onConfirmar={onDescontarDoBanco}
+          onClose={() => setDescontando(null)}
+        />
+      )}
+
+      <CompartilharModal open={compartilharAberto} periodo={periodoNaTela} equipe={ativos} funcionarios={visiveis} setores={setores} ctx={ctx} onClose={() => setCompartilharAberto(false)} />
+
+      <GerarEscalaModal
+        open={admin && gerarAberto}
+        funcionarios={funcionarios}
+        setores={setores}
+        ctx={ctx}
+        mesesGerados={mesesGerados}
+        onAplicar={onAplicarGeracao}
+        onClose={() => setGerarAberto(false)}
       />
 
       <Modal
@@ -337,10 +1076,14 @@ export function EscalasPage() {
             <Button
               variant="danger"
               onClick={() =>
-                executar(async () => {
-                  if (funcionarioParaApagar) await apagarFuncionario(funcionarioParaApagar.id);
-                  setFuncionarioParaApagar(null);
-                }, 'Falha ao excluir funcionário.')
+                executar(
+                  async () => {
+                    if (funcionarioParaApagar) await apagarFuncionario(funcionarioParaApagar.id);
+                    setFuncionarioParaApagar(null);
+                  },
+                  'Falha ao excluir funcionário.',
+                  `Excluiu o funcionário ${funcionarioParaApagar?.nome}`,
+                )
               }
             >
               Excluir
@@ -349,30 +1092,9 @@ export function EscalasPage() {
         }
       >
         <p className="text-sm text-[var(--color-text)]">
-          Excluir <strong>{funcionarioParaApagar?.nome}</strong> e todos os ajustes de dia dele? Pra só tirar da escala sem perder o histórico, desmarque "Ativo".
+          Excluir <strong>{funcionarioParaApagar?.nome}</strong> e todas as folgas e faltas registradas? Pra só tirar da escala sem perder o histórico, desmarque "Ativo".
         </p>
       </Modal>
-
-      <GerarEscalaModal
-        open={admin && gerarAberto}
-        funcionarios={funcionarios}
-        setores={setores}
-        ctx={ctx}
-        mesesGerados={mesesGerados}
-        onAplicar={onAplicarGeracao}
-        onClose={() => setGerarAberto(false)}
-      />
-
-      <TrocaModal
-        open={trocando !== null}
-        funcionario={trocando?.funcionario ?? null}
-        dia={trocando?.dia ?? null}
-        funcionarios={funcionarios}
-        setores={setores}
-        ctx={ctx}
-        onConfirmar={onConfirmarTroca}
-        onClose={() => setTrocando(null)}
-      />
 
       <Modal
         open={setorParaApagar !== null}
@@ -384,10 +1106,14 @@ export function EscalasPage() {
             <Button
               variant="danger"
               onClick={() =>
-                executar(async () => {
-                  if (setorParaApagar) await apagarSetor(setorParaApagar.id);
-                  setSetorParaApagar(null);
-                }, 'Falha ao excluir setor.')
+                executar(
+                  async () => {
+                    if (setorParaApagar) await apagarSetor(setorParaApagar.id);
+                    setSetorParaApagar(null);
+                  },
+                  'Falha ao excluir setor.',
+                  `Excluiu o setor ${setorParaApagar?.nome}`,
+                )
               }
             >
               Excluir

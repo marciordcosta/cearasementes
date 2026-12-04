@@ -3,17 +3,29 @@ import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario } from '.
 
 export const PARAMETROS_PADRAO: EscalaParametros = {
   horasSemanais: 40,
+  // Escala 5x2 fixa (EC 141/2026: dois descansos por semana); não tem campo na tela.
   diasTrabalhoSemana: 5,
   pausaMinutos: 60,
   horarioInicio: '08:00',
   horarioFim: '17:00',
   descansoMinimoHoras: 11,
-  folgasConsecutivas: true,
-  domingoFolgaMinimo: 1,
+  maxFolgasSemana: 2,
   diasSemExpediente: [0],
-  diasSemFolga: [],
   horariosDia: {},
+  maxHorasDia: 8,
+  maxDiasSeguidos: 6,
+  toleranciaMinutos: 10,
+  toleranciaDiasMes: 0,
+  intervaloMinimoMinutos: 30,
+  divisorHoras: 210,
+  adicionalExtra: 50,
+  adicionalDomingo: 100,
+  mudancasHora: [],
 };
+
+/** Limites da lei, conferidos sem campo na tela: descanso entre uma jornada e outra, e jornada de um dia. */
+const DESCANSO_ENTRE_JORNADAS = 11;
+const MAXIMO_HORAS_DIA = 10;
 
 export const NOMES_DIA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 export const NOMES_DIA_CURTO = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -36,7 +48,9 @@ export function formatarHoras(h: number): string {
   const total = Math.round(h * 60);
   const hh = Math.floor(total / 60);
   const mm = total % 60;
-  return mm === 0 ? `${hh}h` : `${hh}h${String(mm).padStart(2, '0')}`;
+  // 10min, 8h, 1h30min.
+  if (mm === 0) return `${hh}h`;
+  return hh === 0 ? `${mm}min` : `${hh}h${String(mm).padStart(2, '0')}min`;
 }
 
 export function paraISO(d: Date): string {
@@ -66,6 +80,65 @@ export function diasDaSemana(segunda: Date): Date[] {
   return Array.from({ length: 7 }, (_, i) => somarDias(segunda, i));
 }
 
+/** Segundas-feiras das semanas que pertencem ao mês (mês da quinta-feira). */
+export function semanasDoMes(ano: number, mes0: number): Date[] {
+  const resultado: Date[] = [];
+  let segunda = segundaDaSemana(new Date(ano, mes0, 1));
+  for (let i = 0; i < 7; i++) {
+    const quinta = somarDias(segunda, 3);
+    if (quinta.getFullYear() === ano && quinta.getMonth() === mes0) resultado.push(segunda);
+    segunda = somarDias(segunda, 7);
+  }
+  return resultado;
+}
+
+/** Horas que contam pra jornada da escala: o dia extra é pago ou compensado à parte. */
+export const horasDaEscala = (d: DiaEscala) => (d.extra ? 0 : d.horas);
+
+export interface JornadaSimulada {
+  /** Dias em que a empresa abre, com o horário e as horas líquidas de cada um. */
+  dias: { dia: number; inicio: string; fim: string; pausa: number; horas: number }[];
+  /** Semana menos e mais carregada, conforme os dias em que a folga cai. */
+  menor: number;
+  maior: number;
+  /** Com uma folga só entre os dias abertos: quanto a semana soma conforme o dia dela. */
+  porFolga: { horas: number; dias: number[] }[];
+  /** Média por semana, com a folga se revezando por igual. */
+  media: number;
+}
+
+/**
+ * Estimativa das horas pelas regras, com o horário geral e o de cada dia: a folga se revezando por igual entre os
+ * dias abertos. Não considera feriados, afastamentos nem horário próprio.
+ */
+export function simularJornada(p: EscalaParametros): JornadaSimulada {
+  const dias = ORDEM_DIAS.filter((d) => !p.diasSemExpediente.includes(d)).map((d) => {
+    const h = p.horariosDia[d] ?? { inicio: p.horarioInicio, fim: p.horarioFim };
+    const pausa = p.horariosDia[d]?.pausaMinutos ?? p.pausaMinutos;
+    return { dia: d, inicio: h.inicio, fim: h.fim, pausa, horas: horasLiquidas(h.inicio, h.fim, pausa) };
+  });
+  const folgas = Math.max(0, dias.length - p.diasTrabalhoSemana);
+  const soma = (v: number[]) => v.reduce((s, x) => s + x, 0);
+  const total = soma(dias.map((d) => d.horas));
+  const horas = dias.map((d) => d.horas).sort((a, b) => a - b);
+  const porFolga: JornadaSimulada['porFolga'] = [];
+  if (folgas === 1) {
+    for (const d of dias) {
+      const semana = total - d.horas;
+      const grupo = porFolga.find((g) => Math.abs(g.horas - semana) < 0.001);
+      if (grupo) grupo.dias.push(d.dia);
+      else porFolga.push({ horas: semana, dias: [d.dia] });
+    }
+  }
+  return {
+    dias,
+    menor: total - soma(horas.slice(horas.length - folgas)),
+    maior: total - soma(horas.slice(0, folgas)),
+    porFolga,
+    media: total - (folgas ? (folgas * soma(horas)) / horas.length : 0),
+  };
+}
+
 /** Horário do dia: horário próprio do funcionário (se tiver) → horário específico do dia da semana (ex.: sábado) → horário geral. */
 export function horarioDoFuncionario(f: Funcionario, p: EscalaParametros, diaSemana?: number): { inicio: string; fim: string } {
   if (f.horarioInicio || f.horarioFim) return { inicio: f.horarioInicio ?? p.horarioInicio, fim: f.horarioFim ?? p.horarioFim };
@@ -85,9 +158,14 @@ export function pausaDoDia(f: Funcionario, p: EscalaParametros, diaSemana: numbe
   return p.horariosDia[diaSemana]?.pausaMinutos ?? p.pausaMinutos;
 }
 
+/** A empresa não abre nesse dia (dia sem expediente ou feriado fechado); só trabalha quem o administrador escalar. */
+export function empresaFechada(data: Date, ctx: ContextoEscala): boolean {
+  return ctx.parametros.diasSemExpediente.includes(data.getDay()) || feriadoDaData(paraISO(data), ctx.feriados)?.tratamento === 'fechado';
+}
+
 /**
  * Resolve o que o funcionário faz em uma data. Ordem de prioridade:
- * ajuste manual do dia → afastamento (férias/atestado) → dia da semana sem expediente →
+ * férias/atestado → folga/falta ajustada → folga compensatória → ajuste manual do dia → dia da semana sem expediente →
  * feriado fechado → folga (fixa se travada; senão a gerada pro mês) → trabalho.
  */
 export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala): DiaEscala {
@@ -96,7 +174,7 @@ export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala
   const diaSemana = data.getDay();
   const excecao = ctx.excecoes.find((e) => e.funcionarioId === f.id && e.data === iso) ?? null;
   const feriado = feriadoDaData(iso, ctx.feriados);
-  const base = { data: iso, diaSemana, excecao, feriado: feriado?.nome ?? null, compensatoria: false, afastamento: null };
+  const base = { data: iso, diaSemana, excecao, feriado: feriado?.nome ?? null, compensatoria: false, extra: false, afastamento: null };
   const semTrabalho = (status: DiaEscala['status'], afastamento: DiaEscala['afastamento'] = null): DiaEscala => ({
     ...base,
     status,
@@ -107,12 +185,15 @@ export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala
     horas: 0,
   });
 
+  // Férias e atestado valem sobre tudo (ex.: a falta registrada antes de o atestado chegar).
+  const afastamento = ctx.afastamentos.find((a) => a.funcionarioId === f.id && iso >= a.dataInicio && iso <= a.dataFim);
+  if (afastamento) return semTrabalho('afastamento', afastamento.tipo);
   if (excecao?.tipo === 'folga') return semTrabalho('folga');
   if (excecao?.tipo === 'falta') return semTrabalho('falta');
+  // Vale sobre um ajuste de trabalho que já existia no dia: desfeita a folga, o ajuste volta a valer.
+  if ((!excecao || excecao.tipo === 'trabalho') && ctx.folgasCompensatorias.has(`${f.id}|${iso}`)) return { ...semTrabalho('folga'), compensatoria: true };
 
   if (!excecao) {
-    const afastamento = ctx.afastamentos.find((a) => a.funcionarioId === f.id && iso >= a.dataInicio && iso <= a.dataFim);
-    if (afastamento) return semTrabalho('afastamento', afastamento.tipo);
     if (p.diasSemExpediente.includes(diaSemana)) return semTrabalho('fechado');
     if (feriado?.tratamento === 'fechado') return semTrabalho('feriado');
     if (f.folgaTravada) {
@@ -134,8 +215,18 @@ export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala
     inicio,
     fim,
     horas: horasLiquidas(inicio, fim, pausaDoDia(f, p, diaSemana)),
-    compensatoria: feriado?.tratamento === 'compensatoria',
+    extra: excecao?.tipo === 'extra',
   };
+}
+
+/** Quem do grupo está de férias ou atestado no dia, pra explicar um setor desfalcado: " (Bruno de férias)". */
+export function ausentesNoDia(membros: Funcionario[], data: Date, ctx: ContextoEscala): string {
+  const nomes = membros.flatMap((f) => {
+    const d = diaDoFuncionario(f, data, ctx);
+    if (d.status !== 'afastamento') return [];
+    return [`${f.nome} ${d.afastamento === 'ferias' ? 'de férias' : d.afastamento === 'atestado' ? 'de atestado' : 'afastado'}`];
+  });
+  return nomes.length ? ` (${nomes.join(', ')})` : '';
 }
 
 export interface Alerta {
@@ -161,27 +252,17 @@ export function resumirSemana(f: Funcionario, segunda: Date, ctx: ContextoEscala
   const alertas: Alerta[] = [];
   const semEscala = dias.some((d) => d.status === 'sem_escala');
   if (semEscala) return { dias, horasTotais, diasTrabalhados: trabalhados.length, alertas, semEscala };
-  const temAfastamento = dias.some((d) => d.status === 'afastamento');
 
-  if (horasTotais > p.horasSemanais + 0.001)
-    alertas.push({ tipo: 'erro', texto: `${formatarHoras(horasTotais)} na semana — passa do limite de ${formatarHoras(p.horasSemanais)}.` });
-  if (trabalhados.length > p.diasTrabalhoSemana)
-    alertas.push({ tipo: 'erro', texto: `${trabalhados.length} dias trabalhados — o máximo é ${p.diasTrabalhoSemana}.` });
+  const extras = trabalhados.filter((d) => d.extra).length;
+  // O limite de horas vale em cada semana (compensar pela média do mês exigiria acordo coletivo). O dia extra é à parte.
+  const daEscala = trabalhados.reduce((s, d) => s + horasDaEscala(d), 0);
+  if (daEscala > p.horasSemanais + 0.001) alertas.push({ tipo: 'erro', texto: `${formatarHoras(daEscala)} na semana — passa de ${formatarHoras(p.horasSemanais)}.` });
+  if (trabalhados.length - extras > p.diasTrabalhoSemana) alertas.push({ tipo: 'erro', texto: `${trabalhados.length - extras} dias trabalhados — o máximo é ${p.diasTrabalhoSemana}.` });
+  if (extras > 0) alertas.push({ tipo: 'aviso', texto: `${extras} dia(s) extra na semana: ${trabalhados.length} dias trabalhados.` });
 
-  for (const d of dias) {
-    if (d.status === 'folga' && p.diasSemFolga.includes(d.diaSemana))
-      alertas.push({ tipo: 'erro', texto: `Folga na ${NOMES_DIA[d.diaSemana].toLowerCase()}, que é dia sem folga.` });
-  }
-
-  // Semana com férias/atestado não é cobrada pelas folgas seguidas (a semana inteira foge do padrão).
-  if (!temAfastamento && p.folgasConsecutivas && 7 - trabalhados.length >= 2) {
-    const folga = dias.map((d) => !d.trabalha);
-    // Domingo + segunda da virada de semana também contam como par de folgas seguidas.
-    const temPar = folga.some((v, i) => i < 6 && v && folga[i + 1]) || (folga[6] && folga[0]);
-    if (!temPar) alertas.push({ tipo: 'aviso', texto: 'As folgas não são em dias seguidos.' });
-  }
-
-  if (p.domingoFolgaMinimo > 0 && dias[6].trabalha) alertas.push({ tipo: 'aviso', texto: 'Trabalha no domingo.' });
+  // Dia sem expediente conta como folga; feriado, compensatória, férias, atestado e falta não.
+  const folgas = dias.filter((d) => (d.status === 'folga' && !d.compensatoria) || d.status === 'fechado').length;
+  if (folgas > p.maxFolgasSemana) alertas.push({ tipo: 'erro', texto: `${folgas} folgas — o máximo é ${p.maxFolgasSemana}.` });
 
   for (let i = 0; i < 6; i++) {
     const a = dias[i];
@@ -189,11 +270,27 @@ export function resumirSemana(f: Funcionario, segunda: Date, ctx: ContextoEscala
     if (!a.trabalha || !b.trabalha || !a.inicio || !a.fim || !b.inicio) continue;
     let descansoMin = minutosDe(b.inicio) + 24 * 60 - minutosDe(a.fim);
     if (minutosDe(a.fim) < minutosDe(a.inicio)) descansoMin -= 24 * 60; // turno que virou a meia-noite
-    if (descansoMin / 60 < p.descansoMinimoHoras - 0.001)
+    if (descansoMin / 60 < DESCANSO_ENTRE_JORNADAS - 0.001)
       alertas.push({
         tipo: 'aviso',
-        texto: `Descanso de ${formatarHoras(descansoMin / 60)} entre ${NOMES_DIA_CURTO[a.diaSemana]} e ${NOMES_DIA_CURTO[b.diaSemana]} (mínimo ${formatarHoras(p.descansoMinimoHoras)}).`,
+        texto: `Descanso de ${formatarHoras(descansoMin / 60)} entre ${NOMES_DIA_CURTO[a.diaSemana]} e ${NOMES_DIA_CURTO[b.diaSemana]} (mínimo ${formatarHoras(DESCANSO_ENTRE_JORNADAS)}).`,
       });
+  }
+
+  const longos = trabalhados.filter((d) => d.horas > MAXIMO_HORAS_DIA + 0.001);
+  if (longos.length > 0)
+    alertas.push({ tipo: 'aviso', texto: `${longos.map((d) => `${NOMES_DIA_CURTO[d.diaSemana]} ${formatarHoras(d.horas)}`).join(', ')}: acima de ${formatarHoras(MAXIMO_HORAS_DIA)} por dia.` });
+
+  if (p.maxDiasSeguidos > 0) {
+    // Olha também o fim da semana anterior: a sequência sem folga atravessa a virada da semana.
+    let seguidos = 0;
+    for (let i = p.maxDiasSeguidos; i >= 1; i--) seguidos = diaDoFuncionario(f, somarDias(segunda, -i), ctx).trabalha ? seguidos + 1 : 0;
+    let maior = 0;
+    for (const d of dias) {
+      seguidos = d.trabalha ? seguidos + 1 : 0;
+      maior = Math.max(maior, seguidos);
+    }
+    if (maior > p.maxDiasSeguidos) alertas.push({ tipo: 'erro', texto: `${maior} dias seguidos sem folga (máximo ${p.maxDiasSeguidos}).` });
   }
 
   return { dias, horasTotais, diasTrabalhados: trabalhados.length, alertas, semEscala };

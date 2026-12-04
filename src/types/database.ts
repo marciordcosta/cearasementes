@@ -443,10 +443,20 @@ export interface Database {
           horario_fim: string;
           descanso_minimo_horas: number;
           folgas_consecutivas: boolean;
+          max_folgas_semana: number;
           domingo_folga_minimo: number;
           dias_sem_expediente: number[];
           dias_sem_folga: number[];
           horarios_dia: Record<string, { inicio: string; fim: string; pausaMinutos?: number }>;
+          max_horas_dia: number;
+          max_dias_seguidos: number;
+          tolerancia_minutos: number;
+          tolerancia_dias_mes: number;
+          intervalo_minimo_minutos: number;
+          divisor_horas: number;
+          adicional_extra: number;
+          adicional_domingo: number;
+          mudancas_hora: { desde: string; divisorHoras: number; adicionalExtra: number; adicionalDomingo: number }[];
           atualizado_em: string;
         };
         Insert: Partial<Database['public']['Tables']['escala_parametros']['Row']>;
@@ -460,6 +470,8 @@ export interface Database {
           cargo: string;
           setor_id: string | null;
           folga_travada: boolean;
+          calcula_ponto: boolean;
+          telefone: string;
           folgas: number[];
           horario_inicio: string | null;
           horario_fim: string | null;
@@ -484,7 +496,7 @@ export interface Database {
         Relationships: [];
       };
       escala_afastamentos: {
-        Row: { id: string; funcionario_id: string; tipo: 'ferias' | 'atestado' | 'outro'; data_inicio: string; data_fim: string; observacao: string; criado_em: string };
+        Row: { id: string; funcionario_id: string; tipo: 'ferias' | 'atestado' | 'outro'; data_inicio: string; data_fim: string; observacao: string; criado_em: string; anexo_nome: string; anexo_caminho: string };
         Insert: Partial<Database['public']['Tables']['escala_afastamentos']['Row']> & { funcionario_id: string; tipo: 'ferias' | 'atestado' | 'outro'; data_inicio: string; data_fim: string };
         Update: Partial<Database['public']['Tables']['escala_afastamentos']['Row']>;
         Relationships: [];
@@ -501,18 +513,92 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['escala_geracoes']['Row']>;
         Relationships: [];
       };
+      escala_solicitacoes: {
+        Row: {
+          id: string;
+          tipo: 'troca' | 'folga';
+          status: 'pendente' | 'aprovada' | 'recusada' | 'cancelada';
+          funcionario_id: string;
+          colega_id: string | null;
+          data_a: string;
+          data_b: string | null;
+          compensatoria: boolean;
+          horas: number | null;
+          motivo: string;
+          resposta: string;
+          criado_por: string;
+          criado_em: string;
+          resolvido_por: string | null;
+          resolvido_em: string | null;
+        };
+        Insert: Partial<Database['public']['Tables']['escala_solicitacoes']['Row']> & { tipo: 'troca' | 'folga'; funcionario_id: string; data_a: string };
+        Update: Partial<Database['public']['Tables']['escala_solicitacoes']['Row']>;
+        Relationships: [];
+      };
+      escala_ponto: {
+        Row: {
+          id: string;
+          funcionario_id: string;
+          data: string;
+          entrada: string | null;
+          saida: string | null;
+          pausa_minutos: number;
+          saidas: { inicio: string; fim: string; motivo: string }[];
+          abonado: boolean;
+          observacao: string;
+        };
+        Insert: Partial<Database['public']['Tables']['escala_ponto']['Row']> & { funcionario_id: string; data: string };
+        Update: Partial<Database['public']['Tables']['escala_ponto']['Row']>;
+        Relationships: [];
+      };
+      escala_justificativas: {
+        Row: { funcionario_id: string; data: string; texto: string };
+        Insert: { funcionario_id: string; data: string; texto: string };
+        Update: Partial<Database['public']['Tables']['escala_justificativas']['Row']>;
+        Relationships: [];
+      };
+      escala_intervalos: {
+        Row: { funcionario_id: string; data: string; periodos: { inicio: string; fim: string | null }[] };
+        Insert: { funcionario_id: string; data: string; periodos: { inicio: string; fim: string | null }[] };
+        Update: Partial<Database['public']['Tables']['escala_intervalos']['Row']>;
+        Relationships: [];
+      };
+      escala_salarios: {
+        Row: { funcionario_id: string; valor: number };
+        Insert: { funcionario_id: string; valor: number };
+        Update: Partial<Database['public']['Tables']['escala_salarios']['Row']>;
+        Relationships: [];
+      };
+      escala_quitacoes: {
+        Row: { id: string; funcionario_id: string; mes: string; valor: number; horas_extra: number; horas_cheio: number; horas_debito: number; diarias: number; reais: number; quem: string; quando: string };
+        Insert: { funcionario_id: string; mes: string; valor: number; horas_extra: number; horas_cheio: number; horas_debito: number; diarias: number; reais: number; quem: string };
+        Update: Partial<Database['public']['Tables']['escala_quitacoes']['Row']>;
+        Relationships: [];
+      };
+      escala_adiantamentos: {
+        Row: { id: string; funcionario_id: string; data: string; valor: number; parcelas: number; periodo: 'mensal' | 'quinzenal'; primeira: string; observacao: string; quem: string; quando: string };
+        Insert: { funcionario_id: string; data: string; valor: number; parcelas: number; periodo: 'mensal' | 'quinzenal'; primeira: string; observacao: string; quem: string };
+        Update: Partial<Database['public']['Tables']['escala_adiantamentos']['Row']>;
+        Relationships: [];
+      };
+      escala_historico: {
+        Row: { id: string; quando: string; quem: string; acao: string };
+        Insert: { quem: string; acao: string };
+        Update: Partial<Database['public']['Tables']['escala_historico']['Row']>;
+        Relationships: [];
+      };
       escala_excecoes: {
         Row: {
           id: string;
           funcionario_id: string;
           data: string;
-          tipo: 'folga' | 'trabalho' | 'falta';
+          tipo: 'folga' | 'trabalho' | 'falta' | 'extra';
           horario_inicio: string | null;
           horario_fim: string | null;
           observacao: string;
           criado_em: string;
         };
-        Insert: Partial<Database['public']['Tables']['escala_excecoes']['Row']> & { funcionario_id: string; data: string; tipo: 'folga' | 'trabalho' | 'falta' };
+        Insert: Partial<Database['public']['Tables']['escala_excecoes']['Row']> & { funcionario_id: string; data: string; tipo: 'folga' | 'trabalho' | 'falta' | 'extra' };
         Update: Partial<Database['public']['Tables']['escala_excecoes']['Row']>;
         Relationships: [];
       };

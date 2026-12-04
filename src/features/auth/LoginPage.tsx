@@ -1,3 +1,4 @@
+import { entrarSemLogin, RASCUNHO_DISPONIVEL } from '@/features/escalas/modo';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from './AuthProvider';
 
@@ -29,6 +30,18 @@ export function LoginPage() {
           </svg>
           Entrar com Google
         </button>
+        {RASCUNHO_DISPONIVEL && (
+          <button
+            type="button"
+            onClick={() => {
+              entrarSemLogin();
+              window.location.assign('/escalas');
+            }}
+            className="mt-3 w-full rounded-md bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:brightness-105"
+          >
+            Prévia das Escalas sem login (só neste PC)
+          </button>
+        )}
       </div>
     </div>
   );

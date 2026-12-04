@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useAuth } from './features/auth/AuthProvider';
 import { LoginPage } from './features/auth/LoginPage';
+import { previaSemLogin, RASCUNHO_DISPONIVEL } from './features/escalas/modo';
 import { ArquivosPage } from './pages/ArquivosPage';
 import { CatalogoPublicoPage } from './pages/CatalogoPublicoPage';
 import { ConciliacaoPage } from './pages/ConciliacaoPage';
@@ -11,6 +12,7 @@ import { EscalasPage } from './pages/EscalasPage';
 import { FretesPage } from './pages/FretesPage';
 import { TesteCampoPage } from './pages/TesteCampoPage';
 import { UploadsPage } from './pages/UploadsPage';
+import { UsuariosPage } from './pages/UsuariosPage';
 import { PricingPage } from './pages/PricingPage';
 
 // Único caminho público (sem login) — antes de qualquer checagem de sessão, ver publicarCatalogoOnline em pricing/api.ts.
@@ -24,6 +26,8 @@ const PAGINAS = [
   { path: '/conciliacao', Componente: ConciliacaoPage },
   { path: '/arquivos', Componente: ArquivosPage },
   { path: '/escalas', Componente: EscalasPage },
+  // Usuários ainda não grava no banco: só existe rodando no PC.
+  ...(RASCUNHO_DISPONIVEL ? [{ path: '/usuarios', Componente: UsuariosPage }] : []),
   { path: '/teste-campo', Componente: TesteCampoPage },
 ];
 
@@ -56,7 +60,7 @@ export default function App() {
     );
 
   if (carregando) return null;
-  if (!session) return <LoginPage />;
+  if (!session && !previaSemLogin()) return <LoginPage />;
 
   return (
     <div className="relative min-h-screen">

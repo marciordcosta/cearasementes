@@ -15,8 +15,8 @@ const campoClasse = 'rounded-md border border-[var(--color-line)] bg-[var(--colo
 
 const ROTULO_TRATAMENTO: Record<TratamentoFeriado, string> = {
   fechado: 'Fechado (ninguém trabalha)',
-  trabalha: 'Trabalha (só marcar)',
-  compensatoria: 'Trabalha + compensatória',
+  trabalha: 'Trabalha (dia normal)',
+  compensatoria: 'Trabalha (horas a 100%)',
 };
 const ROTULO_ORIGEM = { nacional: 'Nacional', facultativo: 'Ponto facultativo', local: 'Local' };
 
@@ -41,7 +41,7 @@ export function FeriadosPanel({ salvos, onSalvar, onApagar }: FeriadosPanelProps
       <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-soft)]">Feriados do mês</p>
       <p className="text-xs text-[var(--color-text-soft)]">
         Os nacionais (e Carnaval/Corpus Christi) já vêm calculados. Cadastre aqui os estaduais, municipais e pontos facultativos. Em cada feriado escolha se a empresa
-        fecha, se trabalha normalmente ou se trabalha e gera folga compensatória.
+        fecha, se é um dia normal de trabalho ou se quem trabalhar soma as horas a 100%.
       </p>
       <div className="flex items-center gap-2">
         <Button onClick={() => mover(-1)}>‹</Button>
