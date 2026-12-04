@@ -2,14 +2,14 @@ import { Fragment, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { ExcecaoInput } from '../api';
-import { horasDaEscala, diaDoFuncionario, formatarHoras, horarioDoFuncionario, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, pausaDoDia, segundaDaSemana } from '../calculations';
+import { diaDoFuncionario, formatarHoras, horarioDoFuncionario, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, pausaDoDia, segundaDaSemana } from '../calculations';
 import { bloqueioDeSorteio, formatarDataCurta, gerarEscalaMes, historicoAnterior, mesIniciado, semanasDoMes, type Metas, type Reforco, type ResultadoGeracao } from '../gerador';
 import { dividirEquipe } from '../reforco';
 import { feriadoDaData } from '../feriados';
 import { FeriadosDaGeracao } from './FeriadosDaGeracao';
 import { EquipePorDia } from './EquipePorDia';
 import { conferirPrevia, DIFERENCA_DE_HORAS, montarPrevia } from '../previa';
-import { formatarSaldo } from '../ponto';
+import { formatarSaldo, saldoDaEscala } from '../ponto';
 import { diasComFolga, folgasPorDia } from '../saldos';
 import { impacto } from '../solicitacoes';
 import { agruparPorSetor } from '../compartilhar';
@@ -420,10 +420,10 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                 </>
               )}
               coluna={{
-                titulo: 'Maior semana',
+                titulo: 'Saldo da escala',
                 valor: (f) => {
-                  const maior = Math.max(...resultado.semanas.map((_, n) => datas.slice(n * 7, n * 7 + 7).reduce((s, d) => s + horasDaEscala(diaDoFuncionario(f, d, ctxPrevia)), 0)));
-                  return <span className={maior > ctx.parametros.horasSemanais + 0.001 ? 'text-[#2563eb]' : ''}>{formatarHoras(maior)}</span>;
+                  const saldo = saldoDaEscala(f, datas, ctxPrevia);
+                  return <span className={saldo > 0.001 ? 'text-[#2563eb]' : ''}>{formatarSaldo(saldo)}</span>;
                 },
               }}
               quadro={(f, d) => {
