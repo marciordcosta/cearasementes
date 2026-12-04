@@ -105,6 +105,8 @@ export interface JornadaSimulada {
   porFolga: { horas: number; dias: number[] }[];
   /** Média por semana, com a folga se revezando por igual. */
   media: number;
+  /** Média por semana num mês de 4 semanas com 0, 1 e 2 folgas no sábado (null: sábado fechado ou não muda a conta). */
+  porSabados: [number, number, number] | null;
 }
 
 /**
@@ -130,8 +132,18 @@ export function simularJornada(p: EscalaParametros): JornadaSimulada {
       else porFolga.push({ horas: semana, dias: [d.dia] });
     }
   }
+  const semanaSemSabado = dias.filter((d) => d.dia !== 6).map((d) => total - d.horas);
+  const sabado = dias.find((d) => d.dia === 6);
+  let porSabados: JornadaSimulada['porSabados'] = null;
+  if (folgas === 1 && sabado && semanaSemSabado.length > 0) {
+    const comum = soma(semanaSemSabado) / semanaSemSabado.length;
+    const noSabado = total - sabado.horas;
+    const mes = (n: number) => (n * noSabado + (4 - n) * comum) / 4;
+    if (Math.abs(noSabado - comum) > 0.001) porSabados = [mes(0), mes(1), mes(2)];
+  }
   return {
     dias,
+    porSabados,
     menor: total - soma(horas.slice(horas.length - folgas)),
     maior: total - soma(horas.slice(0, folgas)),
     porFolga,
@@ -254,9 +266,12 @@ export function resumirSemana(f: Funcionario, segunda: Date, ctx: ContextoEscala
   if (semEscala) return { dias, horasTotais, diasTrabalhados: trabalhados.length, alertas, semEscala };
 
   const extras = trabalhados.filter((d) => d.extra).length;
-  // O limite de horas vale em cada semana (compensar pela média do mês exigiria acordo coletivo). O dia extra é à parte.
+  // O limite vale em cada semana: o que a escala passa dele acumula como hora extra. O dia extra é à parte.
   const daEscala = trabalhados.reduce((s, d) => s + horasDaEscala(d), 0);
-  if (daEscala > p.horasSemanais + 0.001) alertas.push({ tipo: 'erro', texto: `${formatarHoras(daEscala)} na semana — passa de ${formatarHoras(p.horasSemanais)}.` });
+  if (daEscala > p.horasSemanais + 0.001) {
+    const passa = formatarHoras(daEscala - p.horasSemanais);
+    alertas.push({ tipo: 'aviso', texto: `${formatarHoras(daEscala)} na semana — ${passa} acima de ${formatarHoras(p.horasSemanais)}${f.calculaPonto ? ', vai pro banco de horas' : ''}.` });
+  }
   if (trabalhados.length - extras > p.diasTrabalhoSemana) alertas.push({ tipo: 'erro', texto: `${trabalhados.length - extras} dias trabalhados — o máximo é ${p.diasTrabalhoSemana}.` });
   if (extras > 0) alertas.push({ tipo: 'aviso', texto: `${extras} dia(s) extra na semana: ${trabalhados.length} dias trabalhados.` });
 

@@ -67,7 +67,7 @@ function Resultado({ a, calcula }: { a: Apuracao; calcula: boolean }) {
   const saldo = a.extra - a.debito;
   const linhas = [
     { rotulo: 'Atrasos e saídas', valor: -(a.debito + abono), cor: 'text-bad' },
-    { rotulo: a.adicionalCheio && a.extra > 0.001 ? 'Extra (domingo/feriado)' : 'Extra', valor: a.extra, cor: 'text-[#2563eb]' },
+    { rotulo: a.adicionalCheio && a.extra > 0.001 ? 'Banco de horas (domingo/feriado)' : 'Banco de horas', valor: a.extra, cor: 'text-[#2563eb]' },
     ...(abono > 0.001 ? [{ rotulo: a.tolerado > 0.001 ? 'Tolerado' : 'Abonado', valor: abono, cor: 'text-[#6b7280]' }] : []),
   ];
   const valor = (v: number, cor: string) => <strong className={Math.round(v * 60) === 0 ? 'text-[var(--color-text-soft)]' : cor}>{Math.round(v * 60) === 0 ? '—' : formatarSaldo(v)}</strong>;
@@ -193,7 +193,7 @@ function useHorarioRealizado(props: EditorDoDiaProps) {
       {/* Linha sempre reservada: os avisos aparecem e somem sem a janela pular. */}
       {!falta && (
         <p data-aviso-horas className={`min-h-4 text-xs ${saidaInvalida ? 'text-bad' : 'text-warn'}`}>
-          {saidaInvalida ? 'Preencha saída e volta (a volta depois da saída) ou remova a linha.' : previa.extra > 2 && previa.previstas > 0 ? 'Mais de 2h extras no dia: acima do limite comum da CLT.' : ''}
+          {saidaInvalida ? 'Preencha saída e volta (a volta depois da saída) ou remova a linha.' : previa.extra - previa.semana > 2 && previa.previstas > 0 ? 'Mais de 2h além da jornada no dia: acima do limite comum da CLT.' : ''}
         </p>
       )}
     </div>
@@ -257,7 +257,7 @@ export function EditorDoDia(p: EditorDoDiaProps) {
           <CalendarDays size={19} />
         </BotaoIcone>
         {p.podeExtra && (
-          <BotaoIcone rotulo="Extra" dica="Extra: vira dia de trabalho e as horas contam como extra" className={laranja} onClick={p.onExtra}>
+          <BotaoIcone rotulo="Extra" dica="Extra: vira dia de trabalho e as horas vão pro banco" className={laranja} onClick={p.onExtra}>
             <CirclePlus size={20} />
           </BotaoIcone>
         )}

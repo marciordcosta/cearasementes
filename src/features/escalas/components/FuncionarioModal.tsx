@@ -50,7 +50,10 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
   }, [open, funcionario, parametros, salario]);
 
   const folgasEsperadas = 7 - parametros.diasTrabalhoSemana;
-  const folgasDiferentes = folgaTravada && folgas.length !== folgasEsperadas;
+  // O dia sem expediente (domingo) já conta como uma das folgas fixas.
+  const fechado = (dia: number) => parametros.diasSemExpediente.includes(dia);
+  const escolhidas = folgas.filter((d) => !fechado(d));
+  const folgasDiferentes = folgaTravada && escolhidas.length + parametros.diasSemExpediente.length !== folgasEsperadas;
 
   function alternarFolga(dia: number) {
     setFolgas((atual) => (atual.includes(dia) ? atual.filter((d) => d !== dia) : [...atual, dia]));
@@ -67,7 +70,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
       setorId: setorId || null,
       folgaTravada,
       // Sem folga travada, os dias de folga são sorteados pelo gerador — nada fixo no cadastro.
-      folgas: folgaTravada ? [...folgas].sort((a, b) => a - b) : [],
+      folgas: folgaTravada ? [...escolhidas].sort((a, b) => a - b) : [],
       horarioInicio: horarioProprio ? inicio : null,
       horarioFim: horarioProprio ? fim : null,
       },
@@ -126,13 +129,15 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
             <label className={rotuloClasse}>Dias de folga fixos</label>
             <div className="flex flex-wrap gap-1.5">
               {ORDEM_DIAS.map((dia) => {
-                const marcado = folgas.includes(dia);
+                const marcado = fechado(dia) || folgas.includes(dia);
                 return (
                   <button
                     key={dia}
                     type="button"
+                    disabled={fechado(dia)}
+                    title={fechado(dia) ? 'Sem expediente' : undefined}
                     onClick={() => alternarFolga(dia)}
-                    className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-default disabled:opacity-60 ${
                       marcado ? 'border-[var(--color-navy)] bg-[var(--color-navy)] text-white' : 'border-[var(--color-line)] text-[var(--color-text-soft)] hover:bg-[var(--color-line)]/40'
                     }`}
                   >
@@ -169,7 +174,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
             <input type="checkbox" checked={calculaPonto} onChange={(e) => setCalculaPonto(e.target.checked)} className="mt-1 accent-[var(--color-navy)]" />
             <span>
               Horário padrão
-              <span className="block text-xs text-[var(--color-text-soft)]">Calcula hora extra, desconto e folga compensatória. Desmarcado: as horas só ficam registradas.</span>
+              <span className="block text-xs text-[var(--color-text-soft)]">Calcula banco de horas, desconto e folga compensatória. Desmarcado: as horas só ficam registradas.</span>
             </span>
           </label>
           <div>

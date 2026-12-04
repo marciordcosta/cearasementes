@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { formatarHoras, horasLiquidas, NOMES_DIA, NOMES_DIA_CURTO, ORDEM_DIAS, simularJornada } from '../calculations';
+import { formatarSaldo } from '../ponto';
 import { MESES_SIMULADOS, simularEquipe } from '../simulacao';
 import type { EscalaParametros, FeriadoSalvo, Funcionario, MudancaHora, Setor } from '../types';
 
@@ -21,7 +22,7 @@ function ResumoDaJornada({ form, funcionarios, setores, feriados }: { form: Esca
   const chave = JSON.stringify([form.diasTrabalhoSemana, form.horarioInicio, form.horarioFim, form.pausaMinutos, form.horariosDia, form.diasSemExpediente, form.horasSemanais, funcionarios, setores, feriados]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const equipe = useMemo(() => simularEquipe(form, funcionarios, setores, feriados), [chave]);
-  const acima = j.maior > form.horasSemanais + 0.001;
+  const media = j.porSabados?.[1] ?? j.media;
   const entre = ([a, b]: [number, number], texto: (v: number) => string = String) => (texto(a) === texto(b) ? texto(a) : `${texto(a)} a ${texto(b)}`);
   // Dias com o mesmo horário aparecem juntos.
   const grupos: { dias: number[]; horario: string; horas: number }[] = [];
@@ -71,12 +72,20 @@ function ResumoDaJornada({ form, funcionarios, setores, feriados }: { form: Esca
           <p className="num text-lg font-bold">{j.menor === j.maior ? formatarHoras(j.menor) : `${formatarHoras(j.menor)} a ${formatarHoras(j.maior)}`}</p>
         )}
       </div>
-      <div className={`p-4 ${acima ? 'bg-bad-soft' : 'bg-good-soft'}`}>
-        <p className={titulo}>Semana mais carregada</p>
-        <p className={`num text-2xl font-bold leading-tight ${acima ? 'text-bad' : 'text-good'}`}>{formatarHoras(j.maior)}</p>
-        <p className="text-xs">
-          limite {formatarHoras(form.horasSemanais)} por semana
-          {acima ? ' · passa do limite' : ''}
+      <div className={`p-4 ${media > form.horasSemanais + 0.001 ? 'bg-bad-soft' : 'bg-good-soft'}`}>
+        <p className={titulo}>{j.porSabados ? 'Carga média semanal · 1 sábado de folga no mês' : 'Carga média semanal'}</p>
+        <p className={`num text-2xl font-bold leading-tight ${media > form.horasSemanais + 0.001 ? 'text-bad' : 'text-good'}`}>{formatarHoras(media)}</p>
+        <p className="num text-xs font-semibold">
+          {formatarSaldo(media - form.horasSemanais)} para {formatarHoras(form.horasSemanais)}
+        </p>
+        {j.porSabados && (
+          <p className="num text-xs">
+            Sem sábado: {formatarHoras(j.porSabados[0])} · com 2: {formatarHoras(j.porSabados[2])}
+          </p>
+        )}
+        <p className="num text-xs">
+          Semana mais carregada: {formatarHoras(j.maior)}
+          {j.maior > form.horasSemanais + 0.001 ? ` · ${formatarHoras(j.maior - form.horasSemanais)} vão pro banco` : ''}
         </p>
       </div>
       {equipe && !form.diasSemExpediente.includes(6) && (
@@ -294,7 +303,7 @@ export function ParametrosPanel({ parametros, funcionarios, setores, feriados, o
         </div>
         </Card>
         <Card className="space-y-3 p-4">
-          <p className="text-sm font-bold text-[var(--color-text)]">Hora extra</p>
+          <p className="text-sm font-bold text-[var(--color-text)]">Hora extra (quando paga)</p>
         <ValorDaHora form={form} setForm={setForm} />
         </Card>
         <div className="flex justify-end">

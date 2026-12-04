@@ -1,5 +1,5 @@
 import { Card } from '@/components/ui/Card';
-import { NOMES_DIA_CURTO, paraISO } from '../calculations';
+import { NOMES_DIA_CURTO, ORDEM_DIAS, paraISO } from '../calculations';
 import { dataCurta } from '../solicitacoes';
 import type { Afastamento, EscalaParametros, Funcionario, Setor } from '../types';
 
@@ -42,7 +42,7 @@ export function FuncionariosTable({ funcionarios, parametros, setores, afastamen
               <td className="px-4 py-2 text-[var(--color-text-soft)]">{setores.find((x) => x.id === f.setorId)?.nome ?? '—'}</td>
               <td className="px-4 py-2 text-[var(--color-text-soft)]">{f.folgaTravada ? (
                   <>
-                    {f.folgas.map((d) => NOMES_DIA_CURTO[d]).join(', ') || '—'} <span title="Folga travada">🔒</span>
+                    {ORDEM_DIAS.filter((d) => f.folgas.includes(d) || parametros.diasSemExpediente.includes(d)).map((d) => NOMES_DIA_CURTO[d]).join(', ') || '—'} <span title="Folga travada">🔒</span>
                   </>
                 ) : (
                   'Automática'

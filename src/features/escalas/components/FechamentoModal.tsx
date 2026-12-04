@@ -40,7 +40,7 @@ const arredonda = (v: number) => Math.round(v * 100) / 100;
 
 type Coluna = 'tudo' | 'extras' | 'faltas' | 'ausencias' | 'atestados' | 'saldo' | ColunaDeValor;
 
-const TITULO: Record<Coluna, string> = { tudo: 'Resumo', extras: 'Extras', faltas: 'Faltas', ausencias: 'Atrasos e saídas', atestados: 'Atestados', saldo: 'Saldo', ...TITULO_DO_VALOR };
+const TITULO: Record<Coluna, string> = { tudo: 'Resumo', extras: 'Banco de horas', faltas: 'Faltas', ausencias: 'Atrasos e saídas', atestados: 'Atestados', saldo: 'Saldo', ...TITULO_DO_VALOR };
 
 /** Quanto o dia soma na coluna; `null` = o dia não entra nela. */
 function valorNaColuna(a: Apuracao, coluna: Coluna): number | null {
@@ -132,7 +132,7 @@ function ContaDoSaldo({ f, mes, ctx, solicitacoes, quitacoes, onAbrir }: Pick<De
   const quitado = horasDoSaldo(depois) - horasDoSaldo(antes);
   const linhas: { rotulo: string; valor: number; coluna: Coluna | null; cor: string; temDias?: boolean }[] = [
     ...(Math.abs(veio) > 0.001 ? [{ rotulo: 'Saldo anterior', valor: veio, coluna: null, cor: corDoSinal(veio) }] : []),
-    { rotulo: 'Extras', valor: r.extra + r.extraCheio, coluna: 'extras', cor: CREDITO },
+    { rotulo: 'Banco de horas', valor: r.extra + r.extraCheio, coluna: 'extras', cor: CREDITO },
     // Só o que desconta; o abonado e o tolerado aparecem riscados nos dias.
     { rotulo: 'Atrasos e saídas', valor: -r.debito, coluna: 'ausencias', cor: DEBITO, temDias: r.ausencias > 0.001 },
     ...(Math.abs(r.folgas) > 0.001 ? [{ rotulo: 'Folgas pelo banco', valor: -r.folgas, coluna: null, cor: corDoSinal(-r.folgas) }] : []),
@@ -314,7 +314,7 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
   const aDescontar = linhas.reduce((s, l) => s + Math.max(0, -(l.resta?.saldo ?? 0)), 0);
   const emQuitacao = linhas.find((l) => l.f.id === quitando);
   const semLancamento = linhas.reduce((s, l) => s + l.r.semLancamento, 0);
-  const colunas = ['Funcionário', 'Extras', 'Atrasos e saídas', 'Saldo', 'Faltas', 'Atestados', ...(admin ? ['Salário', 'Extras a pagar', 'Desconto', 'A acertar'] : [])];
+  const colunas = ['Funcionário', 'Banco de horas', 'Atrasos e saídas', 'Saldo', 'Faltas', 'Atestados', ...(admin ? ['Salário', 'Extras a pagar', 'Desconto', 'A acertar'] : [])];
 
   async function exportar() {
     const XLSX = await import('xlsx');
@@ -324,8 +324,8 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
         'Horas previstas': arredonda(r.previstas),
         'Horas lançadas': arredonda(r.trabalhadas),
         'Dias sem lançamento': r.semLancamento,
-        Extras: arredonda(r.extra),
-        'Extras domingo/feriado': arredonda(r.extraCheio),
+        'Banco de horas': arredonda(r.extra),
+        'Banco domingo/feriado': arredonda(r.extraCheio),
         'Atrasos e saídas': arredonda(r.ausencias),
         'Folgas pelo banco': arredonda(r.folgas),
         'Saldo anterior': arredonda(horasAnteriores),

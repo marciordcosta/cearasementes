@@ -127,7 +127,7 @@ export function FolgaModal({ alvo, funcionarios, setores, ctx, pendentes, solici
             'Toque na folga que vai virar dia de trabalho.'
           )}
         </p>
-        {lancado && <p className="rounded-md bg-warn-soft p-2 text-xs text-warn">{dataCurta(lancado)} já tem horário lançado: com a folga, essas horas passam a contar como extras.</p>}
+        {lancado && <p className="rounded-md bg-warn-soft p-2 text-xs text-warn">{dataCurta(lancado)} já tem horário lançado: com a folga, essas horas passam pro banco de horas.</p>}
         {avisos.length > 0 && (
           <div className="rounded-md border border-bad/40 bg-bad-soft p-2 text-xs text-[#8F2E2E]">
             <p className="font-semibold">Atenção, essa mudança causa:</p>

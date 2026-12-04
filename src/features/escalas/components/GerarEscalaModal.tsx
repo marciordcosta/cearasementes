@@ -423,7 +423,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                 titulo: 'Maior semana',
                 valor: (f) => {
                   const maior = Math.max(...resultado.semanas.map((_, n) => datas.slice(n * 7, n * 7 + 7).reduce((s, d) => s + horasDaEscala(diaDoFuncionario(f, d, ctxPrevia)), 0)));
-                  return <span className={maior > ctx.parametros.horasSemanais + 0.001 ? 'text-bad' : ''}>{formatarHoras(maior)}</span>;
+                  return <span className={maior > ctx.parametros.horasSemanais + 0.001 ? 'text-[#2563eb]' : ''}>{formatarHoras(maior)}</span>;
                 },
               }}
               quadro={(f, d) => {

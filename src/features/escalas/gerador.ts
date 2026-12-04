@@ -290,10 +290,7 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
           else c += 60;
           c += (usoF[6] - menosSabados) * 30;
         }
-        // O limite vale em cada semana. E quem está com menos horas no mês prefere a semana mais carregada.
-        const excesso = horasSemana - p.horasSemanais;
-        // Quem tem quantidade pedida segue o pedido; se as horas passarem, a conferência avisa.
-        if (excesso > 0.001 && !meta) c += 1000 * excesso;
+        // Quem está com menos horas no mês prefere a semana mais carregada. Passar do limite acumula como extra.
         c += 0.1 * ((horas.get(f.id) ?? 0) - mediaHoras) * horasSemana;
         if (c < melhorCusto) {
           melhorCusto = c;

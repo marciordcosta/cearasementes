@@ -66,7 +66,7 @@ export function QuitarModal({ funcionario, mes, acerto, salario, parametros, qui
         {aberto ? (
           <>
             <p className="flex justify-between">
-              <span>Extras</span>
+              <span>Horas extras</span>
               <strong className="text-[#2563eb]">{formatarReais(v.extras)}</strong>
             </p>
             <p className="flex justify-between">

@@ -25,6 +25,8 @@ export interface Apuracao {
   toleranciaEsgotada: boolean;
   /** Extra com adicional de domingo/feriado. */
   adicionalCheio: boolean;
+  /** Parte da extra que vem da própria escala: as horas da semana que passam do limite. */
+  semana: number;
 }
 
 export function formatarSaldo(h: number): string {
@@ -91,7 +93,36 @@ function horasEmAtraso(r: RegistroPonto, dia: DiaEscala, pausaPrevista: number):
   return Math.min(minutos / 60, dia.horas);
 }
 
+/**
+ * Horas da escala que passam do limite semanal e caem nesse dia: somando de segunda em diante, o que ultrapassa acumula
+ * como extra. Dia extra, dia fechado e feriado a 100% já são pagos à parte e não entram na soma.
+ */
+function excedenteDaSemana(f: Funcionario, data: string, ctx: ContextoEscala): number {
+  const limite = ctx.parametros.horasSemanais;
+  if (!f.calculaPonto || !(limite > 0)) return 0;
+  const horasDe = (d: Date) => {
+    const dia = diaDoFuncionario(f, d, ctx);
+    return dia.trabalha && !dia.extra && !empresaFechada(d, ctx) && !feriadoEm100(paraISO(d), ctx) ? dia.horas : 0;
+  };
+  const hoje = deISO(data);
+  const doDia = horasDe(hoje);
+  if (doDia === 0) return 0;
+  let antes = 0;
+  for (let d = segundaDaSemana(hoje); paraISO(d) < data; d = somarDias(d, 1)) antes += horasDe(d);
+  const passa = Math.min(doDia, antes + doDia - limite);
+  return passa > 0.001 ? passa : 0;
+}
+
 export function apurarDia(f: Funcionario, data: string, ctx: ContextoEscala): Apuracao {
+  const a = apurarJornada(f, data, ctx);
+  // Só vale com o dia cumprido: horário lançado, ou o dia já passou.
+  if (a.trabalhadas === null && data >= paraISO(new Date())) return a;
+  const semana = excedenteDaSemana(f, data, ctx);
+  return semana ? { ...a, semana, extra: a.extra + semana } : a;
+}
+
+/** O dia isolado: o horário lançado contra o previsto. */
+function apurarJornada(f: Funcionario, data: string, ctx: ContextoEscala): Apuracao {
   const p = ctx.parametros;
   const d = deISO(data);
   const dia = diaDoFuncionario(f, d, ctx);
@@ -100,7 +131,7 @@ export function apurarDia(f: Funcionario, data: string, ctx: ContextoEscala): Ap
   const adicionalCheio = d.getDay() === 0 || emDobro || feriadoDaData(data, ctx.feriados)?.tratamento === 'fechado';
   // Escala criada em dia fechado não é jornada prevista: tudo o que for lançado nela é hora extra.
   const fechada = empresaFechada(d, ctx);
-  const base: Apuracao = { dia, registro, previstas: fechada || dia.extra || emDobro ? 0 : dia.horas, trabalhadas: null, extra: 0, debito: 0, abonado: 0, tolerado: 0, diaDeTolerancia: 0, toleranciaEsgotada: false, adicionalCheio };
+  const base: Apuracao = { dia, registro, previstas: fechada || dia.extra || emDobro ? 0 : dia.horas, trabalhadas: null, extra: 0, debito: 0, abonado: 0, tolerado: 0, diaDeTolerancia: 0, toleranciaEsgotada: false, adicionalCheio, semana: 0 };
 
   if (dia.status === 'falta') {
     const h = horarioDoFuncionario(f, p, d.getDay());

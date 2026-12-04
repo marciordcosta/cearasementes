@@ -36,8 +36,14 @@ export function marcacoes(f: Funcionario, a: Apuracao, ctx: ContextoEscala) {
   });
 }
 
-/** O que passou da jornada do dia: só o período que conta como extra. */
-export function sobras(a: Apuracao) {
+/** O que conta como extra no dia: o que passou da jornada e o que a própria escala passa do limite da semana. */
+export function sobras(a: Apuracao): { rotulo: string; texto: string; minutos: number }[] {
+  const daSemana = a.semana > 0.001 ? [{ rotulo: 'Acima do limite semanal', texto: '', minutos: a.semana * 60 }] : [];
+  const doDia = a.extra - a.semana;
+  return doDia * 60 < 0.5 ? daSemana : [...sobrasDaJornada({ ...a, extra: doDia }), ...daSemana];
+}
+
+function sobrasDaJornada(a: Apuracao) {
   const { dia, registro: r } = a;
   const cheio = a.adicionalCheio ? ' (domingo/feriado)' : '';
   // Dia sem jornada prevista (extra, folga, fechado): tudo o que foi trabalhado conta.
@@ -52,12 +58,12 @@ export function sobras(a: Apuracao) {
   const antes = min(dia.inicio) - min(r.entrada);
   const depois = min(r.saida) - min(dia.fim);
   const lista = [
-    { rotulo: `Hora extra${cheio}`, texto: `${r.entrada} às ${dia.inicio}`, minutos: antes },
-    { rotulo: `Hora extra${cheio}`, texto: `${dia.fim} às ${r.saida}`, minutos: depois },
+    { rotulo: `Banco de horas${cheio}`, texto: `${r.entrada} às ${dia.inicio}`, minutos: antes },
+    { rotulo: `Banco de horas${cheio}`, texto: `${dia.fim} às ${r.saida}`, minutos: depois },
   ].filter((o) => o.minutos > 0);
   // O resto vem de intervalo menor que o previsto.
   const resto = Math.round(a.extra * 60) - lista.reduce((s, o) => s + o.minutos, 0);
-  if (resto > 0) lista.push({ rotulo: `Hora extra${cheio}`, texto: `Intervalo de ${r.pausaMinutos} min`, minutos: resto });
+  if (resto > 0) lista.push({ rotulo: `Banco de horas${cheio}`, texto: `Intervalo de ${r.pausaMinutos} min`, minutos: resto });
   return lista;
 }
 
@@ -100,7 +106,7 @@ export function movimentosAnteriores(f: Funcionario, mes: string, ctx: ContextoE
         const itens = marcacoes(f, a, ctx).filter((o) => !o.livre);
         lista.push({ data, texto: itens.map((o) => `${o.rotulo} ${o.texto}`.trim()).join(', ') || 'Jornada menor que a prevista', horas: -a.debito, diarias: 0 });
       }
-      if (a.extra > 0.001) lista.push({ data, texto: sobras(a).map((o) => `${o.rotulo} ${o.texto}`).join(', '), horas: a.extra, diarias: 0, cheio: a.adicionalCheio });
+      if (a.extra > 0.001) lista.push({ data, texto: sobras(a).map((o) => `${o.rotulo} ${o.texto}`.trim()).join(', '), horas: a.extra, diarias: 0, cheio: a.adicionalCheio });
     }
     for (const s of folgasDoBanco(f, atual, ctx, solicitacoes)) lista.push({ data: s.dataA, texto: 'Folga pelo banco de horas', horas: -s.horas!, diarias: 0 });
     const doMes = acertoDoMes(f, atual, ctx, solicitacoes, quitacoes);
