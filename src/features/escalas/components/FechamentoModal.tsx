@@ -287,6 +287,15 @@ function Valor({ texto, abre, onClick }: { texto: string; abre: boolean; onClick
   );
 }
 
+/** Embaixo do valor do mês, o que entra na conta e não é dele: o que veio de antes, ou parcela de adiantamento. */
+function DeFora({ texto, cor, onClick }: { texto: string; cor: string; onClick?: () => void }) {
+  return (
+    <span data-de-fora className={`block text-xs font-semibold ${cor}`}>
+      <Valor texto={texto} abre={!!onClick} onClick={onClick ?? (() => {})} />
+    </span>
+  );
+}
+
 export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, quitacoes, onQuitar, onDesfazerQuitacao, admin, mesInicial, onAnexar, onClose }: FechamentoModalProps) {
   const [quitando, setQuitando] = useState<string | null>(null);
   const [mes, setMes] = useState(mesInicial);
@@ -389,15 +398,22 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
                     </td>
                     <td className={`px-3 py-2 ${corDoSinal(r.extra + r.extraCheio)}`}>
                       <Valor texto={horas(r.extra + r.extraCheio)} abre={r.extra + r.extraCheio > 0.001} onClick={() => setAberto({ f, coluna: 'extras' })} />
+                      {acerto.anterior.extra + acerto.anterior.cheio > 0.001 && (
+                        <DeFora texto={`anterior ${formatarSaldo(acerto.anterior.extra + acerto.anterior.cheio)}`} cor={CREDITO} onClick={admin ? () => setAberto({ f, coluna: 'extrasEmReais' }) : undefined} />
+                      )}
                     </td>
                     <td className={`px-3 py-2 ${corDoSinal(-r.ausencias)}`}>
                       <Valor texto={horas(r.ausencias)} abre={r.ausencias > 0.001} onClick={() => setAberto({ f, coluna: 'ausencias' })} />
+                      {acerto.anterior.debito > 0.001 && <DeFora texto={`anterior ${formatarSaldo(-acerto.anterior.debito)}`} cor={DEBITO} onClick={admin ? () => setAberto({ f, coluna: 'desconto' }) : undefined} />}
                     </td>
                     <td className={`px-3 py-2 font-bold ${corDoSinal(saldo)}`}>
                       <Valor texto={formatarSaldo(saldo)} abre={r.extra + r.extraCheio + r.debito + Math.abs(r.folgas) + r.abonoAusencias + Math.abs(horasAnteriores) + acerto.quitacoes.length > 0.001} onClick={() => setAberto({ f, coluna: 'saldo' })} />
                     </td>
                     <td className={`px-3 py-2 ${FORA_DO_SALDO} ${r.faltas > r.faltasAbonadas ? DEBITO : r.faltas ? ABONO : ''}`}>
                       <Valor texto={r.faltas ? emDias(r.faltas) : '—'} abre={r.faltas > 0} onClick={() => setAberto({ f, coluna: 'faltas' })} />
+                      {acerto.anterior.diarias > 0.001 && (
+                        <DeFora texto={`anterior ${emDiarias(Math.round(acerto.anterior.diarias * 100) / 100)}`} cor={DEBITO} onClick={admin ? () => setAberto({ f, coluna: 'desconto' }) : undefined} />
+                      )}
                     </td>
                     <td className={`px-3 py-2 ${atestadosDoMes(f, mes, ctx).length ? ATESTADO : ''}`}>
                       <Valor texto={atestadosDoMes(f, mes, ctx).length ? emDias(totalDeDias(atestadosDoMes(f, mes, ctx))) : '—'} abre={atestadosDoMes(f, mes, ctx).length > 0} onClick={() => setAberto({ f, coluna: 'atestados' })} />
@@ -406,7 +422,10 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
                       <>
                         <td className={`px-3 py-2 ${FORA_DO_SALDO}`}>{salario === null ? '—' : <Valor texto={formatarReais(salario)} abre onClick={() => setAberto({ f, coluna: 'salario' })} />}</td>
                         <td className={`px-3 py-2 ${corDoSinal(v?.extras ?? 0)}`}>{v ? <Valor texto={formatarReais(v.extras)} abre={v.extras > 0.004} onClick={() => setAberto({ f, coluna: 'extrasEmReais' })} /> : '—'}</td>
-                        <td className={`px-3 py-2 ${corDoSinal(-(v?.desconto ?? 0))}`}>{v ? <Valor texto={formatarReais(v.desconto)} abre={v.desconto > 0.004} onClick={() => setAberto({ f, coluna: 'desconto' })} /> : '—'}</td>
+                        <td className={`px-3 py-2 ${corDoSinal(-(v?.desconto ?? 0))}`}>
+                          {v ? <Valor texto={formatarReais(v.desconto)} abre={v.desconto > 0.004} onClick={() => setAberto({ f, coluna: 'desconto' })} /> : '—'}
+                          {acerto.antes.reais > 0.004 && <DeFora texto={`adiantamento ${formatarReais(acerto.antes.reais)}`} cor={DEBITO} onClick={() => setAberto({ f, coluna: 'desconto' })} />}
+                        </td>
                         <td data-acertar className="px-3 py-2">
                           {resta ? (
                             <div className="flex items-center justify-end gap-2">
