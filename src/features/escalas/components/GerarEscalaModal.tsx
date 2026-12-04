@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { ExcecaoInput } from '../api';
@@ -478,45 +478,74 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                     </tr>
                   </thead>
                   <tbody>
-                    {agruparPorSetor(ativos, setores)
-                      .flatMap((g, i, grupos) => g.membros.map((f, j) => ({ f, divisa: j === g.membros.length - 1 && i < grupos.length - 1 })))
-                      .map(({ f, divisa }) => {
+                    {agruparPorSetor(ativos, setores).map((g, i, grupos) => {
+                      const quantos = g.membros.length;
+                      // Soma do setor, já com o que está sendo digitado.
+                      const linhas = g.membros.map((f) => {
                         const atual = naPrevia(f);
-                        const pedido = metas.get(f.id);
-                        const antes = historicoAnterior(ano, mes1 - 1, ctx).get(f.id)?.porDia;
                         const fixas = colunasFixas.map((c) => c.conta(f));
-                        const total = soma(pedido ?? atual) + soma(fixas);
-                        const devido = soma(atual) + soma(fixas);
-                        return (
-                          <tr key={f.id} data-meta={f.id} className={`num text-[var(--color-text)] last:border-b-0 ${divisa ? 'border-b-[3px] border-[#8c9bb2]' : 'border-b border-[var(--color-line)]'}`}>
-                            <td className="whitespace-nowrap px-3 py-1.5 font-semibold">{f.nome}</td>
+                        return { dias: metas.get(f.id) ?? atual, fixas, total: soma(metas.get(f.id) ?? atual) + soma(fixas), devido: soma(atual) + soma(fixas) };
+                      });
+                      const total = soma(linhas.map((l) => l.total));
+                      const devido = soma(linhas.map((l) => l.devido));
+                      return (
+                        <Fragment key={g.setor?.id ?? 'sem'}>
+                          {g.membros.map((f) => {
+                          const atual = naPrevia(f);
+                          const pedido = metas.get(f.id);
+                          const antes = historicoAnterior(ano, mes1 - 1, ctx).get(f.id)?.porDia;
+                          const fixas = colunasFixas.map((c) => c.conta(f));
+                          const total = soma(pedido ?? atual) + soma(fixas);
+                          const devido = soma(atual) + soma(fixas);
+                          return (
+                            <tr key={f.id} data-meta={f.id} className="num border-b border-[var(--color-line)] text-[var(--color-text)]">
+                              <td className="whitespace-nowrap px-3 py-1.5 font-semibold">{f.nome}</td>
+                              {diasComFolga(ctx).map((d) => (
+                                <td key={d} className="whitespace-nowrap px-1 py-1 text-center" title={`${(antes?.[d] ?? 0) + atual[d]} nos 12 meses anteriores + este`}>
+                                  {f.folgaTravada ? (
+                                    atual[d] || '–'
+                                  ) : equipeCompleta(f, d) ? (
+                                    <input type="number" disabled aria-label={`${f.nome} ${NOMES_DIA_CURTO[d]}`} title="Equipe completa nesse dia" value={atual[d]} className={CAMPO_FIXO} />
+                                  ) : (
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      aria-label={`${f.nome} ${NOMES_DIA_CURTO[d]}`}
+                                      value={(pedido ?? atual)[d]}
+                                      onChange={(e) => pedir(f, d, parseInt(e.target.value) || 0)}
+                                      className={`num w-14 rounded-md border bg-[var(--color-surface)] px-1.5 py-1 text-center ${pedido && pedido[d] !== atual[d] ? 'border-[var(--color-accent)] font-bold' : 'border-[var(--color-line)]'}`}
+                                    />
+                                  )}
+                                </td>
+                              ))}
+                              {fixas.map((n, i) => (
+                                <td key={colunasFixas[i].nome} className="whitespace-nowrap px-1 py-1 text-center">
+                                  <input type="number" disabled aria-label={`${f.nome} ${colunasFixas[i].nome}`} value={n} className={CAMPO_FIXO} />
+                                </td>
+                              ))}
+                              <td className={`whitespace-nowrap px-3 py-1.5 text-right font-semibold ${total !== devido ? 'text-bad' : ''}`}>{total !== devido ? `${total} de ${devido}` : total}</td>
+                            </tr>
+                          );
+                          })}
+                          <tr data-soma={g.setor?.nome ?? 'Sem setor'} className={`num bg-[var(--color-page)] font-bold text-[var(--color-text)] ${i < grupos.length - 1 ? 'border-b-[3px] border-[#8c9bb2]' : ''}`}>
+                            <td className="whitespace-nowrap px-3 py-1.5">
+                              {g.setor?.nome ?? 'Sem setor'} · {quantos} funcionário{quantos === 1 ? '' : 's'}
+                            </td>
                             {diasComFolga(ctx).map((d) => (
-                              <td key={d} className="whitespace-nowrap px-1 py-1 text-center" title={`${(antes?.[d] ?? 0) + atual[d]} nos 12 meses anteriores + este`}>
-                                {f.folgaTravada ? (
-                                  atual[d] || '–'
-                                ) : equipeCompleta(f, d) ? (
-                                  <input type="number" disabled aria-label={`${f.nome} ${NOMES_DIA_CURTO[d]}`} title="Equipe completa nesse dia" value={atual[d]} className={CAMPO_FIXO} />
-                                ) : (
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    aria-label={`${f.nome} ${NOMES_DIA_CURTO[d]}`}
-                                    value={(pedido ?? atual)[d]}
-                                    onChange={(e) => pedir(f, d, parseInt(e.target.value) || 0)}
-                                    className={`num w-14 rounded-md border bg-[var(--color-surface)] px-1.5 py-1 text-center ${pedido && pedido[d] !== atual[d] ? 'border-[var(--color-accent)] font-bold' : 'border-[var(--color-line)]'}`}
-                                  />
-                                )}
+                              <td key={d} className="px-1 py-1.5 text-center">
+                                {soma(linhas.map((l) => l.dias[d]))}
                               </td>
                             ))}
-                            {fixas.map((n, i) => (
-                              <td key={colunasFixas[i].nome} className="whitespace-nowrap px-1 py-1 text-center">
-                                <input type="number" disabled aria-label={`${f.nome} ${colunasFixas[i].nome}`} value={n} className={CAMPO_FIXO} />
+                            {colunasFixas.map((c, n) => (
+                              <td key={c.nome} className="px-1 py-1.5 text-center">
+                                {soma(linhas.map((l) => l.fixas[n]))}
                               </td>
                             ))}
-                            <td className={`whitespace-nowrap px-3 py-1.5 text-right font-semibold ${total !== devido ? 'text-bad' : ''}`}>{total !== devido ? `${total} de ${devido}` : total}</td>
+                            <td className={`whitespace-nowrap px-3 py-1.5 text-right ${total !== devido ? 'text-bad' : ''}`}>{total !== devido ? `${total} de ${devido}` : total}</td>
                           </tr>
-                        );
-                      })}
+                        </Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
