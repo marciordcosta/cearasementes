@@ -1,6 +1,7 @@
 import { MarcaAdiantamento } from './Adiantamentos';
 import { ArrowLeftRight } from 'lucide-react';
-import { diaDoFuncionario, formatarHoras, paraISO, segundaDaSemana, somarDias } from '../calculations';
+import { diaDoFuncionario, formatarHoras, paraISO, segundaDaSemana, somarDias, diasDaSemana, horasDaEscala } from '../calculations';
+import { semanasDoMes } from '../gerador';
 import { agruparPorSetor, rotuloDoDia } from '../compartilhar';
 import type { ContextoEscala, DiaEscala, Funcionario, Setor } from '../types';
 import { folgaDeTroca } from '../solicitacoes';
@@ -45,6 +46,16 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
   const semanas = Array.from({ length: datas.length / 7 }, (_, i) => datas.slice(i * 7, i * 7 + 7));
   const ordenados = agruparPorSetor(funcionarios, setores).flatMap((g) => g.membros);
 
+  /** Mesma conta da prévia: as semanas da escala do mês (as da quinta nele), só as que já têm escala. */
+  const mediaSemanal = (f: Funcionario) => {
+    const semanasDaEscala = semanasDoMes(ano, mes0)
+      .map((s) => diasDaSemana(s).map((d) => diaDoFuncionario(f, d, ctx)))
+      .filter((dias) => dias.some((d) => d.status !== 'sem_escala' && d.status !== 'fechado' && d.status !== 'feriado'));
+    if (!semanasDaEscala.length) return '—';
+    const media = semanasDaEscala.flat().reduce((s, d) => s + horasDaEscala(d), 0) / semanasDaEscala.length;
+    return <span className={media > ctx.parametros.horasSemanais + 0.001 ? 'text-bad' : ''}>{formatarHoras(media)}</span>;
+  };
+
   return (
     <div className="space-y-2">
       <GradeEmLinha
@@ -60,7 +71,7 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
           ))
         }
         contagem={admin ? { nome: (id) => setores.find((s) => s.id === id)?.nome ?? 'Sem setor', trabalha: (f, d) => contaNoDia(diaDoFuncionario(f, d, ctx)) } : undefined}
-        coluna={admin ? { titulo: 'Horas', valor: (f) => formatarHoras(datas.reduce((s, d) => (foraDoMes(d) ? s : s + diaDoFuncionario(f, d, ctx).horas), 0)) } : undefined}
+        coluna={admin ? { titulo: 'Média semanal', valor: mediaSemanal } : undefined}
         quadro={(f, d) => {
           const dia = diaDoFuncionario(f, d, ctx);
           const [letra, classe] = marca(dia, hoje);
