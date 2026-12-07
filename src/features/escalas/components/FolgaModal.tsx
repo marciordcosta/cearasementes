@@ -51,8 +51,8 @@ export function FolgaModal({ alvo, funcionarios, ctx, pendentes, solicitacoes, n
   const base = new Date(primeiro.getFullYear(), primeiro.getMonth() + salto, 1);
   const disponivel = (d: Date, iso: string) => {
     const x = diaDoFuncionario(funcionario, d, ctx);
-    // Falta só se cobre com folga que ainda vem: uma passada já foi aproveitada.
-    if (eraFalta && iso < hoje) return false;
+    // Dia que já passou não entra em mudança nenhuma.
+    if (iso < hoje) return false;
     return (mudando ? x.trabalha : x.status === 'folga' && !x.compensatoria) && !pendentes.has(`${funcionario.id}|${iso}`);
   };
   const doSetor = funcionario.setorId === null ? [] : funcionarios.filter((f) => f.ativo && f.setorId === funcionario.setorId);
@@ -145,7 +145,7 @@ export function FolgaModal({ alvo, funcionarios, ctx, pendentes, solicitacoes, n
         <AvisoPendentes pedidos={aguardando} nomeDe={nomeDe} onResolver={onResolver} />
         <p className="rounded-md border border-[var(--color-line)] p-2 text-xs text-[var(--color-text)]">
           {semOpcao ? (
-            mudando ? 'Não há dia de trabalho neste mês pra receber a folga.' : eraFalta ? 'Não há folga de hoje em diante neste mês.' : 'Não há folga neste mês pra substituir.'
+            mudando ? 'Não há dia de trabalho de hoje em diante neste mês pra receber a folga.' : 'Não há folga de hoje em diante neste mês.'
           ) : escolhida ? (
             <>
               Como fica: <strong>{funcionario.nome}</strong> folga {dataCurta(novaFolga)} e trabalha {dataCurta(vaiTrabalhar)}.
