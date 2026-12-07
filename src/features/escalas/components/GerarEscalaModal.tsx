@@ -393,11 +393,6 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                   <tbody>
                     {agruparPorSetor(ativos, setores).map((g, i, grupos) => {
                       const quantos = g.membros.length;
-                      // Soma do setor, já com o que está sendo digitado.
-                      const linhas = g.membros.map((f) => {
-                        const atual = naPrevia(f);
-                        return { dias: metas.get(f.id) ?? atual };
-                      });
                       return (
                         <Fragment key={g.setor?.id ?? 'sem'}>
                           {g.membros.map((f) => {
@@ -437,20 +432,11 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                             </tr>
                           );
                           })}
-                          <tr data-soma={g.setor?.nome ?? 'Sem setor'} className={`num bg-[var(--color-page)] font-bold text-[var(--color-text)] ${i < grupos.length - 1 ? 'border-b-[3px] border-[#8c9bb2]' : ''}`}>
-                            <td className="whitespace-nowrap px-3 py-1.5">
+                          {/* Só o nome do setor fechando o grupo: sem somas, que só atrapalham. */}
+                          <tr data-soma={g.setor?.nome ?? 'Sem setor'} className={`bg-[var(--color-page)] font-bold text-[var(--color-text)] ${i < grupos.length - 1 ? 'border-b-[3px] border-[#8c9bb2]' : ''}`}>
+                            <td colSpan={diasComFolga(ctx).length + colunasFixas.length + 2} className="whitespace-nowrap px-3 py-1.5">
                               {g.setor?.nome ?? 'Sem setor'} · {quantos} funcionário{quantos === 1 ? '' : 's'}
                             </td>
-                            {diasComFolga(ctx).map((d) => (
-                              <td key={d} className="px-1 py-1.5 text-center">
-                                {soma(linhas.map((l) => l.dias[d]))}
-                              </td>
-                            ))}
-                            {/* Domingo e feriado não se distribuem: sem soma. */}
-                            {colunasFixas.map((c) => (
-                              <td key={c.nome} />
-                            ))}
-                            <td />
                           </tr>
                         </Fragment>
                       );
