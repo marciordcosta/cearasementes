@@ -700,6 +700,11 @@ export function EscalasPage() {
           </div>
           <p className="num text-base font-bold text-[var(--color-text)] first-letter:uppercase">{rotuloPeriodo(visao, ref)}</p>
           <div className={`ml-auto flex flex-wrap items-center gap-2 ${usuario ? 'hidden' : ''}`}>
+            {escolhido && (
+              <Button className="!bg-[var(--color-surface)]" onClick={() => (setFiltroFuncionario(''), visaoDaEquipe && setVisao(visaoDaEquipe), setVisaoDaEquipe(null))}>
+                ‹ Voltar pra equipe
+              </Button>
+            )}
             <select aria-label="Setor" value={filtroSetor} onChange={(e) => (setFiltroSetor(e.target.value), setFiltroFuncionario(''))} className={`${campoClasse} w-52`}>
               <option value="">Todos os setores</option>
               {setores.map((s) => (
@@ -708,11 +713,6 @@ export function EscalasPage() {
                 </option>
               ))}
             </select>
-            {escolhido && (
-              <Button className="!bg-[var(--color-surface)]" onClick={() => (setFiltroFuncionario(''), visaoDaEquipe && setVisao(visaoDaEquipe), setVisaoDaEquipe(null))}>
-                ‹ Voltar pra equipe
-              </Button>
-            )}
             {admin && <input type="month" value={mesVisto} onChange={(e) => irParaMes(e.target.value)} title="Ir pra um mês (histórico)" className={campoClasse} />}
           </div>
         </div>
