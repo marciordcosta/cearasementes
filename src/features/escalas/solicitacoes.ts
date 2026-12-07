@@ -48,17 +48,18 @@ export function ajustesDaTroca(a: Funcionario, b: Funcionario, dataA: string, da
 export const PREFIXO_SUBSTITUICAO = 'Folga substituída';
 const PREFIXO_TROCA = 'Troca de folga com';
 
-/** A folga desse dia foi trocada: com um colega, ou mudada de dia (inclusive cobrindo uma falta). */
-export const folgaTrocada = (d: DiaEscala) => folgaDeTroca(d) || (d.status === 'folga' && !!d.excecao?.observacao.startsWith(PREFIXO_SUBSTITUICAO));
+const ERA_FALTA = `${PREFIXO_SUBSTITUICAO}: era falta`;
+/** A folga desse dia está no lugar de uma falta. */
+export const folgaNoLugarDeFalta = (d: DiaEscala) => d.status === 'folga' && !!d.excecao?.observacao.startsWith(ERA_FALTA);
 
 /** A folga desse dia veio de uma troca com um colega. */
 export const folgaDeTroca = (d: DiaEscala) => d.status === 'folga' && !!d.excecao?.observacao.startsWith(PREFIXO_TROCA);
 
 /** Folga do próprio funcionário que muda de dia: folga em `novaFolga` e trabalho na folga que ele tinha. */
-export function ajustesDaSubstituicao(f: Funcionario, novaFolga: string, folgaAntiga: string): ExcecaoInput[] {
+export function ajustesDaSubstituicao(f: Funcionario, novaFolga: string, folgaAntiga: string, eraFalta = false): ExcecaoInput[] {
   const base = { funcionarioId: f.id, horarioInicio: null, horarioFim: null };
   return [
-    { ...base, data: novaFolga, tipo: 'folga', observacao: `${PREFIXO_SUBSTITUICAO}: antes era ${dataCurta(folgaAntiga)}` },
+    { ...base, data: novaFolga, tipo: 'folga', observacao: eraFalta ? `${ERA_FALTA}, trocada pela folga de ${dataCurta(folgaAntiga)}` : `${PREFIXO_SUBSTITUICAO}: antes era ${dataCurta(folgaAntiga)}` },
     { ...base, data: folgaAntiga, tipo: 'trabalho', observacao: `${PREFIXO_SUBSTITUICAO}: passou para ${dataCurta(novaFolga)}` },
   ];
 }

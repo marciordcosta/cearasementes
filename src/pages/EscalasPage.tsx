@@ -411,7 +411,7 @@ export function EscalasPage() {
     if (!serve) return setErro(eraFalta ? 'Pra cobrir a falta, clique numa folga.' : 'Clique num dia de trabalho.');
 
     const [novaFolga, folgaAntiga] = eraFalta ? [origem.data, data] : [data, origem.data];
-    const ajustes = ajustesDaSubstituicao(funcionario, novaFolga, folgaAntiga);
+    const ajustes = ajustesDaSubstituicao(funcionario, novaFolga, folgaAntiga, eraFalta);
     const avisos = impacto(ctx, simular(ctx, ajustes), [funcionario], [novaFolga, folgaAntiga]);
     // Na falta ninguém trabalhou: horário que tenha ficado no dia é descartado, não vira banco.
     if (!eraFalta && ctx.pontos.get(`${funcionario.id}|${novaFolga}`)?.entrada) avisos.push(`${dataCurta(novaFolga)} já tem horário lançado: com a folga, essas horas passam pro banco de horas.`);

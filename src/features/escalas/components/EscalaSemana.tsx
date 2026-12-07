@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { diasDaSemana, formatarHoras, NOMES_DIA_CURTO, paraISO, resumirSemana } from '../calculations';
 import { agruparPorSetor } from '../compartilhar';
 import { apurarDia, type Apuracao } from '../ponto';
-import { folgaDeTroca, folgaTrocada } from '../solicitacoes';
+import { folgaDeTroca, folgaNoLugarDeFalta } from '../solicitacoes';
 import { HorarioRealizado, SaldoDoDia } from './SaldoDoDia';
 import type { ContextoEscala, DiaEscala, Funcionario, Intervalo, Setor } from '../types';
 import { COLUNA_DE_HOJE } from './GradeEmLinha';
@@ -89,7 +89,7 @@ function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendent
       // O cartão do colega é só pra ver.
       disabled={semHorario}
       title={dica || (semHorario ? undefined : 'Clique para ver as opções')}
-      className={`relative flex h-11 w-full min-w-[84px] flex-col justify-center rounded-md px-2 text-left text-xs leading-tight transition ${semHorario ? 'cursor-default' : 'hover:ring-2 hover:ring-[var(--color-accent)]'} ${estiloDoDia(dia, hoje, false)} ${pendente ? 'border-2 border-dashed border-warn' : folgaTrocada(dia) ? 'border-2 border-bad' : ''} ${marcado ? DIA_MARCADO : ''}`}
+      className={`relative flex h-11 w-full min-w-[84px] flex-col justify-center rounded-md px-2 text-left text-xs leading-tight transition ${semHorario ? 'cursor-default' : 'hover:ring-2 hover:ring-[var(--color-accent)]'} ${estiloDoDia(dia, hoje, false)} ${pendente ? 'border-2 border-dashed border-warn' : folgaNoLugarDeFalta(dia) ? 'border-2 border-bad' : ''} ${marcado ? DIA_MARCADO : ''}`}
     >
       <span className="num flex items-center gap-1 font-semibold">
         <span className="truncate">{titulo}</span>
