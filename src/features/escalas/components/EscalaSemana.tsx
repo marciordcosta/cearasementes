@@ -104,7 +104,6 @@ function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendent
       )}
       {justificativa && <span data-alerta className="absolute -left-1 -top-1.5 rounded-full bg-warn px-1.5 text-[10px] font-bold text-white">!</span>}
       {pendente && <span data-pedido className="absolute -right-1 -top-1.5 rounded-full bg-warn px-1 text-[10px] font-bold text-white">⇄</span>}
-      {admin && !pendente && dia.excecao && !dia.extra && <span className="absolute right-1 top-0.5 text-[9px]">●</span>}
     </button>
   );
 }
