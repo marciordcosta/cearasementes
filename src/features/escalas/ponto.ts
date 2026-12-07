@@ -87,9 +87,6 @@ function excedenteDaSemana(f: Funcionario, data: string, ctx: ContextoEscala): n
   return passa > 0.001 ? passa : 0;
 }
 
-/** Quanto a escala dos dias dados manda pro banco de horas, cumprida como está. */
-export const saldoDaEscala = (f: Funcionario, datas: Date[], ctx: ContextoEscala) => datas.reduce((s, d) => s + excedenteDaSemana(f, paraISO(d), ctx), 0);
-
 export function apurarDia(f: Funcionario, data: string, ctx: ContextoEscala): Apuracao {
   const a = apurarJornada(f, data, ctx);
   // Só vale com o dia cumprido: horário lançado, ou o dia já passou.

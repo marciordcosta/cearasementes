@@ -2,14 +2,14 @@ import { Fragment, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { ExcecaoInput } from '../api';
-import { horarioNaData, deISO, diaDoFuncionario, formatarHoras, horarioDoFuncionario, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, pausaDoDia, segundaDaSemana } from '../calculations';
+import { horarioNaData, deISO, diaDoFuncionario, formatarHoras, horarioDoFuncionario, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, pausaDoDia, segundaDaSemana, horasDaEscala } from '../calculations';
 import { bloqueioDeSorteio, formatarDataCurta, gerarEscalaMes, historicoAnterior, mesIniciado, semanasDoMes, type Metas, type Reforco, type ResultadoGeracao } from '../gerador';
 import { dividirEquipe } from '../reforco';
 import { feriadoDaData } from '../feriados';
 import { FeriadosDaGeracao } from './FeriadosDaGeracao';
 import { EquipePorDia } from './EquipePorDia';
 import { conferirPrevia, DIFERENCA_DE_HORAS, montarPrevia } from '../previa';
-import { formatarSaldo, saldoDaEscala } from '../ponto';
+import { formatarSaldo } from '../ponto';
 import { diasComFolga, folgasPorDia } from '../saldos';
 import { impacto } from '../solicitacoes';
 import { agruparPorSetor } from '../compartilhar';
@@ -420,10 +420,10 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                 </>
               )}
               coluna={{
-                titulo: 'Saldo da escala',
+                titulo: 'Média semanal',
                 valor: (f) => {
-                  const saldo = saldoDaEscala(f, datas, ctxPrevia);
-                  return <span className={saldo > 0.001 ? 'text-[#2563eb]' : ''}>{formatarSaldo(saldo)}</span>;
+                  const media = datas.reduce((s, d) => s + horasDaEscala(diaDoFuncionario(f, d, ctxPrevia)), 0) / resultado.semanas.length;
+                  return <span className={media > ctx.parametros.horasSemanais + 0.001 ? 'text-bad' : ''}>{formatarHoras(media)}</span>;
                 },
               }}
               quadro={(f, d) => {
