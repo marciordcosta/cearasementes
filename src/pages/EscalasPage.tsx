@@ -413,7 +413,8 @@ export function EscalasPage() {
     const [novaFolga, folgaAntiga] = eraFalta ? [origem.data, data] : [data, origem.data];
     const ajustes = ajustesDaSubstituicao(funcionario, novaFolga, folgaAntiga);
     const avisos = impacto(ctx, simular(ctx, ajustes), [funcionario], [novaFolga, folgaAntiga]);
-    if (ctx.pontos.get(`${funcionario.id}|${novaFolga}`)?.entrada) avisos.push(`${dataCurta(novaFolga)} já tem horário lançado: com a folga, essas horas passam pro banco de horas.`);
+    // Na falta ninguém trabalhou: horário que tenha ficado no dia é descartado, não vira banco.
+    if (!eraFalta && ctx.pontos.get(`${funcionario.id}|${novaFolga}`)?.entrada) avisos.push(`${dataCurta(novaFolga)} já tem horário lançado: com a folga, essas horas passam pro banco de horas.`);
     // Sem nada a avisar, a folga muda na hora; a falta sempre confirma, porque deixa de existir.
     if ((eraFalta || avisos.length) && !window.confirm(`${funcionario.nome} folga ${dataCurta(novaFolga)} e trabalha ${dataCurta(folgaAntiga)}.${avisos.length ? `\n\n${avisos.join('\n')}` : ''}\n\nConfirmar?`)) return;
 
@@ -429,8 +430,8 @@ export function EscalasPage() {
     await executar(
       async () => {
         await gravarAjustes(ajustes);
-        // O abono e a observação eram da falta, que deixou de existir.
-        if (eraFalta && registro && !registro.entrada) await apagarPonto(registro.id);
+        // O horário, o abono e a observação eram da falta, que deixou de existir.
+        if (eraFalta && registro) await apagarPonto(registro.id);
       },
       'Falha ao mudar a folga.',
       eraFalta
