@@ -1,5 +1,4 @@
-import { NOMES_DIA_CURTO, paraISO } from '../calculations';
-import { formatarDataCurta } from '../gerador';
+import { NOMES_DIA_CURTO } from '../calculations';
 import type { DivisaoDoSetor } from '../reforco';
 
 interface EquipePorDiaProps {
@@ -8,13 +7,6 @@ interface EquipePorDiaProps {
 }
 
 const quantidade = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`;
-
-/** "1 dia com 5 · 5 dias com 4" */
-function resumo(dias: DivisaoDoSetor['dias']): string {
-  const valores = [...new Set(dias.map((d) => d.pessoas))].sort((a, b) => b - a);
-  if (valores.length === 1) return `Todos os dias com ${valores[0]}`;
-  return valores.map((v) => `${quantidade(dias.filter((d) => d.pessoas === v).length)} com ${v}`).join(' · ');
-}
 
 export function EquipePorDia({ setores, onEscolher }: EquipePorDiaProps) {
   if (setores.length === 0) return null;
@@ -34,10 +26,7 @@ export function EquipePorDia({ setores, onEscolher }: EquipePorDiaProps) {
               <p className="text-sm text-[var(--color-text)]">
                 <strong>{s.setor.nome}</strong> <span className="text-xs text-[var(--color-text-soft)]">· {s.pessoas} pessoa(s)</span>
               </p>
-              <p className="text-xs text-[var(--color-text)]">
-                {resumo(s.dias)}
-                {faltam > 0 && <strong className="text-warn"> · escolha mais {quantidade(faltam)}</strong>}
-              </p>
+              {faltam > 0 && <p className="text-xs font-bold text-warn">Escolha mais {quantidade(faltam)}</p>}
               <div className="flex flex-wrap gap-1.5">
                 {s.dias.map((d) => {
                   const marcado = s.escolhidos.includes(d.dia);
@@ -57,17 +46,6 @@ export function EquipePorDia({ setores, onEscolher }: EquipePorDiaProps) {
                   );
                 })}
               </div>
-              {s.outras.map((o) => (
-                <p key={paraISO(o.segunda)} className="num text-xs text-[var(--color-text-soft)]">
-                  Semana de {formatarDataCurta(paraISO(o.segunda))}:{' '}
-                  {o.dias.map((d, i) => (
-                    <span key={d.dia}>
-                      {i > 0 && ' · '}
-                      {NOMES_DIA_CURTO[d.dia]} {d.pessoas}
-                    </span>
-                  ))}
-                </p>
-              ))}
             </div>
           );
         })}

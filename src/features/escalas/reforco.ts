@@ -12,8 +12,6 @@ export interface DivisaoDoSetor {
   escolhidos: number[];
   /** Semana típica do mês com a escolha atual. */
   dias: { dia: number; pessoas: number }[];
-  /** Semanas em que a conta sai diferente (férias, feriado). */
-  outras: { segunda: Date; dias: { dia: number; pessoas: number }[] }[];
 }
 
 const comMenos = (dias: { pessoas: number }[]) => dias.filter((d) => d.pessoas < Math.max(...dias.map((x) => x.pessoas))).length;
@@ -34,7 +32,6 @@ export function dividirEquipe(semanas: Date[], funcionarios: Funcionario[], seto
     const salvos = reforco.get(setor.id)?.filter((d) => abertos.includes(d)).slice(-quantos);
     const escolhidos = quantos === 0 ? [] : (salvos ?? abertos.slice(-quantos));
     const dias = equipeNaSemana(semanas[tipica], membros, ctx, escolhidos, setor.diasFolga);
-    const outras = semanas.map((segunda) => ({ segunda, dias: equipeNaSemana(segunda, membros, ctx, escolhidos, setor.diasFolga) })).filter((x) => JSON.stringify(x.dias) !== JSON.stringify(dias));
-    return [{ setor, pessoas: membros.length, quantos, escolhidos, dias, outras }];
+    return [{ setor, pessoas: membros.length, quantos, escolhidos, dias }];
   });
 }
