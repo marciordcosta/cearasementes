@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { deISO, diaDoFuncionario, paraISO } from '../calculations';
+import { deISO, diaDoFuncionario, NOMES_DIA_CURTO, paraISO } from '../calculations';
 import { ajustesDaSubstituicao, dataCurta, impacto, simular } from '../solicitacoes';
 import type { ContextoEscala, DiaEscala, Funcionario, Solicitacao } from '../types';
 import { CalendarioDoMes, diasDoMes } from './CalendarioDoMes';
@@ -54,6 +54,15 @@ export function FolgaModal({ alvo, funcionarios, ctx, pendentes, solicitacoes, n
     // Dia que já passou não entra em mudança nenhuma.
     if (iso < hoje) return false;
     return (mudando ? x.trabalha : x.status === 'folga' && !x.compensatoria) && !pendentes.has(`${funcionario.id}|${iso}`);
+  };
+  /** O que o dia é, escrito nas datas travadas. */
+  const motivo = (d: Date, iso: string) => {
+    const x = diaDoFuncionario(funcionario, d, ctx);
+    if (x.status === 'fechado') return NOMES_DIA_CURTO[x.diaSemana].toLowerCase();
+    if (x.status === 'afastamento') return x.afastamento === 'ferias' ? 'férias' : x.afastamento === 'atestado' ? 'atestado' : 'afastado';
+    if (x.status === 'sem_escala') return 'sem escala';
+    if (x.trabalha) return iso < hoje ? 'passou' : 'escala';
+    return x.status;
   };
   const doSetor = funcionario.setorId === null ? [] : funcionarios.filter((f) => f.ativo && f.setorId === funcionario.setorId);
   /** Quem do setor trabalha na data; `null` quando o dia não se conta (fechado, feriado, sem escala). */
@@ -136,7 +145,7 @@ export function FolgaModal({ alvo, funcionarios, ctx, pendentes, solicitacoes, n
                 >
                   {nomes && <span data-quantos className="num absolute right-1 top-0.5 text-[10px] font-semibold opacity-60">{nomes.length}</span>}
                   <span className="num text-sm font-bold">{d.getDate()}</span>
-                  <span className="text-[10px] font-semibold">{novo ? (mudando ? 'folga' : 'folgar') : marcado && mudando ? 'folgar' : preso ? '⇄ pedido' : ''}</span>
+                  <span className="text-[10px] font-semibold">{novo ? (mudando ? 'folga' : 'folgar') : marcado && mudando ? 'folgar' : preso ? '⇄ pedido' : ativo ? '' : motivo(d, iso)}</span>
                 </button>
               );
             }}
