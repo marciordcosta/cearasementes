@@ -47,7 +47,7 @@ function Pendente({ s, ...p }: { s: Solicitacao } & PedidosModalProps) {
   else if (s.tipo === 'troca') {
     problema = problemaDaTroca(f, colega!, s.dataA, s.dataB!, p.ctx);
     // Entre colegas não existe "aprovar mesmo assim": troca que quebra regra não passa.
-    if (!problema) problema = impacto(p.ctx, simular(p.ctx, ajustesDaTroca(f, colega!, s.dataA, s.dataB!)), [f, colega!], [s.dataA, s.dataB!], p.funcionarios, p.setores).join(' ') || null;
+    if (!problema) problema = impacto(p.ctx, simular(p.ctx, ajustesDaTroca(f, colega!, s.dataA, s.dataB!)), [f, colega!], [s.dataA, s.dataB!]).join(' ') || null;
   } else {
     const plano = planejarFolga(f, s.dataA, s.compensatoria, p.ctx, p.funcionarios);
     problema = plano.problema;
@@ -56,9 +56,9 @@ function Pendente({ s, ...p }: { s: Solicitacao } & PedidosModalProps) {
     if (!problema) {
       if (s.compensatoria) {
         const depois = simular(p.ctx, [], `${f.id}|${s.dataA}`);
-        avisos.push(...impacto(p.ctx, { ...depois, excecoes: depois.excecoes.filter((e) => !(e.funcionarioId === f.id && e.data === s.dataA)) }, [f], [s.dataA], p.funcionarios, p.setores));
+        avisos.push(...impacto(p.ctx, { ...depois, excecoes: depois.excecoes.filter((e) => !(e.funcionarioId === f.id && e.data === s.dataA)) }, [f], [s.dataA]));
       } else if (plano.aguardaGeracao) nota = 'O mês ainda não tem escala: aprovando, o sorteio coloca a folga nesse dia.';
-      else if (escolhida) avisos = impacto(p.ctx, simular(p.ctx, ajustesDaFolga(f, s.dataA, escolhida)), [f], [s.dataA, escolhida], p.funcionarios, p.setores);
+      else if (escolhida) avisos = impacto(p.ctx, simular(p.ctx, ajustesDaFolga(f, s.dataA, escolhida)), [f], [s.dataA, escolhida]);
     }
   }
 

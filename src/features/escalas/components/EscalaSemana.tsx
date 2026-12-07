@@ -176,7 +176,6 @@ export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pende
                 {admin && (
                   <tr className={g === grupos.length - 1 ? '' : DIVISA_DE_SETOR} data-contagem>
                     <th
-                      title={setor ? `Mínimo ${setor.minimo}` : undefined}
                       className="sticky left-0 z-10 bg-[var(--color-surface)] px-3 py-0 text-left align-middle text-xs font-bold uppercase tracking-wide text-[var(--color-text)]"
                     >
                       {setor?.nome ?? 'Sem setor'}
@@ -185,15 +184,14 @@ export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pende
                       const dias = membros.map((f) => resumos.get(f.id)!.dias[i]);
                       const n = dias.filter((d) => d.trabalha).length;
                       const semConta = dias.every((d) => d.status === 'fechado' || d.status === 'feriado' || d.status === 'sem_escala');
-                      const fora = admin && !semConta && setor !== null && !dias.some((d) => d.status === 'sem_escala') && n < setor.minimo;
                       return (
                         <td key={i} className={`p-0 align-middle ${paraISO(datas[i]) === hoje ? COLUNA_DE_HOJE : ''}`}>
                           {/* Caixa de altura fixa: sobra o mesmo espaço em cima e embaixo da etiqueta. */}
                           <div className="flex h-8 items-center justify-center">
                             {semConta ? null : (
                               <span
-                                title={fora ? 'Abaixo do mínimo do setor' : 'Pessoas trabalhando'}
-                                className={`num block rounded-full px-1.5 text-[10px] font-medium leading-[15px] ${fora ? 'bg-bad text-white' : 'bg-[var(--color-line)] text-[var(--color-text-soft)]'}`}
+                                title="Pessoas trabalhando"
+                                className="num block rounded-full bg-[var(--color-line)] px-1.5 text-[10px] font-medium leading-[15px] text-[var(--color-text-soft)]"
                               >
                                 {n} de {membros.length}
                               </span>

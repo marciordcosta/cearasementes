@@ -5,7 +5,7 @@ import type { ContextoEscala, Funcionario, Setor } from './types';
 /** Quantidades pedidas pelo administrador: por funcionário, quantas folgas em cada dia da semana (índice 0 = domingo). */
 export type Metas = Map<string, number[]>;
 
-/** Peso de passar (ou ficar devendo) uma quantidade pedida: acima do mínimo do setor e dos demais critérios. */
+/** Peso de passar (ou ficar devendo) uma quantidade pedida: acima dos demais critérios. */
 const PESO_META = 5000;
 /** Peso de deixar um dia do setor com menos gente que a divisão igual prevê. */
 const PESO_EQUILIBRIO = 4000;
@@ -90,7 +90,7 @@ export interface ResultadoGeracao {
   folgas: FolgaGerada[];
   /** Até essa data (inclusive) nada foi mexido: dias já cumpridos de um mês que já tinha escala. */
   congeladoAte: string | null;
-  /** Problemas que o sorteio não conseguiu evitar (setor abaixo do mínimo etc.). */
+  /** Problemas que o sorteio não conseguiu evitar (folga fora dos dias do setor etc.). */
   avisos: string[];
   /** Horas líquidas totais do mês por funcionário — pra conferir se ficaram equilibradas. */
   horasPorFuncionario: Map<string, number>;
@@ -167,7 +167,7 @@ export function historicoAnterior(ano: number, mes0: number, ctx: ContextoEscala
  * sábados iguais pra todos, quem teve menos até aqui tem a vez.
  * A folga só cai nos dias marcados no setor (pedido aprovado e quantidade pedida pelo administrador valem sobre isso).
  * Critério principal: cada setor com a mesma quantidade de gente em todos os dias (quando a divisão não é exata, o
- * administrador escolhe os dias que ficam com menos). O mínimo do setor só gera aviso. Depois: variar o dia da folga de uma semana pra
+ * administrador escolhe os dias que ficam com menos). Depois: variar o dia da folga de uma semana pra
  * outra, folgas coladas, e equilibrar as horas do mês entre todos.
  * Faz várias tentativas aleatórias e fica com a de menor custo.
  */
@@ -318,7 +318,7 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
       }
     }
 
-    // Fecha a semana: horas de cada um + verificação de mínimo/máximo por setor e dia.
+    // Fecha a semana: horas de cada um + equilíbrio de cada setor por dia.
     for (const f of ativos) {
       const off = folgaDoDia(f);
       const dias = semanaFolgas.get(f.id);
@@ -335,15 +335,10 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
       ultima.set(f.id, dias ?? new Set());
     }
     for (const [setorId, cont] of contagem) {
-      const setor = setorPorId.get(setorId);
-      if (!setor) continue;
+      if (!setorPorId.has(setorId)) continue;
       cont.forEach((n, i) => {
         if (!aberto[i] || fixo[i]) return;
         custo += PESO_EQUILIBRIO * Math.max(0, alvos.get(setorId)![i] - n);
-        // O aviso de mínimo olha quem de fato vai estar: atestado já lançado não conta.
-        const presentes = n - membrosDe.get(setorId)!.filter((f) => presente(f, i) && !disponivel(f, i)).length;
-        const dataFmt = `${NOMES_DIA_CURTO[datas[i].getDay()]} ${String(datas[i].getDate()).padStart(2, '0')}/${String(datas[i].getMonth() + 1).padStart(2, '0')}`;
-        if (presentes < setor.minimo) avisos.push(`${setor.nome} — ${dataFmt}: ${presentes} presente(s), mínimo ${setor.minimo}.`);
       });
     }
   }

@@ -923,8 +923,6 @@ export function EscalasPage() {
         <AfastamentoModal
           {...afastando}
           ctx={ctx}
-          funcionarios={funcionarios}
-          setores={setores}
           onSalvar={(input, substitui, arquivo) =>
             executar(
               async () => {
@@ -965,7 +963,6 @@ export function EscalasPage() {
         funcionario={trocando?.funcionario ?? null}
         dia={trocando?.dia ?? null}
         funcionarios={funcionarios}
-        setores={setores}
         ctx={ctx}
         ctxPendentes={comTrocasPendentes(ctx, solicitacoes, funcionarios)}
         pendentes={diasPendentes}
@@ -982,8 +979,6 @@ export function EscalasPage() {
 
       <FolgaModal
         alvo={folgando}
-        funcionarios={funcionarios}
-        setores={setores}
         ctx={ctx}
         pendentes={diasPendentes}
         solicitacoes={solicitacoes}
@@ -1058,8 +1053,6 @@ export function EscalasPage() {
           ctx={ctx}
           solicitacoes={solicitacoes}
           quitacoes={quitacoes}
-          funcionarios={funcionarios}
-          setores={setores}
           onConfirmar={onDescontarDoBanco}
           onClose={() => setDescontando(null)}
         />

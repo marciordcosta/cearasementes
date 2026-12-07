@@ -48,8 +48,6 @@ export interface Horarios {
 export interface Setor {
   id: string;
   nome: string;
-  /** Mínimo de pessoas trabalhando por dia no setor: só serve de alerta. */
-  minimo: number;
   ordem: number;
   /** Dias da semana (0 = domingo) em que o sorteio pode dar folga ao setor. Vazio = qualquer dia aberto. */
   diasFolga: number[];

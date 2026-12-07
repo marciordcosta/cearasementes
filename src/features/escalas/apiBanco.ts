@@ -173,7 +173,7 @@ export async function apagarExcecao(id: string): Promise<void> {
 
 export async function fetchSetores(): Promise<Setor[]> {
   const rows = await fetchAllRows<SetorRow>((from, to) => supabase.from('escala_setores').select('*').order('ordem').order('nome').range(from, to));
-  return rows.map((r) => ({ id: r.id, nome: r.nome, minimo: r.minimo, ordem: r.ordem, diasFolga: r.dias_folga ?? [], horarios: r.horarios ?? null, calculaPonto: r.calcula_ponto ?? true }));
+  return rows.map((r) => ({ id: r.id, nome: r.nome, ordem: r.ordem, diasFolga: r.dias_folga ?? [], horarios: r.horarios ?? null, calculaPonto: r.calcula_ponto ?? true }));
 }
 
 export async function inserirSetor(nome: string, ordem: number): Promise<void> {

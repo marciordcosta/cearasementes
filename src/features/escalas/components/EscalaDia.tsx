@@ -37,7 +37,7 @@ export function EscalaDia({ funcionarios, setores, ctx, data, admin, pendentes, 
           <Card key={setor?.id ?? 'sem-setor'} className="p-0">
             <div data-cabecalho-setor className="flex items-center justify-between rounded-t-[11px] bg-[var(--color-navy)] px-3 py-2 text-white">
               <p className="text-xs font-bold uppercase tracking-wide">{setor?.nome ?? 'Sem setor'}</p>
-              <span className={`num text-xs font-semibold ${admin && setor && n < setor.minimo ? 'rounded bg-bad-soft px-1.5 text-bad' : 'text-white/80'}`}>
+              <span className="num text-xs font-semibold text-white/80">
                 {n} de {membros.length} trabalhando
               </span>
             </div>

@@ -280,16 +280,6 @@ export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala
   };
 }
 
-/** Quem do grupo está de férias ou atestado no dia, pra explicar um setor desfalcado: " (Bruno de férias)". */
-export function ausentesNoDia(membros: Funcionario[], data: Date, ctx: ContextoEscala): string {
-  const nomes = membros.flatMap((f) => {
-    const d = diaDoFuncionario(f, data, ctx);
-    if (d.status !== 'afastamento') return [];
-    return [`${f.nome} ${d.afastamento === 'ferias' ? 'de férias' : d.afastamento === 'atestado' ? 'de atestado' : 'afastado'}`];
-  });
-  return nomes.length ? ` (${nomes.join(', ')})` : '';
-}
-
 export interface Alerta {
   tipo: 'erro' | 'aviso';
   texto: string;

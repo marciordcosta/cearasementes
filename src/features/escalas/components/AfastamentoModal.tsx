@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { ausentesNoDia, deISO, diaDoFuncionario, paraISO, somarDias } from '../calculations';
+import { deISO, paraISO } from '../calculations';
 import { dataCurta } from '../solicitacoes';
-import type { Anexo, ContextoEscala, Funcionario, Setor, TipoAfastamento } from '../types';
+import type { Anexo, ContextoEscala, Funcionario, TipoAfastamento } from '../types';
 import { CampoDoAnexo } from './CampoDoAnexo';
 import { ROTULO_AFASTAMENTO } from './visual';
 
@@ -23,8 +23,6 @@ interface AfastamentoModalProps {
   /** Dia clicado na escala (atestado): já vem preenchido, e se ele tiver atestado a janela abre pra editar. */
   dia?: string;
   ctx: ContextoEscala;
-  funcionarios: Funcionario[];
-  setores: Setor[];
   /** `substitui`: id do lançamento que está sendo editado. */
   onSalvar: (input: AfastamentoInput, substitui: string | null, arquivo: File | null) => Promise<unknown>;
   onApagar: (id: string) => Promise<unknown>;
@@ -38,7 +36,7 @@ const periodo = (inicio: string, fim: string) => (inicio === fim ? dataCurta(ini
 const quantosDias = (inicio: string, fim: string) => Math.round((deISO(fim).getTime() - deISO(inicio).getTime()) / 86_400_000) + 1;
 
 /** Férias (aberta no cadastro) ou atestado (aberto no dia da escala) de um funcionário. */
-export function AfastamentoModal({ funcionario, tipo, dia, ctx, funcionarios, setores, onSalvar, onApagar, onClose }: AfastamentoModalProps) {
+export function AfastamentoModal({ funcionario, tipo, dia, ctx, onSalvar, onApagar, onClose }: AfastamentoModalProps) {
   const doFuncionario = ctx.afastamentos.filter((a) => a.funcionarioId === funcionario.id);
   const [editando] = useState(() => (dia ? (doFuncionario.find((a) => a.tipo !== 'ferias' && dia >= a.dataInicio && dia <= a.dataFim) ?? null) : null));
   const [inicio, setInicio] = useState(editando?.dataInicio ?? dia ?? '');
@@ -55,22 +53,6 @@ export function AfastamentoModal({ funcionario, tipo, dia, ctx, funcionarios, se
   const lancados = completo
     ? [...ctx.pontos.values()].filter((r) => r.funcionarioId === funcionario.id && r.entrada && r.data >= inicio && r.data <= fim).map((r) => r.data).sort()
     : [];
-  const desfalques = completo && !conflito ? diasDesfalcados() : [];
-  /** Dias do período em que o setor passa a ficar abaixo do mínimo. */
-  function diasDesfalcados(): string[] {
-    const setor = setores.find((s) => s.id === funcionario.setorId);
-    if (!setor) return [];
-    const membros = funcionarios.filter((f) => f.ativo && f.setorId === setor.id);
-    const sem: ContextoEscala = { ...ctx, afastamentos: ctx.afastamentos.filter((a) => a.id !== editando?.id) };
-    const com: ContextoEscala = { ...sem, afastamentos: [...sem.afastamentos, { id: 'previa', funcionarioId: funcionario.id, tipo, dataInicio: inicio, dataFim: fim, observacao: '' }] };
-    const lista: string[] = [];
-    for (let d = deISO(inicio); paraISO(d) <= fim && lista.length < 400; d = somarDias(d, 1)) {
-      const conta = (c: ContextoEscala) => membros.filter((f) => diaDoFuncionario(f, d, c).trabalha).length;
-      const n = conta(com);
-      if (n < setor.minimo && n < conta(sem)) lista.push(`${setor.nome}, ${dataCurta(paraISO(d))}: ficam ${n} (mínimo ${setor.minimo})${ausentesNoDia(membros.filter((f) => f.id !== funcionario.id), d, com)}.`);
-    }
-    return lista;
-  }
   const ferias = doFuncionario.filter((a) => a.tipo === 'ferias').sort((a, b) => b.dataInicio.localeCompare(a.dataInicio));
 
   async function executar(acao: () => Promise<unknown>) {
@@ -174,17 +156,6 @@ export function AfastamentoModal({ funcionario, tipo, dia, ctx, funcionarios, se
                 ? `${quantosDias(inicio, fim)} ${quantosDias(inicio, fim) === 1 ? 'dia' : 'dias'}`
                 : ''}
         </p>
-        {desfalques.length > 0 && (
-          <div data-desfalque className="rounded-md border border-bad/40 bg-bad-soft p-2 text-xs text-[#8F2E2E]">
-            <p className="font-semibold">Atenção, o setor fica abaixo do mínimo:</p>
-            <ul className="list-disc pl-4">
-              {desfalques.slice(0, 5).map((a) => (
-                <li key={a}>{a}</li>
-              ))}
-            </ul>
-            {desfalques.length > 5 && <p>e mais {desfalques.length - 5} dia(s).</p>}
-          </div>
-        )}
       </div>
     </Modal>
   );

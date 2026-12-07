@@ -1,6 +1,6 @@
 /** Prévia do sorteio: aplica os ajustes feitos à mão antes de gravar e confere o resultado. */
 import type { ExcecaoInput } from './api';
-import { ausentesNoDia, deISO, diaDoFuncionario, diasDaSemana, horasDaEscala, NOMES_DIA_CURTO, paraISO, resumirSemana, somarDias } from './calculations';
+import { deISO, diaDoFuncionario, diasDaSemana, horasDaEscala, paraISO, resumirSemana, somarDias } from './calculations';
 import type { ResultadoGeracao } from './gerador';
 import type { ContextoEscala, Excecao, Funcionario, Setor } from './types';
 
@@ -56,7 +56,7 @@ export interface MediaDoSetor {
 }
 
 export interface Conferencia {
-  /** Erros de regra e de mínimo do setor. */
+  /** Erros de regra. */
   erros: string[];
   avisos: string[];
   medias: MediaDoSetor[];
@@ -71,18 +71,6 @@ export function conferirPrevia(r: ResultadoGeracao, ctx: ContextoEscala, funcion
   const erros: string[] = [];
   const avisos: string[] = [];
   const datas = r.semanas.flatMap(diasDaSemana);
-
-  for (const setor of setores) {
-    const membros = funcionarios.filter((f) => f.setorId === setor.id);
-    if (membros.length === 0) continue;
-    for (const d of datas) {
-      const dias = membros.map((f) => diaDoFuncionario(f, d, ctx));
-      if (dias.every((x) => x.status === 'fechado' || x.status === 'feriado')) continue;
-      const n = dias.filter((x) => x.trabalha).length;
-      const quando = `${NOMES_DIA_CURTO[d.getDay()]} ${diaMes(d)}`;
-      if (n < setor.minimo) erros.push(`${setor.nome} — ${quando}: ${n} presente(s), mínimo ${setor.minimo}${ausentesNoDia(membros, d, ctx)}.`);
-    }
-  }
 
   for (const f of funcionarios) {
     for (const segunda of r.semanas) {

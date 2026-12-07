@@ -8,7 +8,6 @@ export const MESES_SIMULADOS = 12;
 
 export interface SetorSimulado {
   nome: string;
-  minimo: number;
   pessoas: number;
   /** O setor só folga no sábado: a semana dele é sempre a mesma. */
   sabadoFixo: boolean;
@@ -73,15 +72,14 @@ export function simularEquipe(p: EscalaParametros, funcionarios: Funcionario[], 
     }
   }
   const media = (f: Funcionario) => horas.get(f.id)! / semanas;
-  const grupo = (nome: string, minimo: number, doGrupo: (f: Funcionario) => boolean) => ({ nome, minimo, pessoas: equipe.filter(doGrupo).length, membros: livres.filter(doGrupo) });
+  const grupo = (nome: string, doGrupo: (f: Funcionario) => boolean) => ({ nome, pessoas: equipe.filter(doGrupo).length, membros: livres.filter(doGrupo) });
   const soSabado = (dias: number[] | undefined) => dias?.length === 1 && dias[0] === 6;
-  const grupos = [...setores.map((s) => grupo(s.nome, s.minimo, (f) => f.setorId === s.id)), grupo('Sem setor', 0, (f) => !setores.some((s) => s.id === f.setorId))];
+  const grupos = [...setores.map((s) => grupo(s.nome, (f) => f.setorId === s.id)), grupo('Sem setor', (f) => !setores.some((s) => s.id === f.setorId))];
   return {
     setores: grupos
       .filter((g) => g.membros.length > 0)
       .map((g) => ({
         nome: g.nome,
-        minimo: g.minimo,
         pessoas: g.pessoas,
         sabadoFixo: soSabado(setores.find((s) => s.nome === g.nome)?.diasFolga),
         sabadosNoMes: faixa(g.membros.flatMap((f) => sabados.get(f.id)!)),

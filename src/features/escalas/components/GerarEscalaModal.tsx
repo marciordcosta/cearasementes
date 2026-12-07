@@ -146,8 +146,8 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
   const ctxPrevia = previa?.ctx ?? null;
   const conferencia = resultado && ctxPrevia ? conferirPrevia(resultado, ctxPrevia, ativos, setores) : null;
   const desiguais = conferencia?.medias.filter((m) => m.diferenca > DIFERENCA_DE_HORAS + 0.001) ?? [];
-  // Pedidos que o sorteio não conseguiu atender (os de setor são recalculados na conferência).
-  const doSorteio = ajustes.length === 0 ? (resultado?.avisos.filter((a) => !/mínimo \d+\.$/.test(a)) ?? []) : [];
+  // Pedidos que o sorteio não conseguiu atender.
+  const doSorteio = ajustes.length === 0 ? (resultado?.avisos ?? []) : [];
   const erros = [...doSorteio, ...(conferencia?.erros ?? [])];
 
   const datas = resultado ? resultado.semanas.flatMap((s) => Array.from({ length: 7 }, (_, i) => new Date(s.getFullYear(), s.getMonth(), s.getDate() + i))) : [];
@@ -227,9 +227,9 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
     setMarcadas(novas);
   }
 
-  /** Aplica os ajustes da prévia e mostra o que essa mudança causa (dias, folgas e mínimo do setor). */
+  /** Aplica os ajustes da prévia e mostra o que essa mudança causa (dias e folgas). */
   function mudar(novos: ExcecaoInput[], f: Funcionario, dias: string[]) {
-    if (resultado && ctxPrevia) setAlertas(impacto(ctxPrevia, montarPrevia(resultado, novos, ativos, ctx, iniciado).ctx, [f], dias, ativos, setores));
+    if (resultado && ctxPrevia) setAlertas(impacto(ctxPrevia, montarPrevia(resultado, novos, ativos, ctx, iniciado).ctx, [f], dias));
     setAjustes(novos);
   }
 

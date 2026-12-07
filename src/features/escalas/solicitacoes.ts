@@ -1,7 +1,7 @@
 /** Regras dos pedidos de troca e de folga: o que muda na escala ao aprovar e o que isso causa. */
 import type { ExcecaoInput } from './apiBanco';
-import { ausentesNoDia, chaveMesDaSemana, deISO, diaDoFuncionario, diasDaSemana, formatarHoras, NOMES_DIA_CURTO, paraISO, resumirSemana, segundaDaSemana } from './calculations';
-import type { ContextoEscala, DiaEscala, Excecao, Funcionario, Setor, Solicitacao } from './types';
+import { chaveMesDaSemana, deISO, diaDoFuncionario, diasDaSemana, formatarHoras, NOMES_DIA_CURTO, paraISO, resumirSemana, segundaDaSemana } from './calculations';
+import type { ContextoEscala, DiaEscala, Excecao, Funcionario, Solicitacao } from './types';
 
 export function dataCurta(iso: string): string {
   const d = deISO(iso);
@@ -120,24 +120,14 @@ export function simular(ctx: ContextoEscala, ajustes: ExcecaoInput[], extraCompe
   };
 }
 
-/** Infrações (não os avisos) que passam a existir por causa da mudança: regras de cada pessoa e mínimo do setor. */
-export function impacto(antes: ContextoEscala, depois: ContextoEscala, envolvidos: Funcionario[], datas: string[], todos: Funcionario[], setores: Setor[]): string[] {
+/** Infrações (não os avisos) que passam a existir por causa da mudança: regras de cada pessoa. */
+export function impacto(antes: ContextoEscala, depois: ContextoEscala, envolvidos: Funcionario[], datas: string[]): string[] {
   const avisos: string[] = [];
   const semanas = [...new Set(datas.map((d) => paraISO(segundaDaSemana(deISO(d)))))].sort();
   for (const f of envolvidos) {
     for (const s of semanas) {
       const jaTinha = new Set(resumirSemana(f, deISO(s), antes).alertas.map((a) => a.texto));
       for (const a of resumirSemana(f, deISO(s), depois).alertas) if (a.tipo === 'erro' && !jaTinha.has(a.texto)) avisos.push(`${f.nome}, semana de ${dataCurta(s).slice(4)}: ${a.texto}`);
-    }
-  }
-  const afetados = new Set(envolvidos.map((f) => f.setorId));
-  for (const setor of setores.filter((s) => afetados.has(s.id))) {
-    const membros = todos.filter((f) => f.ativo && f.setorId === setor.id);
-    for (const data of datas) {
-      const conta = (ctx: ContextoEscala) => membros.filter((f) => diaDoFuncionario(f, deISO(data), ctx).trabalha).length;
-      const n = conta(depois);
-      const era = conta(antes);
-      if (n < setor.minimo && n < era) avisos.push(`${setor.nome}, ${dataCurta(data)}: ficam ${n} (mínimo ${setor.minimo})${ausentesNoDia(membros, deISO(data), depois)}.`);
     }
   }
   return avisos;

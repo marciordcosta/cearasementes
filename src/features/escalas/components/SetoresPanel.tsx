@@ -44,14 +44,13 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
           {resumoDosHorarios(padrao)} <span aria-hidden>✎</span>
         </button>
       </Card>
-      <p className="pt-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-soft)]">Setores e mínimo por dia</p>
+      <p className="pt-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-soft)]">Setores</p>
       <Card className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-[var(--color-line)] bg-[var(--color-page)] text-left text-[var(--color-text-soft)]">
               <th className="px-4 py-2.5 font-medium">Setor</th>
               <th className="px-4 py-2.5 text-center font-medium">Funcionários</th>
-              <th className="px-4 py-2.5 text-center font-medium">Mínimo/dia</th>
               <th className="px-4 py-2.5 font-medium">Dias de folga</th>
               <th className="px-4 py-2.5 font-medium">Horário</th>
               <th className="px-4 py-2.5 text-center font-medium">Banco de horas</th>
@@ -71,19 +70,6 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
                     />
                   </td>
                   <td className="num px-4 py-2 text-center text-[var(--color-text-soft)]">{qtd}</td>
-                  <td className="px-4 py-2 text-center">
-                    <input
-                      key={`min-${s.id}-${s.minimo}`}
-                      type="number"
-                      min="0"
-                      defaultValue={s.minimo}
-                      onBlur={(e) => {
-                        const v = Math.max(0, parseInt(e.target.value) || 0);
-                        if (v !== s.minimo) onAtualizar(s.id, { minimo: v });
-                      }}
-                      className={`num ${campoClasse} w-20 text-center`}
-                    />
-                  </td>
                   <td className="px-4 py-2">
                     <div className="flex gap-1">
                       {ORDEM_DIAS.map((d) => {
@@ -129,7 +115,7 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
             })}
             {setores.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
+                <td colSpan={6} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
                   Nenhum setor cadastrado ainda.
                 </td>
               </tr>

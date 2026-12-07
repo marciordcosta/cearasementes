@@ -41,7 +41,6 @@ export function EquipePorDia({ setores, onEscolher }: EquipePorDiaProps) {
               <div className="flex flex-wrap gap-1.5">
                 {s.dias.map((d) => {
                   const marcado = s.escolhidos.includes(d.dia);
-                  const abaixo = d.pessoas < s.setor.minimo;
                   return (
                     <button
                       key={d.dia}
@@ -50,11 +49,10 @@ export function EquipePorDia({ setores, onEscolher }: EquipePorDiaProps) {
                       aria-pressed={marcado}
                       disabled={s.quantos === 0}
                       onClick={() => alternar(d.dia)}
-                      title={abaixo ? `Abaixo do mínimo (${s.setor.minimo})` : undefined}
                       className={`w-14 rounded-md border py-1 text-center ${marcado ? 'border-warn bg-warn text-white' : 'border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-text)]'} ${s.quantos === 0 ? 'cursor-default' : 'hover:border-warn'}`}
                     >
                       <span className="block text-[11px] font-semibold">{NOMES_DIA_CURTO[d.dia]}</span>
-                      <span className={`num block text-sm font-bold ${abaixo ? 'rounded bg-bad-soft text-bad' : ''}`}>{d.pessoas}</span>
+                      <span className="num block text-sm font-bold">{d.pessoas}</span>
                     </button>
                   );
                 })}
@@ -63,7 +61,7 @@ export function EquipePorDia({ setores, onEscolher }: EquipePorDiaProps) {
                 <p key={paraISO(o.segunda)} className="num text-xs text-[var(--color-text-soft)]">
                   Semana de {formatarDataCurta(paraISO(o.segunda))}:{' '}
                   {o.dias.map((d, i) => (
-                    <span key={d.dia} className={d.pessoas < s.setor.minimo ? 'font-bold text-bad' : ''}>
+                    <span key={d.dia}>
                       {i > 0 && ' · '}
                       {NOMES_DIA_CURTO[d.dia]} {d.pessoas}
                     </span>

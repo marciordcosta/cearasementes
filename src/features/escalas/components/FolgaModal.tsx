@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { deISO, diaDoFuncionario, paraISO } from '../calculations';
 import { ajustesDaSubstituicao, dataCurta, impacto, simular } from '../solicitacoes';
-import type { ContextoEscala, DiaEscala, Funcionario, Setor, Solicitacao } from '../types';
+import type { ContextoEscala, DiaEscala, Funcionario, Solicitacao } from '../types';
 import { CalendarioDoMes, diasDoMes } from './CalendarioDoMes';
 import { AvisoPendentes, DIA_PENDENTE, pendentesDoMes } from './PendentesDoMes';
 import { FUNDO_FOLGA } from './visual';
@@ -11,8 +11,6 @@ import { FUNDO_FOLGA } from './visual';
 interface FolgaModalProps {
   /** Quem e em que dia: um dia de trabalho ou uma falta (vira folga) ou uma folga (muda de dia); `null` = fechada. */
   alvo: { funcionario: Funcionario; dia: DiaEscala } | null;
-  funcionarios: Funcionario[];
-  setores: Setor[];
   ctx: ContextoEscala;
   /** Dias com pedido pendente (`funcionarioId|yyyy-mm-dd`): ficam fora das opções. */
   pendentes: Pick<Set<string>, 'has'>;
@@ -29,7 +27,7 @@ interface FolgaModalProps {
  * que vai pra ele; começando numa folga, escolhe pra que dia ela vai. O limite de folgas por semana não vale aqui; o
  * que a mudança causa só aparece como aviso.
  */
-export function FolgaModal({ alvo, funcionarios, setores, ctx, pendentes, solicitacoes, nomeDe, onResolver, onConfirmar, onClose }: FolgaModalProps) {
+export function FolgaModal({ alvo, ctx, pendentes, solicitacoes, nomeDe, onResolver, onConfirmar, onClose }: FolgaModalProps) {
   const [escolhida, setEscolhida] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -47,7 +45,7 @@ export function FolgaModal({ alvo, funcionarios, setores, ctx, pendentes, solici
   };
   const semOpcao = !diasDoMes(base).some((d) => disponivel(d, paraISO(d)));
   const [novaFolga, vaiTrabalhar] = mudando ? [escolhida, dia.data] : [dia.data, escolhida];
-  const avisos = escolhida ? impacto(ctx, simular(ctx, ajustesDaSubstituicao(funcionario, novaFolga, vaiTrabalhar)), [funcionario], [novaFolga, vaiTrabalhar], funcionarios, setores) : [];
+  const avisos = escolhida ? impacto(ctx, simular(ctx, ajustesDaSubstituicao(funcionario, novaFolga, vaiTrabalhar)), [funcionario], [novaFolga, vaiTrabalhar]) : [];
   const lancado = escolhida && ctx.pontos.get(`${funcionario.id}|${novaFolga}`)?.entrada ? novaFolga : !mudando && ctx.pontos.get(`${funcionario.id}|${dia.data}`)?.entrada ? dia.data : null;
 
   async function confirmar() {

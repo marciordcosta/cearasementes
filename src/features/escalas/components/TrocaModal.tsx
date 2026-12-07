@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { deISO, diaDoFuncionario, paraISO, segundaDaSemana } from '../calculations';
 import { ajustesDaTroca, dataCurta, excessoDeFolgas, folgaTrocavel, impacto, simular } from '../solicitacoes';
-import type { ContextoEscala, DiaEscala, Funcionario, Setor, Solicitacao } from '../types';
+import type { ContextoEscala, DiaEscala, Funcionario, Solicitacao } from '../types';
 import { CalendarioDoMes, diasDoMes } from './CalendarioDoMes';
 import { AvisoPendentes, DIA_PENDENTE, pendentesDoMes } from './PendentesDoMes';
 import { FUNDO_FOLGA } from './visual';
@@ -14,7 +14,6 @@ interface TrocaModalProps {
   /** Dia clicado: define o mês da agenda e já vem marcado quando serve pra troca. */
   dia: DiaEscala | null;
   funcionarios: Funcionario[];
-  setores: Setor[];
   ctx: ContextoEscala;
   /** Como a escala ficaria com as trocas pendentes: o limite semanal vale também somando com elas. */
   ctxPendentes: ContextoEscala;
@@ -81,7 +80,7 @@ const primeiroNome = (f: Funcionario) => f.nome.trim().split(/\s+/)[0];
  * Troca de folga entre dois colegas do MESMO setor, sempre folga por folga, dentro do mesmo mês, marcada numa agenda
  * com o nome de quem folga em cada dia. Ninguém perde nem ganha folga no mês.
  */
-export function TrocaModal({ open, funcionario, dia, funcionarios, setores, ctx, ctxPendentes, pendentes, solicitacoes, nomeDe, onResolver, direto, onConfirmar, onClose }: TrocaModalProps) {
+export function TrocaModal({ open, funcionario, dia, funcionarios, ctx, ctxPendentes, pendentes, solicitacoes, nomeDe, onResolver, direto, onConfirmar, onClose }: TrocaModalProps) {
   const [marca, setMarca] = useState<Marca>(SEM_MARCA);
   /** Dia tocado em que mais de um colega pode trocar: falta dizer qual. */
   const [perguntando, setPerguntando] = useState('');
@@ -124,7 +123,7 @@ export function TrocaModal({ open, funcionario, dia, funcionarios, setores, ctx,
   }
 
   const pronto = !!colega && !!dar && !!pegar;
-  const avisos = pronto ? impacto(ctx, simular(ctx, ajustesDaTroca(funcionario, colega, dar, pegar)), [funcionario, colega], [dar, pegar], funcionarios, setores) : [];
+  const avisos = pronto ? impacto(ctx, simular(ctx, ajustesDaTroca(funcionario, colega, dar, pegar)), [funcionario, colega], [dar, pegar]) : [];
 
   async function confirmar() {
     if (!colega || !dar || !pegar) return;

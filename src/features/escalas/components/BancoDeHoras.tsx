@@ -5,7 +5,7 @@ import { bancoDeHoras } from '../acerto';
 import { deISO, formatarHoras, NOMES_DIA, paraISO } from '../calculations';
 import { formatarSaldo } from '../ponto';
 import { impacto, MOTIVO_BANCO_ZERADO, simular } from '../solicitacoes';
-import type { ContextoEscala, DiaEscala, Funcionario, Quitacao, Setor, Solicitacao } from '../types';
+import type { ContextoEscala, DiaEscala, Funcionario, Quitacao, Solicitacao } from '../types';
 
 const zero = (h: number) => Math.round(h * 60) === 0;
 const cor = (h: number) => (zero(h) ? 'text-[var(--color-text-soft)]' : h > 0 ? 'text-[#2563eb]' : 'text-bad');
@@ -59,21 +59,19 @@ export function LinhaDoBanco({ funcionario, dia, ctx, solicitacoes, quitacoes, a
 }
 
 interface DescontarProps extends Dados {
-  funcionarios: Funcionario[];
-  setores: Setor[];
   /** `horas`: quanto sai do banco. */
   onConfirmar: (horas: number, motivo: string) => Promise<void>;
   onClose: () => void;
 }
 
 /** Confirma a folga descontada do banco: o saldo que sobra (ou falta) continua, ou é zerado. */
-export function DescontarDoBancoModal({ funcionario, dia, ctx, solicitacoes, quitacoes, funcionarios, setores, onConfirmar, onClose }: DescontarProps) {
+export function DescontarDoBancoModal({ funcionario, dia, ctx, solicitacoes, quitacoes, onConfirmar, onClose }: DescontarProps) {
   const [ciente, setCiente] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const saldo = bancoDeHoras(funcionario, dia.data, ctx, solicitacoes, quitacoes);
   const fica = saldo - dia.horas;
   const depois = simular(ctx, [], `${funcionario.id}|${dia.data}`);
-  const avisos = impacto(ctx, { ...depois, excecoes: depois.excecoes.filter((e) => !(e.funcionarioId === funcionario.id && e.data === dia.data)) }, [funcionario], [dia.data], funcionarios, setores);
+  const avisos = impacto(ctx, { ...depois, excecoes: depois.excecoes.filter((e) => !(e.funcionarioId === funcionario.id && e.data === dia.data)) }, [funcionario], [dia.data]);
   const parado = salvando || (avisos.length > 0 && !ciente);
 
   async function confirmar(horas: number, motivo: string) {
