@@ -65,7 +65,6 @@ import { AvisosEquipe } from '@/features/escalas/components/AvisosEquipe';
 import { CompartilharModal } from '@/features/escalas/components/CompartilharModal';
 import { baixarMinhaEscala, type Periodo } from '@/features/escalas/compartilhar';
 import { DiaModal } from '@/features/escalas/components/DiaModal';
-import { FolgaModal } from '@/features/escalas/components/FolgaModal';
 import { EscalaDia } from '@/features/escalas/components/EscalaDia';
 import { EscalaMes } from '@/features/escalas/components/EscalaMes';
 import { EscalaSemana } from '@/features/escalas/components/EscalaSemana';
@@ -83,7 +82,7 @@ import { SetoresPanel } from '@/features/escalas/components/SetoresPanel';
 import { TrocaModal } from '@/features/escalas/components/TrocaModal';
 import { bloqueioDeSorteio, gerarEscalaMes, mesIniciado, semanasDoMes, type ResultadoGeracao } from '@/features/escalas/gerador';
 import { definirRascunho, emRascunho, RASCUNHO_DISPONIVEL } from '@/features/escalas/modo';
-import { ajustesDaFolga, ajustesDaSubstituicao, ajustesDaTroca, comTrocasPendentes, dataCurta, excessoDeFolgas, folgaTrocavel, folgasDosPedidos, pedidosDoDia, planejarFolga, problemaDaTroca, MOTIVO_BANCO_ZERADO } from '@/features/escalas/solicitacoes';
+import { ajustesDaFolga, ajustesDaSubstituicao, ajustesDaTroca, comTrocasPendentes, dataCurta, excessoDeFolgas, folgaTrocavel, folgasDosPedidos, impacto, pedidosDoDia, planejarFolga, problemaDaTroca, simular, MOTIVO_BANCO_ZERADO } from '@/features/escalas/solicitacoes';
 import type { FeriadoSalvo, ContextoEscala, DiaEscala, EscalaParametros, Funcionario, Intervalo, Setor, Solicitacao } from '@/features/escalas/types';
 import { ehAdministrador } from '@/features/auth/allowedEmails';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -166,7 +165,8 @@ export function EscalasPage() {
   const [pedidosAberto, setPedidosAberto] = useState(false);
   const [compartilharAberto, setCompartilharAberto] = useState(false);
   const [trocando, setTrocando] = useState<{ funcionario: Funcionario; dia: DiaEscala } | null>(null);
-  const [folgando, setFolgando] = useState<{ funcionario: Funcionario; dia: DiaEscala } | null>(null);
+  /** Folga ou falta marcada com o botão direito: o próximo clique na linha dela escolhe o outro dia. */
+  const [movendo, setMovendo] = useState<{ funcionario: Funcionario; data: string } | null>(null);
   const [fechamentoAberto, setFechamentoAberto] = useState(false);
   const [descontando, setDescontando] = useState<{ funcionario: Funcionario; dia: DiaEscala } | null>(null);
   const [adiantando, setAdiantando] = useState<{ funcionario: Funcionario; data: string } | null>(null);
@@ -230,6 +230,14 @@ export function EscalasPage() {
   function abrirDia(funcionario: Funcionario, dia: DiaEscala) {
     // O dia do colega é só pra olhar.
     if (meuId !== undefined && funcionario.id !== meuId) return;
+    if (admin && movendo) {
+      if (movendo.funcionario.id === funcionario.id) {
+        if (movendo.data === dia.data) setMovendo(null);
+        else moverPara(dia.data);
+        return;
+      }
+      setMovendo(null);
+    }
     const chaveDoDia = `${funcionario.id}|${dia.data}`;
     const direto = !admin && folgaTrocavel(dia) && !ctx.adiantamentos?.some((a) => a.funcionarioId === funcionario.id && a.data === dia.data) && !pedidosDoDia(solicitacoes, funcionario.id, dia.data).length && !ctx.justificativas.has(chaveDoDia) && !ctx.pontos.get(chaveDoDia)?.entrada;
     (direto ? setTrocando : setDiaEditando)({ funcionario, dia });
@@ -377,17 +385,43 @@ export function EscalasPage() {
     if (ok) setDiaEditando(null);
   }
 
-  /** O dia clicado vira folga e a folga escolhida vira trabalho. */
-  /** `outra`: o segundo dia escolhido (a folga que sai, ou o dia pra onde ela vai). */
-  async function onSubstituirFolga(outra: string) {
-    if (!folgando) return;
-    const { funcionario, dia } = folgando;
-    const [novaFolga, folgaAntiga] = dia.status === 'folga' ? [outra, dia.data] : [dia.data, outra];
-    const eraFalta = dia.status === 'falta';
-    const registro = ctx.pontos.get(`${funcionario.id}|${dia.data}`);
-    const ok = await executar(
+  /** Botão direito: marca a folga (de hoje em diante) ou a falta que vai mudar de dia; de novo, desmarca. */
+  function marcarDia(funcionario: Funcionario, { data }: DiaEscala) {
+    if (movendo?.funcionario.id === funcionario.id && movendo.data === data) return setMovendo(null);
+    const dia = diaDoFuncionario(funcionario, deISO(data), ctx);
+    const folga = dia.status === 'folga' && !dia.compensatoria;
+    if (!folga && dia.status !== 'falta') return;
+    setErro(null);
+    if (folga && data < paraISO(new Date())) return setErro('Folga que já passou não muda.');
+    if (diasPendentes.has(`${funcionario.id}|${data}`)) return setErro('Há um pedido aguardando resposta nesse dia.');
+    setMovendo({ funcionario, data });
+  }
+
+  /** O segundo clique: a folga vai pra um dia de trabalho, ou a falta pega uma folga. Dia que já passou não entra. */
+  async function moverPara(data: string) {
+    if (!movendo) return;
+    const { funcionario } = movendo;
+    const origem = diaDoFuncionario(funcionario, deISO(movendo.data), ctx);
+    const destino = diaDoFuncionario(funcionario, deISO(data), ctx);
+    const eraFalta = origem.status === 'falta';
+    const serve = eraFalta ? destino.status === 'folga' && !destino.compensatoria : destino.trabalha && !destino.extra;
+    setErro(null);
+    if (data < paraISO(new Date())) return setErro('Dia que já passou não entra na mudança.');
+    if (diasPendentes.has(`${funcionario.id}|${data}`)) return setErro('Há um pedido aguardando resposta nesse dia.');
+    if (!serve) return setErro(eraFalta ? 'Pra cobrir a falta, clique numa folga.' : 'Clique num dia de trabalho.');
+
+    const [novaFolga, folgaAntiga] = eraFalta ? [origem.data, data] : [data, origem.data];
+    const ajustes = ajustesDaSubstituicao(funcionario, novaFolga, folgaAntiga);
+    const avisos = impacto(ctx, simular(ctx, ajustes), [funcionario], [novaFolga, folgaAntiga]);
+    if (ctx.pontos.get(`${funcionario.id}|${novaFolga}`)?.entrada) avisos.push(`${dataCurta(novaFolga)} já tem horário lançado: com a folga, essas horas passam pro banco de horas.`);
+    // Sem nada a avisar, a folga muda na hora; a falta sempre confirma, porque deixa de existir.
+    if ((eraFalta || avisos.length) && !window.confirm(`${funcionario.nome} folga ${dataCurta(novaFolga)} e trabalha ${dataCurta(folgaAntiga)}.${avisos.length ? `\n\n${avisos.join('\n')}` : ''}\n\nConfirmar?`)) return;
+
+    const registro = ctx.pontos.get(`${funcionario.id}|${origem.data}`);
+    setMovendo(null);
+    await executar(
       async () => {
-        await gravarAjustes(ajustesDaSubstituicao(funcionario, novaFolga, folgaAntiga));
+        await gravarAjustes(ajustes);
         // O abono e a observação eram da falta, que deixou de existir.
         if (eraFalta && registro && !registro.entrada) await apagarPonto(registro.id);
       },
@@ -396,7 +430,6 @@ export function EscalasPage() {
         ? `Trocou a falta de ${funcionario.nome} (${dataCurta(novaFolga)}) por folga; passa a trabalhar ${dataCurta(folgaAntiga)}`
         : `Passou a folga de ${funcionario.nome} de ${dataCurta(folgaAntiga)} para ${dataCurta(novaFolga)}`,
     );
-    if (ok) setFolgando(null);
   }
 
   /** Volta o dia ao padrão: apaga horário, ajuste/falta e cronômetro. A observação do funcionário fica. */
@@ -524,7 +557,7 @@ export function EscalasPage() {
     setRascunho(paraRascunho);
     setDiaEditando(null);
     setTrocando(null);
-    setFolgando(null);
+    setMovendo(null);
   }
 
   function reiniciarRascunho(comExemplo: boolean) {
@@ -609,7 +642,7 @@ export function EscalasPage() {
                       definirVerComo(e.target.value);
                       setDiaEditando(null);
                       setTrocando(null);
-                      setFolgando(null);
+                      setMovendo(null);
                       setMostrarConfiguracao(false);
                     }}
                     className="rounded border border-warn/40 bg-[var(--color-surface)] px-1.5 py-1 text-xs text-[var(--color-text)]"
@@ -726,7 +759,7 @@ export function EscalasPage() {
             Nenhum funcionário ativo. Cadastre na engrenagem (Parametrização){rascunho ? ' ou clique em "Equipe de exemplo" pra experimentar' : ''}.
           </Card>
         ) : visao === 'semana' ? (
-          <EscalaSemana onAbrirFuncionario={abrirFuncionario} meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} segunda={segunda} pendentes={diasPendentes} onClicarDia={abrirDia} />
+          <EscalaSemana onAbrirFuncionario={abrirFuncionario} meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} segunda={segunda} pendentes={diasPendentes} onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined} />
         ) : visao === 'mes' && usuario ? (
           <>
             <AgendaFuncionario
@@ -739,9 +772,9 @@ export function EscalasPage() {
               ano={ref.getFullYear()}
               mes0={ref.getMonth()}
               pendentes={diasPendentes}
-              onClicarDia={abrirDia}
+              onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined}
             />
-            <EscalaMes funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} />
+            <EscalaMes funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined} />
           </>
         ) : visao === 'mes' && escolhido ? (
           <AgendaFuncionario
@@ -754,10 +787,10 @@ export function EscalasPage() {
             ano={ref.getFullYear()}
             mes0={ref.getMonth()}
             pendentes={diasPendentes}
-            onClicarDia={abrirDia}
+            onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined}
           />
         ) : visao === 'mes' ? (
-          <EscalaMes onAbrirFuncionario={abrirFuncionario} funcionarios={visiveis} setores={setores} ctx={ctx} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} />
+          <EscalaMes onAbrirFuncionario={abrirFuncionario} funcionarios={visiveis} setores={setores} ctx={ctx} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined} />
         ) : (
           <EscalaDia onAbrirFuncionario={abrirFuncionario} meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} data={ref} pendentes={diasPendentes} onClicarDia={abrirDia} />
         )}
@@ -856,6 +889,15 @@ export function EscalasPage() {
         onClose={fecharModalFuncionario}
       />
 
+      {movendo && (
+        <div data-movendo className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-lg border border-[#1d4ed8] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text)] shadow-lg">
+          <span>
+            <strong>{movendo.funcionario.nome}</strong>, {dataCurta(movendo.data)}: clique {diaDoFuncionario(movendo.funcionario, deISO(movendo.data), ctx).status === 'falta' ? 'na folga que cobre a falta' : 'no novo dia da folga'}.
+          </span>
+          <Button onClick={() => setMovendo(null)}>Cancelar</Button>
+        </div>
+      )}
+
       <DiaModal
         open={diaEditando !== null}
         funcionario={diaEditando?.funcionario ?? null}
@@ -882,10 +924,6 @@ export function EscalasPage() {
           },
           onAdiantamento: () => {
             if (diaEditando) setAdiantando({ funcionario: diaEditando.funcionario, data: diaEditando.dia.data });
-            setDiaEditando(null);
-          },
-          onSubstituirFolga: () => {
-            setFolgando(diaEditando);
             setDiaEditando(null);
           },
           onRedefinir: onRedefinirDia,
@@ -975,21 +1013,6 @@ export function EscalasPage() {
         }}
         onConfirmar={onTroca}
         onClose={() => setTrocando(null)}
-      />
-
-      <FolgaModal
-        alvo={folgando}
-        funcionarios={funcionarios}
-        ctx={ctx}
-        pendentes={diasPendentes}
-        solicitacoes={solicitacoes}
-        nomeDe={nomeDe}
-        onResolver={() => {
-          setFolgando(null);
-          setPedidosAberto(true);
-        }}
-        onConfirmar={onSubstituirFolga}
-        onClose={() => setFolgando(null)}
       />
 
       <PedidosModal

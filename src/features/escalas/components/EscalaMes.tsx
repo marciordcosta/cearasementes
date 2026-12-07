@@ -9,7 +9,7 @@ import { apurarDia } from '../ponto';
 import { SaldoDoDia } from './SaldoDoDia';
 import { ResumoFolgas } from './ResumoFolgas';
 import { GradeEmLinha, contaNoDia, QUADRO_BASE, QUADRO_DE_FERIADO, QUADRO_DE_TRABALHO } from './GradeEmLinha';
-import { COR_AFASTAMENTO, textoPendente, type DiaPendente } from './visual';
+import { COR_AFASTAMENTO, DIA_MARCADO, textoPendente, type DiaPendente } from './visual';
 
 interface EscalaMesProps {
   /** Clique no nome. */
@@ -22,6 +22,10 @@ interface EscalaMesProps {
   mes0: number;
   pendentes: Map<string, DiaPendente>;
   onClicarDia: (funcionario: Funcionario, dia: DiaEscala) => void;
+  /** Botão direito (só o administrador): marca a folga ou a falta que vai mudar de dia. */
+  onMarcar?: (funcionario: Funcionario, dia: DiaEscala) => void;
+  /** Dia marcado (`funcionarioId|yyyy-mm-dd`). */
+  marcada?: string;
 }
 
 function marca(dia: DiaEscala, hoje: string): [string, string] {
@@ -36,7 +40,7 @@ function marca(dia: DiaEscala, hoje: string): [string, string] {
   return ['–', 'text-[var(--color-text-soft)]'];
 }
 
-export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, pendentes, onClicarDia, onAbrirFuncionario }: EscalaMesProps) {
+export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, pendentes, onClicarDia, onAbrirFuncionario, onMarcar, marcada }: EscalaMesProps) {
   const hoje = paraISO(new Date());
   // Semanas completas (segunda a domingo): os dias dos meses vizinhos aparecem apagados e não entram no total.
   const primeiro = segundaDaSemana(new Date(ano, mes0, 1));
@@ -83,9 +87,10 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
             <button
               type="button"
               onClick={() => onClicarDia(f, dia)}
+              onContextMenu={onMarcar && ((e) => { e.preventDefault(); onMarcar(f, dia); })}
               disabled={f.semHorario}
               title={f.semHorario && !aviso ? undefined : `${rotuloDoDia(dia, f.semHorario)}${dia.feriado ? ` · ${dia.feriado}` : ''}${pendente ? ` · ${textoPendente(pendente, dia.trabalha)} (aguardando aprovação)` : ''}${aviso ? ` · aviso: ${aviso}` : ''}`}
-              className={`${QUADRO_BASE} flex-col ${f.semHorario ? 'cursor-default hover:!ring-0' : ''} ${classe} ${pendente ? 'ring-2 ring-warn' : ''} ${foraDoMes(d) ? 'opacity-40' : ''}`}
+              className={`${QUADRO_BASE} flex-col ${f.semHorario ? 'cursor-default hover:!ring-0' : ''} ${classe} ${pendente ? 'ring-2 ring-warn' : ''} ${foraDoMes(d) ? 'opacity-40' : ''} ${marcada === `${f.id}|${dia.data}` ? DIA_MARCADO : ''}`}
             >
               {pendente?.com || folgaDeTroca(dia) ? <ArrowLeftRight data-troca size={14} strokeWidth={2.5} className={dia.trabalha ? 'text-warn' : 'text-white'} /> : letra}
               {!f.semHorario && <SaldoDoDia a={apurarDia(f, dia.data, ctx)} className="!flex-nowrap flex-col items-center whitespace-nowrap text-[8px] !font-semibold leading-[9px] tracking-tighter" />}
@@ -96,7 +101,7 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
           );
         }}
       />
-      <p className="text-xs text-[var(--color-text-soft)]">Quadro claro = trabalha · linhas verdes = hoje · azul = folga e dia sem expediente · ⇄ troca · E extra · X falta · At atestado · Fé férias · amarelo = feriado · tracejado = mês sem escala · ! aviso do funcionário · R$ adiantamento · +/− saldo do dia (cinza = abonado){admin && ' · ● ajustado'}</p>
+      <p className="text-xs text-[var(--color-text-soft)]">Quadro claro = trabalha · linhas verdes = hoje · azul = folga e dia sem expediente · ⇄ troca · E extra · X falta · At atestado · Fé férias · amarelo = feriado · tracejado = mês sem escala · ! aviso do funcionário · R$ adiantamento · +/− saldo do dia (cinza = abonado){admin && ' · ● ajustado · botão direito na folga ou falta = mudar de dia'}</p>
       <ResumoFolgas funcionarios={ordenados} ctx={ctx} ano={ano} mes0={mes0} />
     </div>
   );

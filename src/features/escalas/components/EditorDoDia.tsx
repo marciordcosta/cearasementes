@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowLeftRight, CalendarDays, Check, CirclePlus, RotateCcw, Stethoscope, Undo2, UserX } from 'lucide-react';
+import { ArrowLeftRight, Check, CirclePlus, RotateCcw, Stethoscope, Undo2, UserX } from 'lucide-react';
 import type { PontoInput } from '../api';
 import { horarioNaData, deISO, formatarHoras, paraISO } from '../calculations';
 import { situacaoDoIntervalo } from '../intervalo';
@@ -19,8 +19,6 @@ export interface DadosDoDia {
   /** Volta o dia ao padrão. A observação do funcionário fica. */
   onRedefinir: () => void;
   onJustificar: (texto: string) => void;
-  /** Abre o mês pra passar uma folga pra esse dia, ou (numa folga) pra mudar o dia dela. */
-  onSubstituirFolga: () => void;
   /** Abre o atestado a partir desse dia. */
   onAtestado: () => void;
   /** Abre o lançamento de adiantamento em dinheiro. */
@@ -203,10 +201,6 @@ export function EditorDoDia(p: EditorDoDiaProps) {
   const cronometrado = !!ctx.intervalos.get(`${funcionario.id}|${dia.data}`)?.periodos.length;
   // Falta, atestado e extra não se redefinem: cada um tem o seu botão de voltar.
   const temOQueRedefinir = !!horario.salvo || (!!dia.excecao && dia.excecao.tipo !== 'falta' && dia.excecao.tipo !== 'extra' && !dia.compensatoria) || cronometrado;
-  // Numa folga o botão muda o dia dela; numa falta, traz uma folga pra ela; em dia de trabalho fica travado. Sem horário digitado por salvar (a janela fecha).
-  const ehFolga = dia.status === 'folga' && !dia.compensatoria;
-  const semFolga = dia.extra ? 'Dia extra: desfaça o extra antes' : !ehFolga && !faltou ? 'A folga se muda clicando no próprio dia de folga' : ehFolga && dia.data < hoje ? 'Folga que já passou não muda' : p.pendente ? 'Há um pedido aguardando aprovação nesse dia' : horario.ponto ? 'Salve as alterações antes' : undefined;
-
   // Atestado só se lança em dia que já chegou; um já lançado segue editável pelos dias seguintes.
   const semAtestado = dia.afastamento === 'ferias' ? 'Dia de férias' : dia.data > hoje && dia.status !== 'afastamento' ? 'Não dá pra lançar atestado a partir de um dia futuro' : undefined;
 
@@ -243,9 +237,6 @@ export function EditorDoDia(p: EditorDoDiaProps) {
             <ArrowLeftRight size={19} />
           </BotaoIcone>
         )}
-        <BotaoIcone rotulo={ehFolga ? 'Alterar o dia da folga' : faltou ? 'Trocar a falta por folga' : 'Folga'} dica={semFolga} className={branco} disabled={!!semFolga} onClick={p.onSubstituirFolga}>
-          <CalendarDays size={19} />
-        </BotaoIcone>
         {p.podeExtra && (
           <BotaoIcone rotulo="Extra" dica="Extra: vira dia de trabalho e as horas vão pro banco" className={laranja} onClick={p.onExtra}>
             <CirclePlus size={20} />

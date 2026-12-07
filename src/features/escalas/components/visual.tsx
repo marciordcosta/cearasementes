@@ -43,3 +43,6 @@ export function estiloDoDia(dia: DiaEscala, hoje: string, destacaHoje = true): s
   if (dia.status === 'folga' || dia.status === 'fechado') return `${FUNDO_FOLGA}${dia.data < hoje ? ' opacity-60' : ''}`;
   return 'bg-[var(--color-line)]/40 text-[var(--color-text-soft)]';
 }
+
+/** Folga (ou falta) marcada com o botão direito pra mudar de dia. */
+export const DIA_MARCADO = '!border-2 !border-dashed !border-[#1d4ed8] !bg-[#d6e4ff] !text-[#1d4ed8] !opacity-100';

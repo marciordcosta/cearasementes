@@ -9,7 +9,7 @@ import { SaldoDoDia } from './SaldoDoDia';
 import type { ContextoEscala, DiaEscala, Funcionario, Setor, Solicitacao } from '../types';
 import { ListaPedidos } from './ListaPedidos';
 import { ResumoFolgas } from './ResumoFolgas';
-import { Avatar, estiloDoDia, textoPendente, type DiaPendente } from './visual';
+import { Avatar, DIA_MARCADO, estiloDoDia, textoPendente, type DiaPendente } from './visual';
 
 interface AgendaFuncionarioProps {
   funcionario: Funcionario;
@@ -22,10 +22,14 @@ interface AgendaFuncionarioProps {
   mes0: number;
   pendentes: Map<string, DiaPendente>;
   onClicarDia: (funcionario: Funcionario, dia: DiaEscala) => void;
+  /** Botão direito (só o administrador): marca a folga ou a falta que vai mudar de dia. */
+  onMarcar?: (funcionario: Funcionario, dia: DiaEscala) => void;
+  /** Dia marcado (`funcionarioId|yyyy-mm-dd`). */
+  marcada?: string;
 }
 
 /** Escala completa de uma pessoa no mês, em formato de agenda, com as trocas e folgas pedidas dela. */
-export function AgendaFuncionario({ funcionario, funcionarios, setores, ctx, solicitacoes, admin, ano, mes0, pendentes, onClicarDia }: AgendaFuncionarioProps) {
+export function AgendaFuncionario({ funcionario, funcionarios, setores, ctx, solicitacoes, admin, ano, mes0, pendentes, onClicarDia, onMarcar, marcada }: AgendaFuncionarioProps) {
   const hoje = paraISO(new Date());
   const datas = Array.from({ length: new Date(ano, mes0 + 1, 0).getDate() }, (_, i) => new Date(ano, mes0, i + 1));
   // Casas vazias antes do dia 1 (a semana começa na segunda).
@@ -77,8 +81,9 @@ export function AgendaFuncionario({ funcionario, funcionarios, setores, ctx, sol
                 type="button"
                 data-dia={dia.data}
                 onClick={() => onClicarDia(funcionario, dia)}
+                onContextMenu={onMarcar && ((e) => { e.preventDefault(); onMarcar(funcionario, dia); })}
                 title={[aviso ? `Aviso: ${aviso}` : null, dia.feriado, admin ? dia.excecao?.observacao : null, pendente ? `${textoPendente(pendente, dia.trabalha)} (aguardando aprovação)` : null].filter(Boolean).join(' · ') || 'Clique para ver as opções'}
-                className={`relative flex min-h-16 min-w-0 flex-col rounded-md px-1.5 py-1 text-left text-xs leading-tight transition hover:ring-2 hover:ring-[var(--color-accent)] ${estiloDoDia(dia, hoje)} ${pendente ? 'border-2 border-dashed border-warn' : ''} ${dia.data === hoje ? 'ring-2 ring-[var(--color-accent)]' : ''}`}
+                className={`relative flex min-h-16 min-w-0 flex-col rounded-md px-1.5 py-1 text-left text-xs leading-tight transition hover:ring-2 hover:ring-[var(--color-accent)] ${estiloDoDia(dia, hoje)} ${pendente ? 'border-2 border-dashed border-warn' : ''} ${dia.data === hoje ? 'ring-2 ring-[var(--color-accent)]' : ''} ${marcada === `${funcionario.id}|${dia.data}` ? DIA_MARCADO : ''}`}
               >
                 <span className="num flex w-full items-center justify-between gap-1 text-sm font-bold">
                   {Number(dia.data.slice(8))}

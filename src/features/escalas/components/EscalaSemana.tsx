@@ -11,7 +11,7 @@ import { HorarioRealizado, SaldoDoDia } from './SaldoDoDia';
 import type { ContextoEscala, DiaEscala, Funcionario, Intervalo, Setor } from '../types';
 import { COLUNA_DE_HOJE } from './GradeEmLinha';
 import { IntervaloIcones } from './IntervaloIcones';
-import { Avatar, estiloDoDia, ROTULO_AFASTAMENTO, textoPendente, type DiaPendente } from './visual';
+import { Avatar, DIA_MARCADO, estiloDoDia, ROTULO_AFASTAMENTO, textoPendente, type DiaPendente } from './visual';
 
 interface EscalaSemanaProps {
   /** Clique no nome. */
@@ -27,13 +27,17 @@ interface EscalaSemanaProps {
   /** Dias com pedido pendente: chave `funcionarioId|yyyy-mm-dd`. */
   pendentes: Map<string, DiaPendente>;
   onClicarDia: (funcionario: Funcionario, dia: DiaEscala) => void;
+  /** Botão direito (só o administrador): marca a folga ou a falta que vai mudar de dia. */
+  onMarcar?: (funcionario: Funcionario, dia: DiaEscala) => void;
+  /** Dia marcado (`funcionarioId|yyyy-mm-dd`). */
+  marcada?: string;
   onSalvarIntervalo: (i: Intervalo, acao: string) => Promise<unknown>;
 }
 
 /** Mesma espessura e cor das divisões entre semanas no Mês. */
 const DIVISA_DE_SETOR = 'border-b-[3px] border-[#8c9bb2]';
 
-function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendente, onClick }: { selo: ReactNode; apuracao: Apuracao; semHorario?: boolean; justificativa?: string; admin: boolean; hoje: string; pendente?: DiaPendente; onClick: () => void }) {
+function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendente, onClick, onMarcar, marcado }: { onMarcar?: () => void; marcado: boolean; selo: ReactNode; apuracao: Apuracao; semHorario?: boolean; justificativa?: string; admin: boolean; hoje: string; pendente?: DiaPendente; onClick: () => void }) {
   const { dia, registro } = apuracao;
   const diferenca = apuracao.extra - apuracao.debito;
   let titulo: ReactNode;
@@ -81,10 +85,11 @@ function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendent
     <button
       type="button"
       onClick={onClick}
+      onContextMenu={onMarcar && ((e) => { e.preventDefault(); onMarcar(); })}
       // O cartão do colega é só pra ver.
       disabled={semHorario}
       title={dica || (semHorario ? undefined : 'Clique para ver as opções')}
-      className={`relative flex h-11 w-full min-w-[84px] flex-col justify-center rounded-md px-2 text-left text-xs leading-tight transition ${semHorario ? 'cursor-default' : 'hover:ring-2 hover:ring-[var(--color-accent)]'} ${estiloDoDia(dia, hoje, false)} ${pendente ? 'border-2 border-dashed border-warn' : ''}`}
+      className={`relative flex h-11 w-full min-w-[84px] flex-col justify-center rounded-md px-2 text-left text-xs leading-tight transition ${semHorario ? 'cursor-default' : 'hover:ring-2 hover:ring-[var(--color-accent)]'} ${estiloDoDia(dia, hoje, false)} ${pendente ? 'border-2 border-dashed border-warn' : ''} ${marcado ? DIA_MARCADO : ''}`}
     >
       <span className="num flex items-center gap-1 font-semibold">
         <span className="truncate">{titulo}</span>
@@ -104,7 +109,7 @@ function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendent
   );
 }
 
-export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pendentes, onClicarDia, onSalvarIntervalo, meuId, onAbrirFuncionario }: EscalaSemanaProps) {
+export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pendentes, onClicarDia, onSalvarIntervalo, meuId, onAbrirFuncionario, onMarcar, marcada }: EscalaSemanaProps) {
   const datas = diasDaSemana(segunda);
   const hoje = paraISO(new Date());
   const resumos = new Map(funcionarios.map((f) => [f.id, resumirSemana(f, segunda, ctx)]));
@@ -167,7 +172,7 @@ export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pende
                       </td>
                       {r.dias.map((dia) => (
                         <td key={dia.data} data-hoje={dia.data === hoje || undefined} className={`px-1 py-1.5 ${dia.data === hoje ? COLUNA_DE_HOJE : ''}`}>
-                          <Turno selo={<MarcaAdiantamento ctx={ctx} funcionarioId={f.id} data={dia.data} className="ml-auto shrink-0" />} semHorario={f.semHorario} admin={admin} apuracao={apurarDia(f, dia.data, ctx)} justificativa={ctx.justificativas.get(`${f.id}|${dia.data}`)} hoje={hoje} pendente={pendentes.get(`${f.id}|${dia.data}`)} onClick={() => onClicarDia(f, dia)} />
+                          <Turno selo={<MarcaAdiantamento ctx={ctx} funcionarioId={f.id} data={dia.data} className="ml-auto shrink-0" />} semHorario={f.semHorario} admin={admin} apuracao={apurarDia(f, dia.data, ctx)} justificativa={ctx.justificativas.get(`${f.id}|${dia.data}`)} hoje={hoje} pendente={pendentes.get(`${f.id}|${dia.data}`)} onClick={() => onClicarDia(f, dia)} onMarcar={onMarcar && (() => onMarcar(f, dia))} marcado={marcada === `${f.id}|${dia.data}`} />
                         </td>
                       ))}
                     </tr>
