@@ -8,6 +8,8 @@ const DIVISA = 'border-l-[3px] border-l-[#8c9bb2]';
 const TOPO = 'bg-[var(--color-navy)] text-white';
 /** Hoje: a coluna inteira entre duas linhas verdes, só nas laterais. */
 export const COLUNA_DE_HOJE = '!border-x-2 !border-x-good';
+/** Fim de semana: a coluna com fundo verde bem claro. */
+const fimDeSemana = (d: Date) => (d.getDay() === 0 || d.getDay() === 6 ? '!bg-[color-mix(in_srgb,#22c55e_12%,var(--color-surface))]' : '');
 /** Quadro de dia trabalhado: cinza clarinho sobre a linha branca. */
 export const QUADRO_DE_TRABALHO = 'bg-[color-mix(in_srgb,#64748b_11%,var(--color-surface))]';
 /** Dia fechado, feriado ou mês sem escala não entra na contagem de quem trabalha. */
@@ -70,7 +72,7 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
                 {semanas.map((semana) => (
                   <Fragment key={paraISO(semana[0])}>
                     {semana.map((d, j) => (
-                      <td key={paraISO(d)} data-hoje={paraISO(d) === hoje || undefined} className={`px-0.5 py-1 ${celula} ${j === 0 ? DIVISA : ''} ${paraISO(d) === hoje ? COLUNA_DE_HOJE : ''}`}>
+                      <td key={paraISO(d)} data-hoje={paraISO(d) === hoje || undefined} className={`px-0.5 py-1 ${celula} ${fimDeSemana(d)} ${j === 0 ? DIVISA : ''} ${paraISO(d) === hoje ? COLUNA_DE_HOJE : ''}`}>
                         {quadro(f, d)}
                       </td>
                     ))}
@@ -86,7 +88,7 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
                       {semana.map((d, j) => {
                         const dias = membros.map((x) => contagem.trabalha(x, d));
                         return (
-                          <td key={paraISO(d)} title="Pessoas trabalhando" className={`num px-0.5 py-1 text-center ${rodape} ${j === 0 ? DIVISA : ''} ${paraISO(d) === hoje ? COLUNA_DE_HOJE : ''}`}>
+                          <td key={paraISO(d)} title="Pessoas trabalhando" className={`num px-0.5 py-1 text-center ${rodape} ${fimDeSemana(d)} ${j === 0 ? DIVISA : ''} ${paraISO(d) === hoje ? COLUNA_DE_HOJE : ''}`}>
                             <span className={apagado(d) ? 'opacity-40' : ''}>{dias.every((x) => x === null) ? '' : dias.filter(Boolean).length}</span>
                           </td>
                         );
