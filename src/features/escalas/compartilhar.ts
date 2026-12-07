@@ -7,7 +7,7 @@ const ROTULO_AFASTAMENTO = { ferias: 'Férias', atestado: 'Atestado', outro: 'Af
 
 export function rotuloDoDia(d: DiaEscala, semHorario = false): string {
   if (d.extra) return 'Extra';
-  if (d.trabalha) return semHorario ? 'Escala' : `${d.inicio}–${d.fim}`;
+  if (d.trabalha) return semHorario ? 'Trabalha' : `${d.inicio}–${d.fim}`;
   if (d.status === 'folga') return 'Folga';
   if (d.status === 'falta') return 'Falta';
   if (d.status === 'afastamento') return ROTULO_AFASTAMENTO[d.afastamento ?? 'outro'];

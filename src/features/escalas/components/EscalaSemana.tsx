@@ -65,7 +65,7 @@ function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendent
 
   // Do colega, o funcionário sabe que está escalado, não o horário.
   if (semHorario && dia.trabalha) {
-    titulo = 'Escala';
+    titulo = 'Trabalha';
     detalhe = null;
   }
 

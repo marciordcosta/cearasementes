@@ -50,7 +50,7 @@ export function DiaModal({ open, funcionario, dia, admin, onSalvar, onRestaurar,
   // O usuário só anota em dia com escala (ou falta): folga e dia fechado não têm o que justificar.
   const semObservacao = !admin && !dia.trabalha && !faltou && !ponto.justificativa;
 
-  let situacao = 'Escala';
+  let situacao = 'Trabalha';
   if (faltou) situacao = 'Falta registrada';
   else if (dia.status === 'folga') situacao = 'Folga';
   else if (dia.status === 'feriado') situacao = `Feriado — ${dia.feriado}`;

@@ -45,6 +45,40 @@ function marca(dia: DiaEscala, hoje: string): [string, string] {
   return ['–', 'text-[var(--color-text-soft)]'];
 }
 
+const CONTORNO = `${QUADRO_DE_TRABALHO} outline outline-2 -outline-offset-2`;
+/** Legenda do mês: o quadradinho como aparece na grade e um nome curto. */
+const LEGENDA: [string, string, string][] = [
+  ['Trabalha', QUADRO_DE_TRABALHO, ''],
+  ['Folga', 'bg-[#2563eb]', ''],
+  ['Feriado', QUADRO_DE_FERIADO, ''],
+  ['Falta', 'bg-bad text-white', 'X'],
+  ['Extra', 'bg-[#f97316] text-white', 'E'],
+  ['Atestado', COR_AFASTAMENTO.atestado, 'At'],
+  ['Férias', COR_AFASTAMENTO.ferias, 'Fé'],
+  ['Sem escala', 'border border-dashed border-[var(--color-text-soft)]', ''],
+  ['Troca com colega', `${CONTORNO} outline-[#2563eb]`, ''],
+  ['Falta trocada por folga', `${CONTORNO} outline-bad`, ''],
+  ['Aviso do funcionário', 'rounded-full bg-warn text-white', '!'],
+  ['Adiantamento', QUADRO_DE_TRABALHO, 'R$'],
+  ['Saldo do dia', QUADRO_DE_TRABALHO, '+/−'],
+];
+
+function Legenda({ admin }: { admin: boolean }) {
+  return (
+    <ul data-legenda className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--color-text-soft)]">
+      {LEGENDA.map(([nome, classe, letra]) => (
+        <li key={nome} className="flex items-center gap-1.5">
+          <span aria-hidden className={`flex h-4 w-4 items-center justify-center rounded text-[9px] font-bold ${classe}`}>
+            {letra}
+          </span>
+          {nome}
+        </li>
+      ))}
+      {admin && <li className="italic">Botão direito na folga ou falta: mudar de dia</li>}
+    </ul>
+  );
+}
+
 export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, pendentes, onClicarDia, onAbrirFuncionario, onMarcar, marcada, solicitacoes }: EscalaMesProps) {
   const hoje = paraISO(new Date());
   const [extrato, setExtrato] = useState<Funcionario | null>(null);
@@ -121,7 +155,7 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
           );
         }}
       />
-      <p className="text-xs text-[var(--color-text-soft)]">Quadro claro = trabalha · linhas verdes = hoje · azul = folga e dia sem expediente · ⇄ troca · contorno azul = troca com colega · contorno vermelho = falta trocada por folga · E extra · X falta · At atestado · Fé férias · amarelo = feriado · tracejado = mês sem escala · ! aviso do funcionário · R$ adiantamento · +/− saldo do dia (cinza = abonado){admin && ' · botão direito na folga ou falta = mudar de dia'}</p>
+      <Legenda admin={admin} />
       <ResumoFolgas funcionarios={ordenados} ctx={ctx} ano={ano} mes0={mes0} />
       {extrato && secao && (
         <Modal open title={`${extrato.nome} — ${mes.split('-').reverse().join('/')}`} onClose={() => setExtrato(null)} widthClassName="max-w-[480px]">
