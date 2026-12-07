@@ -148,7 +148,7 @@ export function EscalasPage() {
   // Fora do administrador nem o que já estiver em memória aparece.
   const salarios = admin ? salariosLidos : [];
 
-  const [visao, setVisao] = useState<Visao>(() => (window.innerWidth < 768 ? 'dia' : 'semana'));
+  const [visao, setVisao] = useState<Visao>('mes');
   const [ref, setRef] = useState(() => new Date());
   const [filtroSetor, setFiltroSetor] = useState('');
   const [filtroFuncionario, setFiltroFuncionario] = useState('');
