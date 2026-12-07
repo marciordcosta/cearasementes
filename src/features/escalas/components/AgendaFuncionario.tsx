@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { formatarHoras, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO } from '../calculations';
 import { rotuloDoDia } from '../compartilhar';
 import { apurarDia } from '../ponto';
-import { folgaDeTroca } from '../solicitacoes';
+import { folgaDeTroca, folgaTrocada } from '../solicitacoes';
 import { SaldoDoDia } from './SaldoDoDia';
 import type { ContextoEscala, DiaEscala, Funcionario, Setor, Solicitacao } from '../types';
 import { ListaPedidos } from './ListaPedidos';
@@ -83,7 +83,7 @@ export function AgendaFuncionario({ funcionario, funcionarios, setores, ctx, sol
                 onClick={() => onClicarDia(funcionario, dia)}
                 onContextMenu={onMarcar && ((e) => { e.preventDefault(); onMarcar(funcionario, dia); })}
                 title={[aviso ? `Aviso: ${aviso}` : null, dia.feriado, admin ? dia.excecao?.observacao : null, pendente ? `${textoPendente(pendente, dia.trabalha)} (aguardando aprovação)` : null].filter(Boolean).join(' · ') || 'Clique para ver as opções'}
-                className={`relative flex min-h-16 min-w-0 flex-col rounded-md px-1.5 py-1 text-left text-xs leading-tight transition hover:ring-2 hover:ring-[var(--color-accent)] ${estiloDoDia(dia, hoje)} ${pendente ? 'border-2 border-dashed border-warn' : ''} ${dia.data === hoje ? 'ring-2 ring-[var(--color-accent)]' : ''} ${marcada === `${funcionario.id}|${dia.data}` ? DIA_MARCADO : ''}`}
+                className={`relative flex min-h-16 min-w-0 flex-col rounded-md px-1.5 py-1 text-left text-xs leading-tight transition hover:ring-2 hover:ring-[var(--color-accent)] ${estiloDoDia(dia, hoje)} ${pendente ? 'border-2 border-dashed border-warn' : folgaTrocada(dia) ? 'border-2 border-bad' : ''} ${dia.data === hoje ? 'ring-2 ring-[var(--color-accent)]' : ''} ${marcada === `${funcionario.id}|${dia.data}` ? DIA_MARCADO : ''}`}
               >
                 <span className="num flex w-full items-center justify-between gap-1 text-sm font-bold">
                   {Number(dia.data.slice(8))}

@@ -48,6 +48,9 @@ export function ajustesDaTroca(a: Funcionario, b: Funcionario, dataA: string, da
 export const PREFIXO_SUBSTITUICAO = 'Folga substituída';
 const PREFIXO_TROCA = 'Troca de folga com';
 
+/** A folga desse dia foi trocada: com um colega, ou mudada de dia (inclusive cobrindo uma falta). */
+export const folgaTrocada = (d: DiaEscala) => folgaDeTroca(d) || (d.status === 'folga' && !!d.excecao?.observacao.startsWith(PREFIXO_SUBSTITUICAO));
+
 /** A folga desse dia veio de uma troca com um colega. */
 export const folgaDeTroca = (d: DiaEscala) => d.status === 'folga' && !!d.excecao?.observacao.startsWith(PREFIXO_TROCA);
 
