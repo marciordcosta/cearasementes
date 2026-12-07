@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { deISO, diaDoFuncionario, paraISO, segundaDaSemana } from '../calculations';
+import { deISO, diaDoFuncionario, paraISO } from '../calculations';
 import { ajustesDaSubstituicao, dataCurta, impacto, simular } from '../solicitacoes';
 import type { ContextoEscala, DiaEscala, Funcionario, Solicitacao } from '../types';
 import { CalendarioDoMes, diasDoMes } from './CalendarioDoMes';
@@ -32,19 +32,27 @@ interface FolgaModalProps {
 export function FolgaModal({ alvo, funcionarios, ctx, pendentes, solicitacoes, nomeDe, onResolver, onConfirmar, onClose }: FolgaModalProps) {
   const [escolhida, setEscolhida] = useState('');
   const [salvando, setSalvando] = useState(false);
+  /** Meses à frente do primeiro mostrado (só na falta). */
+  const [salto, setSalto] = useState(0);
 
-  useEffect(() => setEscolhida(''), [alvo?.funcionario.id, alvo?.dia.data]);
+  useEffect(() => {
+    setEscolhida('');
+    setSalto(0);
+  }, [alvo?.funcionario.id, alvo?.dia.data]);
 
   if (!alvo) return null;
   const { funcionario, dia } = alvo;
-  const base = deISO(dia.data);
+  const hoje = paraISO(new Date());
   const aguardando = pendentesDoMes(solicitacoes, [funcionario.id], dia.data.slice(0, 7));
   const mudando = dia.status === 'folga';
   const eraFalta = dia.status === 'falta';
+  // Falta antiga abre no mês de hoje, onde estão as folgas que ainda vêm, e deixa avançar.
+  const primeiro = deISO(eraFalta && dia.data < hoje ? hoje : dia.data);
+  const base = new Date(primeiro.getFullYear(), primeiro.getMonth() + salto, 1);
   const disponivel = (d: Date, iso: string) => {
     const x = diaDoFuncionario(funcionario, d, ctx);
-    // Falta só se cobre com folga da mesma semana que ainda vem: uma passada já foi aproveitada.
-    if (eraFalta && (iso < paraISO(new Date()) || paraISO(segundaDaSemana(d)) !== paraISO(segundaDaSemana(base)))) return false;
+    // Falta só se cobre com folga que ainda vem: uma passada já foi aproveitada.
+    if (eraFalta && iso < hoje) return false;
     return (mudando ? x.trabalha : x.status === 'folga' && !x.compensatoria) && !pendentes.has(`${funcionario.id}|${iso}`);
   };
   const doSetor = funcionario.setorId === null ? [] : funcionarios.filter((f) => f.ativo && f.setorId === funcionario.setorId);
@@ -86,7 +94,17 @@ export function FolgaModal({ alvo, funcionarios, ctx, pendentes, solicitacoes, n
       }
     >
       <div data-folga className="space-y-3">
-        <div>
+        <div className={`relative ${eraFalta ? '[&>p]:mb-3 [&>p]:pt-1' : ''}`}>
+          {eraFalta && (
+            <div className="absolute -top-1 right-0 flex gap-1">
+              <Button aria-label="Mês anterior" disabled={salto === 0} onClick={() => { setSalto(salto - 1); setEscolhida(''); }}>
+                ‹
+              </Button>
+              <Button aria-label="Próximo mês" onClick={() => { setSalto(salto + 1); setEscolhida(''); }}>
+                ›
+              </Button>
+            </div>
+          )}
           <CalendarioDoMes base={base}>
             {(d, iso) => {
               const ativo = disponivel(d, iso);
@@ -127,7 +145,7 @@ export function FolgaModal({ alvo, funcionarios, ctx, pendentes, solicitacoes, n
         <AvisoPendentes pedidos={aguardando} nomeDe={nomeDe} onResolver={onResolver} />
         <p className="rounded-md border border-[var(--color-line)] p-2 text-xs text-[var(--color-text)]">
           {semOpcao ? (
-            mudando ? 'Não há dia de trabalho neste mês pra receber a folga.' : eraFalta ? 'Não há folga de hoje em diante na semana da falta.' : 'Não há folga neste mês pra substituir.'
+            mudando ? 'Não há dia de trabalho neste mês pra receber a folga.' : eraFalta ? 'Não há folga de hoje em diante neste mês.' : 'Não há folga neste mês pra substituir.'
           ) : escolhida ? (
             <>
               Como fica: <strong>{funcionario.nome}</strong> folga {dataCurta(novaFolga)} e trabalha {dataCurta(vaiTrabalhar)}.
