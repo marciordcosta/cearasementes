@@ -28,9 +28,10 @@ interface LinhaProps extends Dados {
 }
 
 /** Janela do dia: dar folga pelo banco num dia de escala que ainda vem, ou desfazer. O saldo fica na visão do mês. */
-export function LinhaDoBanco({ funcionario, dia, solicitacoes, admin, pendente, onDescontar, onDesfazer }: LinhaProps) {
+export function LinhaDoBanco({ funcionario, dia, ctx, solicitacoes, quitacoes, admin, pendente, onDescontar, onDesfazer }: LinhaProps) {
   if (!funcionario.calculaPonto || !admin) return null;
-  const podeDescontar = !pendente && dia.trabalha && !dia.extra && dia.data > paraISO(new Date());
+  // Só aparece com mais de 8h acumuladas no banco (o mesmo saldo da janela Horas).
+  const podeDescontar = !pendente && dia.trabalha && !dia.extra && dia.data > paraISO(new Date()) && bancoDeHoras(funcionario, dia.data, ctx, solicitacoes, quitacoes) > 8.001;
   const folga = dia.compensatoria ? solicitacoes.find((s) => s.funcionarioId === funcionario.id && s.dataA === dia.data && s.status === 'aprovada' && s.horas !== null) : undefined;
   if (!podeDescontar && !folga) return null;
   return (
