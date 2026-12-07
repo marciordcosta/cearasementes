@@ -21,10 +21,10 @@ const rotuloClasse = 'mb-1 block text-xs font-semibold text-[var(--color-text-so
 type Opcao = TratamentoFeriado | 'coletiva';
 
 const ROTULO_TRATAMENTO: Record<Opcao, string> = {
-  fechado: 'Fechado (ninguém trabalha)',
-  trabalha: 'Trabalha (dia normal)',
-  compensatoria: 'Trabalha (horas a 100%)',
-  coletiva: 'Folga coletiva',
+  fechado: 'Feriado: sem escala',
+  compensatoria: 'Feriado: com escala (hora extra)',
+  trabalha: 'Facultativo: dia normal',
+  coletiva: 'Folga geral',
 };
 const COR: Record<Opcao, string> = {
   fechado: 'bg-bad text-white',
@@ -33,7 +33,7 @@ const COR: Record<Opcao, string> = {
   coletiva: 'bg-[#7c3aed] text-white',
 };
 const opcaoDe = (f: { tratamento: TratamentoFeriado; coletiva?: boolean }): Opcao => (f.coletiva ? 'coletiva' : f.tratamento);
-const ROTULO_ORIGEM = { nacional: 'Nacional', facultativo: 'Ponto facultativo', local: 'Local' };
+const ROTULO_ORIGEM = { nacional: 'Calendário nacional', facultativo: 'Calendário nacional', local: 'Local' };
 
 /** Janela do dia clicado: edita o feriado dele ou cadastra um local. */
 function EditorDoFeriado({ data, salvos, parametros, onSalvar, onApagar, onClose }: FeriadosPanelProps & { data: string; onClose: () => void }) {
@@ -42,16 +42,14 @@ function EditorDoFeriado({ data, salvos, parametros, onSalvar, onApagar, onClose
   const [nome, setNome] = useState(feriado?.nome ?? '');
   const [opcao, setOpcao] = useState<Opcao>(feriado ? opcaoDe(feriado) : 'fechado');
   const tratamento: TratamentoFeriado = opcao === 'coletiva' ? 'fechado' : opcao;
-  // Folga coletiva não vale em feriado nacional, em dia sem expediente nem em data que já passou.
+  // Folga geral não vale em dia sem expediente nem em data que já passou.
   const semColetiva = feriado?.coletiva
     ? ''
-    : feriado?.origem === 'nacional'
-      ? 'é feriado nacional'
-      : parametros.diasSemExpediente.includes(deISO(data).getDay())
-        ? 'dia sem expediente'
-        : data < paraISO(new Date())
-          ? 'essa data já passou'
-          : '';
+    : parametros.diasSemExpediente.includes(deISO(data).getDay())
+      ? 'dia sem expediente'
+      : data < paraISO(new Date())
+        ? 'essa data já passou'
+        : '';
   const nomeFinal = nome.trim() || (opcao === 'coletiva' ? ROTULO_TRATAMENTO.coletiva : '');
   const [proprio, setProprio] = useState(!!feriado?.horarioInicio);
   const doDia = parametros.horariosDia[deISO(data).getDay()];
@@ -108,7 +106,7 @@ function EditorDoFeriado({ data, salvos, parametros, onSalvar, onApagar, onClose
           </p>
         )}
         <div>
-          <label className={rotuloClasse}>Nesse dia a empresa</label>
+          <label className={rotuloClasse}>Tipo do dia</label>
           <select value={opcao} onChange={(e) => setOpcao(e.target.value as Opcao)} className={campoClasse}>
             {(Object.keys(ROTULO_TRATAMENTO) as Opcao[]).map((t) => (
               <option key={t} value={t} disabled={t === 'coletiva' && !!semColetiva}>
@@ -167,7 +165,7 @@ export function FeriadosPanel(props: FeriadosPanelProps) {
             {ROTULO_TRATAMENTO[t]}
           </span>
         ))}
-        <span className="text-xs text-[var(--color-text-soft)]">Clique num feriado pra editar, ou num dia comum pra cadastrar um local ou uma folga coletiva.</span>
+        <span className="text-xs text-[var(--color-text-soft)]">Clique num feriado pra editar, ou num dia comum pra cadastrar um local ou uma folga geral.</span>
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
         {Array.from({ length: 12 }, (_, mes) => (

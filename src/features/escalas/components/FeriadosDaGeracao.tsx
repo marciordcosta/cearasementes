@@ -7,7 +7,7 @@ interface FeriadosDaGeracaoProps {
   onEscolher: (feriado: FeriadoDoMes, folga: boolean) => void;
 }
 
-/** Perguntado antes de gerar: no feriado, se há escala; no facultativo, se é folga coletiva. `folga`: a equipe não trabalha na data. */
+/** Perguntado antes de gerar: no feriado, se há escala; no facultativo, se é folga geral. `folga`: a equipe não trabalha na data. */
 export function FeriadosDaGeracao({ feriados, onEscolher }: FeriadosDaGeracaoProps) {
   if (feriados.length === 0) return null;
   return (
@@ -17,7 +17,7 @@ export function FeriadosDaGeracao({ feriados, onEscolher }: FeriadosDaGeracaoPro
       </p>
       <div className="divide-y divide-[var(--color-line)] rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)]">
         {feriados.map((f) => {
-          const facultativo = f.origem === 'facultativo';
+          const { facultativo } = f;
           const folga = f.tratamento === 'fechado';
           // A pergunta se inverte: no facultativo "Sim" é folga; no feriado, "Sim" é trabalhar.
           const resposta = facultativo ? folga : !folga;
@@ -28,9 +28,9 @@ export function FeriadosDaGeracao({ feriados, onEscolher }: FeriadosDaGeracaoPro
                   {NOMES_DIA_CURTO[deISO(f.data).getDay()]} {formatarDataCurta(f.data)}
                 </strong>{' '}
                 · {f.nome}
-                {f.origem === 'facultativo' && <span className="text-xs text-[var(--color-text-soft)]"> (facultativo)</span>}
+                {facultativo && <span className="text-xs text-[var(--color-text-soft)]"> (facultativo)</span>}
               </p>
-              <span className="text-xs font-semibold text-[var(--color-text-soft)]">{facultativo ? 'Folga coletiva?' : 'Vai ter escala?'}</span>
+              <span className="text-xs font-semibold text-[var(--color-text-soft)]">{facultativo ? 'Folga geral?' : 'Vai ter escala?'}</span>
               <div className="flex gap-1.5">
                 {[true, false].map((v) => (
                   <button

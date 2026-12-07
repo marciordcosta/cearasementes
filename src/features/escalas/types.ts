@@ -114,6 +114,8 @@ export interface FeriadoDoMes {
   nome: string;
   origem: 'nacional' | 'facultativo' | 'local';
   tratamento: TratamentoFeriado;
+  /** Dia facultativo (normal, salvo folga geral): o do calendário, ou o que foi escolhido na agenda. */
+  facultativo: boolean;
   /** Só existe quando já há uma linha salva no banco (cadastro local ou tratamento alterado). */
   idSalvo: string | null;
   coletiva?: boolean;
