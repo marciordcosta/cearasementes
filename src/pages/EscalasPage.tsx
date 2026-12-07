@@ -779,7 +779,7 @@ export function EscalasPage() {
             Nenhum funcionário ativo. Cadastre na engrenagem (Parametrização){rascunho ? ' ou clique em "Equipe de exemplo" pra experimentar' : ''}.
           </Card>
         ) : visao === 'semana' ? (
-          <EscalaSemana onAbrirFuncionario={abrirFuncionario} meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} segunda={segunda} pendentes={diasPendentes} onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined} />
+          <EscalaSemana solicitacoes={solicitacoes} onAbrirFuncionario={abrirFuncionario} meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} segunda={segunda} pendentes={diasPendentes} onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined} />
         ) : visao === 'mes' && usuario ? (
           <>
             <AgendaFuncionario

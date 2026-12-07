@@ -6,14 +6,15 @@ import { Card } from '@/components/ui/Card';
 import { diasDaSemana, formatarHoras, NOMES_DIA_CURTO, paraISO, resumirSemana } from '../calculations';
 import { agruparPorSetor } from '../compartilhar';
 import { apurarDia, type Apuracao } from '../ponto';
-import { folgaDeTroca, folgaNoLugarDeFalta } from '../solicitacoes';
+import { folgaDeTroca, marcaDaTroca } from '../solicitacoes';
 import { HorarioRealizado, SaldoDoDia } from './SaldoDoDia';
-import type { ContextoEscala, DiaEscala, Funcionario, Intervalo, Setor } from '../types';
+import type { ContextoEscala, DiaEscala, Funcionario, Intervalo, Setor, Solicitacao } from '../types';
 import { COLUNA_DE_HOJE } from './GradeEmLinha';
 import { IntervaloIcones } from './IntervaloIcones';
 import { Avatar, DIA_MARCADO, estiloDoDia, ROTULO_AFASTAMENTO, textoPendente, type DiaPendente } from './visual';
 
 interface EscalaSemanaProps {
+  solicitacoes: Solicitacao[];
   /** Clique no nome. */
   onAbrirFuncionario?: (funcionario: Funcionario) => void;
   funcionarios: Funcionario[];
@@ -37,7 +38,7 @@ interface EscalaSemanaProps {
 /** Mesma espessura e cor das divisões entre semanas no Mês. */
 const DIVISA_DE_SETOR = 'border-b-[3px] border-[#8c9bb2]';
 
-function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendente, onClick, onMarcar, marcado }: { onMarcar?: () => void; marcado: boolean; selo: ReactNode; apuracao: Apuracao; semHorario?: boolean; justificativa?: string; admin: boolean; hoje: string; pendente?: DiaPendente; onClick: () => void }) {
+function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendente, onClick, onMarcar, marcado, troca }: { troca: ReturnType<typeof marcaDaTroca>; onMarcar?: () => void; marcado: boolean; selo: ReactNode; apuracao: Apuracao; semHorario?: boolean; justificativa?: string; admin: boolean; hoje: string; pendente?: DiaPendente; onClick: () => void }) {
   const { dia, registro } = apuracao;
   const diferenca = apuracao.extra - apuracao.semana - apuracao.debito;
   let titulo: ReactNode;
@@ -77,7 +78,7 @@ function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendent
   // Pedido em andamento tem prioridade na segunda linha. Observação do dia é só o "!" (texto na dica e na janela).
   if (pendente) detalhe = textoPendente(pendente, dia.trabalha);
 
-  const dica = [justificativa ? `Aviso: ${justificativa}` : null, pendente ? `${textoPendente(pendente, dia.trabalha)} (aguardando aprovação)` : null, admin && dia.excecao ? `Ajustado${dia.excecao.observacao ? `: ${dia.excecao.observacao}` : ''}` : null, dia.feriado]
+  const dica = [justificativa ? `Aviso: ${justificativa}` : null, pendente ? `${textoPendente(pendente, dia.trabalha)} (aguardando aprovação)` : null, troca?.texto, !troca && admin && dia.excecao ? `Ajustado${dia.excecao.observacao ? `: ${dia.excecao.observacao}` : ''}` : null, dia.feriado]
     .filter(Boolean)
     .join(' · ');
 
@@ -89,7 +90,7 @@ function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendent
       // O cartão do colega é só pra ver.
       disabled={semHorario}
       title={dica || (semHorario ? undefined : 'Clique para ver as opções')}
-      className={`relative flex h-11 w-full min-w-[84px] flex-col justify-center rounded-md px-2 text-left text-xs leading-tight transition ${semHorario ? 'cursor-default' : 'hover:ring-2 hover:ring-[var(--color-accent)]'} ${estiloDoDia(dia, hoje, false)} ${pendente ? 'border-2 border-dashed border-warn' : folgaNoLugarDeFalta(dia) ? 'border-2 border-bad' : ''} ${marcado ? DIA_MARCADO : ''}`}
+      className={`relative flex h-11 w-full min-w-[84px] flex-col justify-center rounded-md px-2 text-left text-xs leading-tight transition ${semHorario ? 'cursor-default' : 'hover:ring-2 hover:ring-[var(--color-accent)]'} ${estiloDoDia(dia, hoje, false)} ${pendente ? 'border-2 border-dashed border-warn' : troca?.classe ?? ''} ${marcado ? DIA_MARCADO : ''}`}
     >
       <span className="num flex items-center gap-1 font-semibold">
         <span className="truncate">{titulo}</span>
@@ -108,7 +109,7 @@ function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendent
   );
 }
 
-export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pendentes, onClicarDia, onSalvarIntervalo, meuId, onAbrirFuncionario, onMarcar, marcada }: EscalaSemanaProps) {
+export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pendentes, onClicarDia, onSalvarIntervalo, meuId, onAbrirFuncionario, onMarcar, marcada, solicitacoes }: EscalaSemanaProps) {
   const datas = diasDaSemana(segunda);
   const hoje = paraISO(new Date());
   const resumos = new Map(funcionarios.map((f) => [f.id, resumirSemana(f, segunda, ctx)]));
@@ -171,7 +172,7 @@ export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pende
                       </td>
                       {r.dias.map((dia) => (
                         <td key={dia.data} data-hoje={dia.data === hoje || undefined} className={`px-1 py-1.5 ${dia.data === hoje ? COLUNA_DE_HOJE : ''}`}>
-                          <Turno selo={<MarcaAdiantamento ctx={ctx} funcionarioId={f.id} data={dia.data} className="ml-auto shrink-0" />} semHorario={f.semHorario} admin={admin} apuracao={apurarDia(f, dia.data, ctx)} justificativa={ctx.justificativas.get(`${f.id}|${dia.data}`)} hoje={hoje} pendente={pendentes.get(`${f.id}|${dia.data}`)} onClick={() => onClicarDia(f, dia)} onMarcar={onMarcar && (() => onMarcar(f, dia))} marcado={marcada === `${f.id}|${dia.data}`} />
+                          <Turno troca={marcaDaTroca(dia, f.id, ctx, solicitacoes)} selo={<MarcaAdiantamento ctx={ctx} funcionarioId={f.id} data={dia.data} className="ml-auto shrink-0" />} semHorario={f.semHorario} admin={admin} apuracao={apurarDia(f, dia.data, ctx)} justificativa={ctx.justificativas.get(`${f.id}|${dia.data}`)} hoje={hoje} pendente={pendentes.get(`${f.id}|${dia.data}`)} onClick={() => onClicarDia(f, dia)} onMarcar={onMarcar && (() => onMarcar(f, dia))} marcado={marcada === `${f.id}|${dia.data}`} />
                         </td>
                       ))}
                     </tr>

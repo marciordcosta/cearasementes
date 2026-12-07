@@ -54,6 +54,26 @@ const ERA_FALTA = `${PREFIXO_SUBSTITUICAO}: era falta`;
 /** A folga desse dia está no lugar de uma falta. */
 export const folgaNoLugarDeFalta = (d: DiaEscala) => d.status === 'folga' && !!d.excecao?.observacao.startsWith(ERA_FALTA);
 
+/** Contorno e explicação do dia que foi trocado: azul entre colegas, vermelho quando cobriu uma falta. */
+export function marcaDaTroca(d: DiaEscala, funcionarioId: string, ctx: ContextoEscala, solicitacoes: Solicitacao[]): { classe: string; texto: string } | null {
+  const ajuste = d.excecao;
+  if (!ajuste || !((ajuste.tipo === 'folga' && d.status === 'folga') || (ajuste.tipo === 'trabalho' && d.trabalha))) return null;
+  const contorno = (cor: string, texto: string) => ({ classe: `outline outline-2 outline-offset-1 ${cor}`, texto });
+  const porFalta = (falta: string, folga: string) => contorno('outline-bad', `Falta de ${dataCurta(falta)} trocada pela folga de ${folga}`);
+
+  if (ajuste.observacao.startsWith(PREFIXO_TROCA)) {
+    const pedido = solicitacoes.find((s) => s.tipo === 'troca' && s.status === 'aprovada' && (s.funcionarioId === funcionarioId || s.colegaId === funcionarioId) && (s.dataA === d.data || s.dataB === d.data));
+    if (!pedido?.dataB) return contorno('outline-[#2563eb]', ajuste.observacao);
+    // Quem pediu folgava em `dataA` e passa a folgar em `dataB`; o colega, o contrário.
+    const [saiu, entrou] = pedido.funcionarioId === funcionarioId ? [pedido.dataA, pedido.dataB] : [pedido.dataB, pedido.dataA];
+    return contorno('outline-[#2563eb]', `${ajuste.observacao}: folga de ${dataCurta(saiu)} passou para ${dataCurta(entrou)}`);
+  }
+  if (ajuste.observacao.startsWith(ERA_FALTA)) return porFalta(d.data, ajuste.observacao.split('folga de ')[1] ?? '');
+  // O outro lado da falta: o dia que era folga e virou trabalho.
+  const falta = ctx.excecoes.find((e) => e.funcionarioId === funcionarioId && e.observacao === `${ERA_FALTA}, trocada pela folga de ${dataCurta(d.data)}`);
+  return falta && ajuste.observacao === obsDaFolgaQueSaiu(falta.data) ? porFalta(falta.data, dataCurta(d.data)) : null;
+}
+
 /** A folga desse dia veio de uma troca com um colega. */
 export const folgaDeTroca = (d: DiaEscala) => d.status === 'folga' && !!d.excecao?.observacao.startsWith(PREFIXO_TROCA);
 

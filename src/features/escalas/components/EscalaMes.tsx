@@ -4,7 +4,7 @@ import { diaDoFuncionario, formatarHoras, paraISO, segundaDaSemana, somarDias, d
 import { semanasDoMes } from '../gerador';
 import { agruparPorSetor, rotuloDoDia } from '../compartilhar';
 import type { ContextoEscala, DiaEscala, Funcionario, Setor, Solicitacao } from '../types';
-import { folgaDeTroca, folgaNoLugarDeFalta } from '../solicitacoes';
+import { folgaDeTroca, marcaDaTroca } from '../solicitacoes';
 import { apurarDia, fecharMes, formatarSaldo } from '../ponto';
 import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
@@ -103,14 +103,15 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
           const [letra, classe] = marca(dia, hoje);
           const pendente = pendentes.get(`${f.id}|${dia.data}`);
           const aviso = ctx.justificativas.get(`${f.id}|${dia.data}`);
+          const troca = marcaDaTroca(dia, f.id, ctx, solicitacoes);
           return (
             <button
               type="button"
               onClick={() => onClicarDia(f, dia)}
               onContextMenu={onMarcar && ((e) => { e.preventDefault(); onMarcar(f, dia); })}
               disabled={f.semHorario}
-              title={f.semHorario && !aviso ? undefined : `${rotuloDoDia(dia, f.semHorario)}${dia.feriado ? ` · ${dia.feriado}` : ''}${pendente ? ` · ${textoPendente(pendente, dia.trabalha)} (aguardando aprovação)` : ''}${aviso ? ` · aviso: ${aviso}` : ''}`}
-              className={`${QUADRO_BASE} flex-col ${f.semHorario ? 'cursor-default hover:!ring-0' : ''} ${classe} ${pendente ? 'ring-2 ring-warn' : ''} ${foraDoMes(d) ? 'opacity-40' : ''} ${folgaNoLugarDeFalta(dia) ? 'border-2 border-bad' : ''} ${marcada === `${f.id}|${dia.data}` ? DIA_MARCADO : ''}`}
+              title={f.semHorario && !aviso ? troca?.texto : `${rotuloDoDia(dia, f.semHorario)}${dia.feriado ? ` · ${dia.feriado}` : ''}${pendente ? ` · ${textoPendente(pendente, dia.trabalha)} (aguardando aprovação)` : ''}${aviso ? ` · aviso: ${aviso}` : ''}${troca ? ` · ${troca.texto}` : ''}`}
+              className={`${QUADRO_BASE} flex-col ${f.semHorario ? 'cursor-default hover:!ring-0' : ''} ${classe} ${pendente ? 'ring-2 ring-warn' : ''} ${foraDoMes(d) ? 'opacity-40' : ''} ${troca?.classe ?? ''} ${marcada === `${f.id}|${dia.data}` ? DIA_MARCADO : ''}`}
             >
               {pendente?.com || folgaDeTroca(dia) ? <ArrowLeftRight data-troca size={14} strokeWidth={2.5} className={dia.trabalha ? 'text-warn' : 'text-white'} /> : letra}
               {!f.semHorario && <SaldoDoDia a={apurarDia(f, dia.data, ctx)} className="!flex-nowrap flex-col items-center whitespace-nowrap text-[8px] !font-semibold leading-[9px] tracking-tighter" />}
@@ -120,7 +121,7 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
           );
         }}
       />
-      <p className="text-xs text-[var(--color-text-soft)]">Quadro claro = trabalha · linhas verdes = hoje · azul = folga e dia sem expediente · ⇄ troca · borda vermelha = falta trocada por folga · E extra · X falta · At atestado · Fé férias · amarelo = feriado · tracejado = mês sem escala · ! aviso do funcionário · R$ adiantamento · +/− saldo do dia (cinza = abonado){admin && ' · botão direito na folga ou falta = mudar de dia'}</p>
+      <p className="text-xs text-[var(--color-text-soft)]">Quadro claro = trabalha · linhas verdes = hoje · azul = folga e dia sem expediente · ⇄ troca · contorno azul = troca com colega · contorno vermelho = falta trocada por folga · E extra · X falta · At atestado · Fé férias · amarelo = feriado · tracejado = mês sem escala · ! aviso do funcionário · R$ adiantamento · +/− saldo do dia (cinza = abonado){admin && ' · botão direito na folga ou falta = mudar de dia'}</p>
       <ResumoFolgas funcionarios={ordenados} ctx={ctx} ano={ano} mes0={mes0} />
       {extrato && secao && (
         <Modal open title={`${extrato.nome} — ${mes.split('-').reverse().join('/')}`} onClose={() => setExtrato(null)} widthClassName="max-w-[480px]">
