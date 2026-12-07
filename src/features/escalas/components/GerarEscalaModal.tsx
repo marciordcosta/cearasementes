@@ -310,7 +310,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
         <>
           <Button onClick={onClose}>Fechar</Button>
           {!resultado && (
-            <Button variant="action" onClick={() => gerar()} disabled={ativos.length === 0 || !!bloqueio || faltaEscolher} title={faltaEscolher ? 'Falta escolher os dias de um setor em Equipe por dia' : undefined}>
+            <Button variant="primary" onClick={() => gerar()} disabled={ativos.length === 0 || !!bloqueio || faltaEscolher} title={faltaEscolher ? 'Falta escolher os dias de um setor em Equipe por dia' : undefined}>
               Gerar prévia
             </Button>
           )}
