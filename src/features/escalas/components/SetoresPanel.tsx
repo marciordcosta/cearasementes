@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { comHorariosPadrao, formatarHoras, horariosPadrao, NOMES_DIA_CURTO, ORDEM_DIAS, resumoDosHorarios } from '../calculations';
+import { comHorariosPadrao, formatarHoras, horarioDoFuncionario, horariosPadrao, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS, pausaDoDia, resumoDosHorarios } from '../calculations';
+import { podeFolgar } from '../gerador';
 import { simularEquipe } from '../simulacao';
 import { HorarioModal } from './HorarioModal';
 import type { SetorCampos } from '../apiBanco';
@@ -28,6 +29,25 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
   // Mesma média mostrada nas Regras; setor sem ninguém sorteável não tem valor.
   const equipe = useMemo(() => simularEquipe(parametros, funcionarios, setores, []), [parametros, funcionarios, setores]);
   const media = (s: Setor) => equipe?.setores.find((x) => x.nome === s.nome)?.media;
+
+  /** Horas da semana de uma pessoa do setor conforme onde cai a folga, quando há uma folga sorteada por semana. */
+  function extremos(s: Setor): { rotulo: string; horas: number }[] {
+    const f = { horarios: s.horarios } as Funcionario;
+    const dias = ORDEM_DIAS.filter((d) => !parametros.diasSemExpediente.includes(d));
+    if (dias.length - parametros.diasTrabalhoSemana !== 1) return [];
+    const horas = (d: number) => {
+      const h = horarioDoFuncionario(f, parametros, d);
+      return horasLiquidas(h.inicio, h.fim, pausaDoDia(f, parametros, d));
+    };
+    const total = dias.reduce((soma, d) => soma + horas(d), 0);
+    const podem = dias.filter((d) => podeFolgar(s.diasFolga, d));
+    const util = podem.find((d) => d >= 1 && d <= 5);
+    return [
+      ...(util !== undefined ? [{ rotulo: 'folga na semana', horas: total - horas(util) }] : []),
+      ...(podem.includes(6) ? [{ rotulo: 'folga no sábado', horas: total - horas(6) }] : []),
+    ];
+  }
+  const cor = (horas: number) => (horas > parametros.horasSemanais + 0.001 ? 'text-bad' : 'text-good');
 
   function adicionar() {
     const nome = novo.trim();
@@ -97,9 +117,15 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
                       <span className={`num block whitespace-nowrap text-sm group-hover:underline ${s.horarios ? 'font-semibold text-[var(--color-text)]' : 'text-[var(--color-text-soft)]'}`}>
                         {s.horarios ? resumoDosHorarios(s.horarios) : 'Padrão'} <span aria-hidden>✎</span>
                       </span>
-                      {media(s) !== undefined && (
-                        <span className={`num block text-xs font-bold ${media(s)! > parametros.horasSemanais + 0.001 ? 'text-bad' : 'text-good'}`}>{formatarHoras(media(s)!)}/semana</span>
-                      )}
+                      {media(s) !== undefined && <span className={`num block text-xs font-bold ${cor(media(s)!)}`}>Média {formatarHoras(media(s)!)}/semana</span>}
+                      <span className="num block whitespace-nowrap text-xs text-[var(--color-text-soft)]">
+                        {extremos(s).map((e, i) => (
+                          <span key={e.rotulo}>
+                            {i > 0 && ' · '}
+                            <strong className={cor(e.horas)}>{formatarHoras(e.horas)}</strong> com {e.rotulo}
+                          </span>
+                        ))}
+                      </span>
                     </button>
                   </td>
                   <td className="px-4 py-2 text-center">
