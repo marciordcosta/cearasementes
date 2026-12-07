@@ -50,7 +50,9 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
         </thead>
         <tbody>
           {funcionarios.map((f, n) => {
-            const celula = `bg-[var(--color-surface)] ${n === funcionarios.length - 1 ? '' : 'border-b border-b-[var(--color-line)]'}`;
+            // Linha grossa embaixo do último de cada setor (a lista já vem agrupada).
+            const fimDoSetor = n < funcionarios.length - 1 && funcionarios[n + 1].setorId !== f.setorId;
+            const celula = `bg-[var(--color-surface)] ${n === funcionarios.length - 1 ? '' : fimDoSetor ? 'border-b-[3px] border-b-[#8c9bb2]' : 'border-b border-b-[var(--color-line)]'}`;
             return (
               <tr key={f.id}>
                 <td className={`sticky left-0 z-10 whitespace-nowrap px-3 py-1 font-semibold text-[var(--color-text)] ${celula}`}>{nome ? nome(f) : f.nome}</td>

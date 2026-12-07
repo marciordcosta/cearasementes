@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { formatarHoras, horasLiquidas, NOMES_DIA, NOMES_DIA_CURTO, ORDEM_DIAS, simularJornada } from '../calculations';
-import { formatarSaldo } from '../ponto';
 import { simularEquipe } from '../simulacao';
 import type { EscalaParametros, Funcionario, MudancaHora, Setor } from '../types';
 
@@ -58,9 +57,6 @@ function ResumoDaJornada({ form, funcionarios, setores }: { form: EscalaParametr
                   {s.nome} <span className="text-xs font-normal text-[var(--color-text-soft)]">· {s.pessoas} pessoa(s)</span>
                 </p>
                 <p className={`num text-xl font-bold leading-tight ${acima ? 'text-bad' : 'text-good'}`}>{entre(s.media, formatarHoras)}</p>
-                <p className="num text-xs font-semibold">
-                  {entre([s.media[0] - form.horasSemanais, s.media[1] - form.horasSemanais], formatarSaldo)} para {formatarHoras(form.horasSemanais)}
-                </p>
                 {!form.diasSemExpediente.includes(6) && (
                   <p className="num text-xs text-[var(--color-text-soft)]">{s.sabadoFixo ? 'Folga fixa no sábado' : `Sábados de folga: ${entre(s.sabadosNoMes)} no mês por pessoa`}</p>
                 )}
