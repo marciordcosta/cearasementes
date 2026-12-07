@@ -979,6 +979,7 @@ export function EscalasPage() {
 
       <FolgaModal
         alvo={folgando}
+        funcionarios={funcionarios}
         ctx={ctx}
         pendentes={diasPendentes}
         solicitacoes={solicitacoes}

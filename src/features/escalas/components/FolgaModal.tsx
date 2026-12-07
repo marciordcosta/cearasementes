@@ -6,11 +6,13 @@ import { ajustesDaSubstituicao, dataCurta, impacto, simular } from '../solicitac
 import type { ContextoEscala, DiaEscala, Funcionario, Solicitacao } from '../types';
 import { CalendarioDoMes, diasDoMes } from './CalendarioDoMes';
 import { AvisoPendentes, DIA_PENDENTE, pendentesDoMes } from './PendentesDoMes';
+import { contaNoDia } from './GradeEmLinha';
 import { FUNDO_FOLGA } from './visual';
 
 interface FolgaModalProps {
   /** Quem e em que dia: um dia de trabalho ou uma falta (vira folga) ou uma folga (muda de dia); `null` = fechada. */
   alvo: { funcionario: Funcionario; dia: DiaEscala } | null;
+  funcionarios: Funcionario[];
   ctx: ContextoEscala;
   /** Dias com pedido pendente (`funcionarioId|yyyy-mm-dd`): ficam fora das opções. */
   pendentes: Pick<Set<string>, 'has'>;
@@ -27,7 +29,7 @@ interface FolgaModalProps {
  * que vai pra ele; começando numa folga, escolhe pra que dia ela vai. O limite de folgas por semana não vale aqui; o
  * que a mudança causa só aparece como aviso.
  */
-export function FolgaModal({ alvo, ctx, pendentes, solicitacoes, nomeDe, onResolver, onConfirmar, onClose }: FolgaModalProps) {
+export function FolgaModal({ alvo, funcionarios, ctx, pendentes, solicitacoes, nomeDe, onResolver, onConfirmar, onClose }: FolgaModalProps) {
   const [escolhida, setEscolhida] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -42,6 +44,12 @@ export function FolgaModal({ alvo, ctx, pendentes, solicitacoes, nomeDe, onResol
   const disponivel = (d: Date, iso: string) => {
     const x = diaDoFuncionario(funcionario, d, ctx);
     return (mudando ? x.trabalha : x.status === 'folga' && !x.compensatoria) && !pendentes.has(`${funcionario.id}|${iso}`);
+  };
+  const doSetor = funcionario.setorId === null ? [] : funcionarios.filter((f) => f.ativo && f.setorId === funcionario.setorId);
+  /** Quem do setor trabalha na data; `null` quando o dia não se conta (fechado, feriado, sem escala). */
+  const trabalhando = (d: Date) => {
+    const dias = doSetor.map((f) => ({ nome: f.nome, conta: contaNoDia(diaDoFuncionario(f, d, ctx)) }));
+    return dias.every((x) => x.conta === null) ? null : dias.filter((x) => x.conta).map((x) => x.nome);
   };
   const semOpcao = !diasDoMes(base).some((d) => disponivel(d, paraISO(d)));
   const [novaFolga, vaiTrabalhar] = mudando ? [escolhida, dia.data] : [dia.data, escolhida];
@@ -92,6 +100,9 @@ export function FolgaModal({ alvo, ctx, pendentes, solicitacoes, nomeDe, onResol
                   : novo && mudando
                     ? FUNDO_FOLGA
                     : 'bg-[var(--color-line)]/30 text-[var(--color-text-soft)] opacity-60';
+              const nomes = trabalhando(d);
+              const dica = [preso ? 'Há um pedido aguardando resposta nesse dia' : '', nomes ? `Trabalhando no setor (${nomes.length}): ${nomes.join(', ') || 'ninguém'}` : ''].filter(Boolean).join('
+');
               return (
                 <button
                   key={iso}
@@ -99,11 +110,12 @@ export function FolgaModal({ alvo, ctx, pendentes, solicitacoes, nomeDe, onResol
                   disabled={!ativo}
                   data-disponivel={ativo || undefined}
                   data-preso={preso || undefined}
-                  title={preso ? 'Há um pedido aguardando resposta nesse dia' : undefined}
+                  title={dica || undefined}
                   aria-pressed={marcado}
                   onClick={() => setEscolhida(marcado ? '' : iso)}
-                  className={`flex h-12 min-w-0 flex-col items-center justify-center rounded-md leading-tight transition disabled:cursor-default ${cor} ${preso ? '!opacity-100' : ''} ${novo ? '!opacity-100 outline outline-2 outline-[var(--color-accent)]' : ''}`}
+                  className={`relative flex h-12 min-w-0 flex-col items-center justify-center rounded-md leading-tight transition disabled:cursor-default ${cor} ${preso ? '!opacity-100' : ''} ${novo ? '!opacity-100 outline outline-2 outline-[var(--color-accent)]' : ''}`}
                 >
+                  {nomes && <span data-quantos className="num absolute right-1 top-0.5 text-[10px] font-semibold opacity-60">{nomes.length}</span>}
                   <span className="num text-sm font-bold">{d.getDate()}</span>
                   <span className="text-[10px] font-semibold">{novo ? (mudando ? 'folga' : 'folgar') : marcado && mudando ? 'folgar' : preso ? '⇄ pedido' : ''}</span>
                 </button>
