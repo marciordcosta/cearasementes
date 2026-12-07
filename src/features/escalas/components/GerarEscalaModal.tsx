@@ -515,6 +515,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                   {f.folgaTravada && <span title="Folga travada"> 🔒</span>}
                 </>
               )}
+              semHoje
               contagem={{ nome: (id) => setores.find((s) => s.id === id)?.nome ?? 'Sem setor', trabalha: (f, d) => contaNoDia(diaDoFuncionario(f, d, ctxPrevia)) }}
               coluna={{
                 titulo: 'Média semanal',

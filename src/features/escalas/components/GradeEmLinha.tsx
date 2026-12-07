@@ -27,13 +27,15 @@ interface GradeEmLinhaProps {
   quadro: (f: Funcionario, d: Date) => ReactNode;
   /** Coluna no fim (total, média…). */
   coluna?: { titulo: string; valor: (f: Funcionario) => ReactNode };
+  /** Não destaca o dia de hoje (prévia da geração). */
+  semHoje?: boolean;
   /** Linha com quantos trabalham no dia, no fim de cada setor. `trabalha` null: dia que não se conta. */
   contagem?: { nome: (setorId: string | null) => string; trabalha: (f: Funcionario, d: Date) => boolean | null };
 }
 
 /** Grade do mês: uma linha por pessoa, as semanas lado a lado. Usada na visão Mês e na prévia da geração. */
-export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, coluna, contagem }: GradeEmLinhaProps) {
-  const hoje = paraISO(new Date());
+export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, coluna, contagem, semHoje }: GradeEmLinhaProps) {
+  const hoje = semHoje ? '' : paraISO(new Date());
   return (
     <Card className="overflow-x-auto p-0">
       <table className="w-full border-separate border-spacing-0 text-xs">
