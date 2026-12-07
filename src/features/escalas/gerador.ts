@@ -9,6 +9,10 @@ export type Metas = Map<string, number[]>;
 const PESO_META = 5000;
 /** Peso de deixar um dia do setor com menos gente que a divisão igual prevê. */
 const PESO_EQUILIBRIO = 4000;
+/** Folga fora dos dias do setor: só quando não há outro jeito de dar a folga da semana. */
+const PESO_FORA_DO_SETOR = 1_000_000;
+
+export const podeFolgar = (diasFolga: number[] | undefined, dia: number) => !diasFolga?.length || diasFolga.includes(dia);
 
 /** Por setor, os dias da semana (0 = domingo) em que o administrador quer ficar com mais gente quando a divisão não é exata. */
 export type Reforco = Map<string, number[]>;
@@ -51,7 +55,7 @@ function lerSemana(segunda: Date, ctx: ContextoEscala, congeladoAte: string | nu
 }
 
 /** Reparte as folgas do setor deixando os dias o mais iguais possível; o que sobra fica nos dias de reforço. */
-function equilibrar(s: ReturnType<typeof lerSemana>, membros: Funcionario[], reforco: number[]): number[] {
+function equilibrar(s: ReturnType<typeof lerSemana>, membros: Funcionario[], reforco: number[], diasFolga: number[] | undefined): number[] {
   const alvo = s.datas.map((_, i) => membros.filter((f) => s.presente(f, i)).length);
   // Sem escolha (ou faltando), vale a ordem a partir da segunda.
   const preferencia = (i: number) => ORDEM_DIAS.indexOf(s.datas[i].getDay()) + (reforco.includes(s.datas[i].getDay()) ? 0 : 7);
@@ -59,16 +63,17 @@ function equilibrar(s: ReturnType<typeof lerSemana>, membros: Funcionario[], ref
   for (; folgas > 0; folgas--) {
     const dias = s.datas.map((_, i) => i).filter((i) => s.aberto[i] && !s.semFolga[i] && !s.fixo[i] && alvo[i] > 0);
     if (dias.length === 0) break;
-    const escolhido = dias.reduce((m, i) => (alvo[i] > alvo[m] || (alvo[i] === alvo[m] && preferencia(i) > preferencia(m)) ? i : m));
+    const doSetor = dias.filter((i) => podeFolgar(diasFolga, s.datas[i].getDay()));
+    const escolhido = (doSetor.length ? doSetor : dias).reduce((m, i) => (alvo[i] > alvo[m] || (alvo[i] === alvo[m] && preferencia(i) > preferencia(m)) ? i : m));
     alvo[escolhido]--;
   }
   return alvo;
 }
 
 /** Quantas pessoas do setor ficam em cada dia aberto da semana (chave: dia da semana). */
-export function equipeNaSemana(segunda: Date, membros: Funcionario[], ctx: ContextoEscala, reforco: number[]): { dia: number; pessoas: number }[] {
+export function equipeNaSemana(segunda: Date, membros: Funcionario[], ctx: ContextoEscala, reforco: number[], diasFolga?: number[]): { dia: number; pessoas: number }[] {
   const s = lerSemana(segunda, ctx, null);
-  const alvo = equilibrar(s, membros, reforco);
+  const alvo = equilibrar(s, membros, reforco, diasFolga);
   return s.datas.flatMap((d, i) => (s.aberto[i] ? [{ dia: d.getDay(), pessoas: alvo[i] }] : []));
 }
 
@@ -160,6 +165,7 @@ export function historicoAnterior(ano: number, mes0: number, ctx: ContextoEscala
  * Parte das folgas dos 12 meses anteriores, pra que ao longo do tempo cada um folgue em cada dia da semana em
  * quantidade parecida. Cada um deve ter pelo menos uma folga no sábado por mês; quando o setor não comporta
  * sábados iguais pra todos, quem teve menos até aqui tem a vez.
+ * A folga só cai nos dias marcados no setor (pedido aprovado e quantidade pedida pelo administrador valem sobre isso).
  * Critério principal: cada setor com a mesma quantidade de gente em todos os dias (quando a divisão não é exata, a
  * sobra fica nos dias de reforço). O mínimo do setor só gera aviso. Depois: variar o dia da folga de uma semana pra
  * outra, folgas coladas, e equilibrar as horas do mês entre todos.
@@ -213,7 +219,7 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
     const membrosDe = new Map<string, Funcionario[]>();
     ativos.forEach((f) => membrosDe.set(chaveSetor(f), [...(membrosDe.get(chaveSetor(f)) ?? []), f]));
     const contagem = new Map([...membrosDe].map(([id, m]) => [id, datas.map((_, i) => m.filter((f) => presente(f, i)).length)]));
-    const alvos = new Map([...membrosDe].map(([id, m]) => [id, equilibrar(semana, m, reforco.get(id) ?? [])]));
+    const alvos = new Map([...membrosDe].map(([id, m]) => [id, equilibrar(semana, m, reforco.get(id) ?? [], setorPorId.get(id)?.diasFolga)]));
 
     const folgaDoDia = (f: Funcionario) => datas.map((d, i) => (fixo[i] ? !cumprido(f, i).trabalha : !disponivel(f, i) || compensatoria(f, i) || (f.folgaTravada && f.folgas.includes(d.getDay()))));
     const semanaFolgas = new Map<string, Set<number>>();
@@ -247,13 +253,15 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
         return horasLiquidas(h.inicio, h.fim, pausaDoDia(f, p, d.getDay()));
       });
       const base = folgaDoDia(f);
-      const temSabado = aberto[SABADO] && !semFolga[SABADO] && disp[SABADO];
+      const temSabado = aberto[SABADO] && !semFolga[SABADO] && disp[SABADO] && podeFolgar(setor?.diasFolga, 6);
       if (temSabado) podeSabado.add(f.id);
       if (fixo[SABADO] && disp[SABADO] && cumprido(f, SABADO).status === 'folga') comSabado.add(f.id);
       const menosSabados = Math.min(...ativos.filter((x) => !x.folgaTravada && chaveSetor(x) === chaveSetor(f)).map((x) => uso.get(x.id)![6]));
 
       const meta = metas.get(f.id);
       const postas = feitas.get(f.id)!;
+      const noDiaDoSetor = (i: number) => podeFolgar(setor?.diasFolga, datas[i].getDay()) || (meta?.[datas[i].getDay()] ?? 0) > 0;
+      const preferidos = candidatos.some(noDiaDoSetor) ? candidatos.filter(noDiaDoSetor) : candidatos;
       datas.forEach((d, i) => {
         if (fixo[i] && cumprido(f, i).status === 'folga' && !cumprido(f, i).compensatoria) postas[d.getDay()]++;
       });
@@ -269,6 +277,7 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
         let c = Math.random() * 4;
         for (const i of combo) {
           const dow = datas[i].getDay();
+          if (!noDiaDoSetor(i) && !atendidos.includes(i)) c += PESO_FORA_DO_SETOR;
           if (meta) {
             const falta = meta[dow] - postas[dow];
             // Entre os dias que ainda faltam, primeiro os que têm menos semanas pela frente pra acontecer.
@@ -282,7 +291,7 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
           }
           if (ult.has(dow)) c += 40;
           // Quanto mais vezes já folgou nesse dia (acima do dia que menos teve), menor a chance de repetir.
-          c += (usoF[dow] - Math.min(...candidatos.map((j) => usoF[datas[j].getDay()]))) * 14;
+          c += (usoF[dow] - Math.min(...preferidos.map((j) => usoF[datas[j].getDay()]))) * 14;
         }
         if (combo.includes(SABADO)) {
           // Sem sábado no mês ainda: fica mais urgente a cada semana. Já tendo um, cede pra quem teve menos.
@@ -299,6 +308,7 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
       }
 
       custo += Math.max(0, melhorCusto);
+      for (const i of melhorCombo) if (!noDiaDoSetor(i) && !atendidos.includes(i)) avisos.push(`${f.nome}: folga em ${NOMES_DIA_CURTO[datas[i].getDay()]} ${formatarDataCurta(isos[i])}, fora dos dias do setor (não havia dia disponível).`);
       if (melhorCombo.includes(SABADO)) comSabado.add(f.id);
       semanaFolgas.set(f.id, new Set(melhorCombo.map((i) => datas[i].getDay())));
       for (const i of melhorCombo) {

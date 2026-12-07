@@ -812,6 +812,7 @@ export function EscalasPage() {
             <SetoresPanel
               setores={setores}
               funcionarios={funcionarios}
+              diasSemExpediente={parametros.diasSemExpediente}
               onAdicionar={(nome) => executar(() => inserirSetor(nome, setores.reduce((max, s) => Math.max(max, s.ordem), -1) + 1), 'Falha ao criar o setor.', `Criou o setor ${nome}`)}
               onAtualizar={(id, campos) => executar(() => atualizarSetor(id, campos), 'Falha ao atualizar o setor.', `Alterou o setor ${setores.find((s) => s.id === id)?.nome ?? ''}`)}
               onApagar={setSetorParaApagar}

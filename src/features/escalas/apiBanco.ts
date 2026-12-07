@@ -181,7 +181,7 @@ export async function apagarExcecao(id: string): Promise<void> {
 
 export async function fetchSetores(): Promise<Setor[]> {
   const rows = await fetchAllRows<SetorRow>((from, to) => supabase.from('escala_setores').select('*').order('ordem').order('nome').range(from, to));
-  return rows.map((r) => ({ id: r.id, nome: r.nome, minimo: r.minimo, ordem: r.ordem }));
+  return rows.map((r) => ({ id: r.id, nome: r.nome, minimo: r.minimo, ordem: r.ordem, diasFolga: r.dias_folga ?? [] }));
 }
 
 export async function inserirSetor(nome: string, ordem: number): Promise<void> {
@@ -189,8 +189,8 @@ export async function inserirSetor(nome: string, ordem: number): Promise<void> {
   if (error) throw error;
 }
 
-export async function atualizarSetor(id: string, campos: { nome?: string; minimo?: number }): Promise<void> {
-  const { error } = await supabase.from('escala_setores').update(campos).eq('id', id);
+export async function atualizarSetor(id: string, { diasFolga, ...campos }: { nome?: string; minimo?: number; diasFolga?: number[] }): Promise<void> {
+  const { error } = await supabase.from('escala_setores').update({ ...campos, ...(diasFolga && { dias_folga: diasFolga }) }).eq('id', id);
   if (error) throw error;
 }
 

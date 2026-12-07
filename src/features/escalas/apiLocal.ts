@@ -183,8 +183,8 @@ export const salvarExcecao = (i: ExcecaoInput) =>
 export const apagarExcecao = (id: string) => alterar((r) => void (r.excecoes = r.excecoes.filter((e) => e.id !== id)));
 
 export const fetchSetores = async () => [...(await ler()).setores].sort(porOrdem);
-export const inserirSetor = (nome: string, ordem: number) => alterar((r) => void r.setores.push({ id: novoId(), nome, minimo: 0, ordem }));
-export const atualizarSetor = (id: string, campos: { nome?: string; minimo?: number }) => alterar((r) => void (r.setores = r.setores.map((s) => (s.id === id ? { ...s, ...campos } : s))));
+export const inserirSetor = (nome: string, ordem: number) => alterar((r) => void r.setores.push({ id: novoId(), nome, minimo: 0, ordem, diasFolga: [] }));
+export const atualizarSetor = (id: string, campos: { nome?: string; minimo?: number; diasFolga?: number[] }) => alterar((r) => void (r.setores = r.setores.map((s) => (s.id === id ? { ...s, ...campos } : s))));
 export const apagarSetor = (id: string) =>
   alterar((r) => {
     r.setores = r.setores.filter((s) => s.id !== id);

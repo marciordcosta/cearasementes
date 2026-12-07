@@ -1,6 +1,6 @@
 /** Ensaio do sorteio com a equipe e as regras: quantos sábados de folga e que média de horas cada setor tende a ter. */
 import { chaveMesDaSemana, diaDoFuncionario, diasDaSemana, paraISO } from './calculations';
-import { gerarEscalaMes } from './gerador';
+import { gerarEscalaMes, podeFolgar } from './gerador';
 import type { ContextoEscala, EscalaParametros, Funcionario, Setor } from './types';
 
 export const MESES_SIMULADOS = 12;
@@ -79,7 +79,7 @@ export function simularEquipe(p: EscalaParametros, funcionarios: Funcionario[], 
         pessoas: g.pessoas,
         sabadosNoMes: faixa(g.membros.flatMap((f) => sabados.get(f.id)!)),
         sabadosNoPeriodo: faixa(g.membros.map((f) => sabados.get(f.id)!.reduce((a, b) => a + b, 0))),
-        mesesSemSabado: meses.filter((_, i) => g.membros.some((f) => sabados.get(f.id)![i] === 0)),
+        mesesSemSabado: podeFolgar(setores.find((s) => s.nome === g.nome)?.diasFolga, 6) ? meses.filter((_, i) => g.membros.some((f) => sabados.get(f.id)![i] === 0)) : [],
         media: faixa(g.membros.map(media)),
       })),
     media: livres.reduce((s, f) => s + media(f), 0) / livres.length,
