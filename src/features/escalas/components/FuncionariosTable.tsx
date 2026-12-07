@@ -1,5 +1,5 @@
 import { Card } from '@/components/ui/Card';
-import { NOMES_DIA_CURTO, ORDEM_DIAS, paraISO } from '../calculations';
+import { NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, resumoDosHorarios } from '../calculations';
 import { dataCurta } from '../solicitacoes';
 import type { Afastamento, EscalaParametros, Funcionario, Setor } from '../types';
 
@@ -48,7 +48,7 @@ export function FuncionariosTable({ funcionarios, parametros, setores, afastamen
                   'Automática'
                 )}</td>
               <td className="num px-4 py-2 text-[var(--color-text-soft)]">
-                {f.horarioInicio || f.horarioFim ? `${f.horarioInicio ?? parametros.horarioInicio}–${f.horarioFim ?? parametros.horarioFim}` : 'Padrão'}
+                {f.horarios ? resumoDosHorarios(f.horarios) : 'Padrão'}
               </td>
               <td className="px-4 py-2 text-center">
                 <button

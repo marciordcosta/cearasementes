@@ -64,8 +64,6 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
       folgaTravada,
       // Sem folga travada, os dias de folga são sorteados pelo gerador — nada fixo no cadastro.
       folgas: folgaTravada ? [...escolhidas].sort((a, b) => a - b) : [],
-      horarioInicio: null,
-      horarioFim: null,
       },
       valorSalario.trim() === '' ? null : Math.max(0, Number(valorSalario) || 0),
     );

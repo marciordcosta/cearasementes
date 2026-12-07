@@ -1,5 +1,5 @@
 import { feriadoDaData } from './feriados';
-import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario, Setor } from './types';
+import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario, Setor, Horarios, Turno } from './types';
 
 export const PARAMETROS_PADRAO: EscalaParametros = {
   horasSemanais: 40,
@@ -151,14 +151,44 @@ export function simularJornada(p: EscalaParametros): JornadaSimulada {
 /** Horário e cálculo do ponto são definidos no setor; sem setor, vale o das regras, calculando. */
 export function comSetor(f: Funcionario, setores: Setor[]): Funcionario {
   const s = setores.find((x) => x.id === f.setorId);
-  return { ...f, horarioInicio: s?.horarioInicio ?? null, horarioFim: s?.horarioFim ?? null, pausaMinutos: s?.pausaMinutos ?? null, calculaPonto: s?.calculaPonto ?? true };
+  return { ...f, horarios: s?.horarios ?? null, calculaPonto: s?.calculaPonto ?? true };
 }
 
-/** Horário do dia: horário próprio do funcionário (se tiver) → horário específico do dia da semana (ex.: sábado) → horário geral. */
+/** Turno do horário próprio que vale no dia da semana (sem dia informado, o de segunda a sexta). */
+const turnoDoDia = (h: Horarios | null | undefined, diaSemana?: number): Turno | null => (diaSemana === 0 ? h?.domingo : diaSemana === 6 ? h?.sabado : h?.semana) ?? null;
+
+/** O horário padrão visto como os três blocos (o de segunda a sexta é o do primeiro dia útil aberto). */
+export function horariosPadrao(p: EscalaParametros): Horarios {
+  const turno = (d: number): Turno => ({ inicio: p.horariosDia[d]?.inicio ?? p.horarioInicio, fim: p.horariosDia[d]?.fim ?? p.horarioFim, pausaMinutos: p.horariosDia[d]?.pausaMinutos ?? p.pausaMinutos });
+  const aberto = (d: number) => !p.diasSemExpediente.includes(d);
+  return { semana: turno([1, 2, 3, 4, 5].find(aberto) ?? 1), sabado: aberto(6) ? turno(6) : null, domingo: aberto(0) ? turno(0) : null };
+}
+
+/** Grava os três blocos nas regras; sábado ou domingo sem horário vira dia sem expediente. */
+export function comHorariosPadrao(p: EscalaParametros, h: Horarios): EscalaParametros {
+  const fechado = (d: number) => (d === 6 ? !h.sabado : d === 0 ? !h.domingo : p.diasSemExpediente.includes(d));
+  return {
+    ...p,
+    horarioInicio: h.semana.inicio,
+    horarioFim: h.semana.fim,
+    pausaMinutos: h.semana.pausaMinutos,
+    horariosDia: Object.fromEntries(([[6, h.sabado], [0, h.domingo]] as const).flatMap(([d, turno]) => (turno ? [[d, turno]] : []))),
+    diasSemExpediente: ORDEM_DIAS.filter(fechado),
+  };
+}
+
+/** Ex.: `Seg–Sex 07:30–17:00 · Sáb 07:30–13:00`. */
+export function resumoDosHorarios(h: Horarios): string {
+  const blocos: [string, Turno | null][] = [['Seg–Sex', h.semana], ['Sáb', h.sabado], ['Dom', h.domingo]];
+  return blocos.flatMap(([nome, t]) => (t ? [`${nome} ${t.inicio}–${t.fim}`] : [])).join(' · ');
+}
+
+/** Horário do dia: o do setor (se tiver próprio) → o específico do dia da semana (ex.: sábado) → o geral. */
 export function horarioDoFuncionario(f: Funcionario, p: EscalaParametros, diaSemana?: number): { inicio: string; fim: string } {
-  if (f.horarioInicio || f.horarioFim) return { inicio: f.horarioInicio ?? p.horarioInicio, fim: f.horarioFim ?? p.horarioFim };
+  const proprio = turnoDoDia(f.horarios, diaSemana);
+  if (proprio) return { inicio: proprio.inicio, fim: proprio.fim };
   const doDia = diaSemana === undefined ? undefined : p.horariosDia[diaSemana];
-  return doDia ?? { inicio: p.horarioInicio, fim: p.horarioFim };
+  return doDia ? { inicio: doDia.inicio, fim: doDia.fim } : { inicio: p.horarioInicio, fim: p.horarioFim };
 }
 
 /** Mês (chave `yyyy-mm`) a que a semana de `d` pertence: o mês da quinta-feira dela. */
@@ -167,10 +197,9 @@ export function chaveMesDaSemana(d: Date): string {
   return `${quinta.getFullYear()}-${String(quinta.getMonth() + 1).padStart(2, '0')}`;
 }
 
-/** Pausa do dia: a específica do dia da semana (ex.: sábado sem intervalo), senão a geral. Com horário próprio, a do setor. */
+/** Pausa do dia: a do horário do setor, senão a do dia da semana (ex.: sábado sem intervalo), senão a geral. */
 export function pausaDoDia(f: Funcionario, p: EscalaParametros, diaSemana: number): number {
-  if (f.horarioInicio || f.horarioFim) return f.pausaMinutos ?? p.pausaMinutos;
-  return p.horariosDia[diaSemana]?.pausaMinutos ?? p.pausaMinutos;
+  return turnoDoDia(f.horarios, diaSemana)?.pausaMinutos ?? p.horariosDia[diaSemana]?.pausaMinutos ?? p.pausaMinutos;
 }
 
 /** Folga coletiva na semana: ela é o descanso, então a folga sorteada de lá vira dia de trabalho. */

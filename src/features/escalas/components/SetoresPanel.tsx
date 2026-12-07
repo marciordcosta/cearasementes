@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { formatarHoras, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
+import { comHorariosPadrao, formatarHoras, horariosPadrao, NOMES_DIA_CURTO, ORDEM_DIAS, resumoDosHorarios } from '../calculations';
+import { simularEquipe } from '../simulacao';
+import { HorarioModal } from './HorarioModal';
 import type { SetorCampos } from '../apiBanco';
 import type { EscalaParametros, Funcionario, Setor } from '../types';
 
@@ -12,12 +14,20 @@ interface SetoresPanelProps {
   onAdicionar: (nome: string) => void;
   onAtualizar: (id: string, campos: SetorCampos) => void;
   onApagar: (setor: Setor) => void;
+  onSalvarPadrao: (p: EscalaParametros) => void;
 }
 
 const campoClasse = 'rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]';
 
-export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, onAtualizar, onApagar }: SetoresPanelProps) {
+export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, onAtualizar, onApagar, onSalvarPadrao }: SetoresPanelProps) {
   const [novo, setNovo] = useState('');
+  /** Id do setor com o horário aberto, ou `padrao`. */
+  const [editando, setEditando] = useState<string | null>(null);
+  const setorEditado = setores.find((s) => s.id === editando);
+  const padrao = horariosPadrao(parametros);
+  // Mesma média mostrada nas Regras; setor sem ninguém sorteável não tem valor.
+  const equipe = useMemo(() => simularEquipe(parametros, funcionarios, setores, []), [parametros, funcionarios, setores]);
+  const media = (s: Setor) => equipe?.setores.find((x) => x.nome === s.nome)?.media;
 
   function adicionar() {
     const nome = novo.trim();
@@ -28,7 +38,13 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
 
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-soft)]">Setores e mínimo por dia</p>
+      <Card className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm">
+        <span className="font-semibold text-[var(--color-text)]">Horário padrão</span>
+        <button type="button" onClick={() => setEditando('padrao')} title="Editar o horário padrão" className="num text-left text-[var(--color-text)] hover:underline">
+          {resumoDosHorarios(padrao)} <span aria-hidden>✎</span>
+        </button>
+      </Card>
+      <p className="pt-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-soft)]">Setores e mínimo por dia</p>
       <Card className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead>
@@ -91,58 +107,14 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
                     </div>
                   </td>
                   <td className="px-4 py-2">
-                    <div className="flex items-center gap-1.5">
-                      <select
-                        aria-label={`Horário de ${s.nome}`}
-                        value={s.horarioInicio ? 'proprio' : 'padrao'}
-                        onChange={(e) => onAtualizar(s.id, e.target.value === 'proprio' ? { horarioInicio: parametros.horarioInicio, horarioFim: parametros.horarioFim } : { horarioInicio: null, horarioFim: null })}
-                        className={campoClasse}
-                      >
-                        <option value="padrao">Padrão</option>
-                        <option value="proprio">Próprio</option>
-                      </select>
-                      {/* No horário padrão os campos ficam invisíveis, guardando o lugar pra tabela não pular. */}
-                      {(['horarioInicio', 'horarioFim'] as const).map((campo) => (
-                          <input
-                            key={`${campo}-${s[campo]}`}
-                            type="time"
-                            aria-label={`${campo === 'horarioInicio' ? 'Início' : 'Fim'} de ${s.nome}`}
-                            defaultValue={s[campo] ?? ''}
-                            onBlur={(e) => e.target.value && e.target.value !== s[campo] && onAtualizar(s.id, { [campo]: e.target.value })}
-                            className={`num ${campoClasse} w-20 !px-1 text-center [&::-webkit-calendar-picker-indicator]:hidden ${s.horarioInicio ? '' : 'invisible'}`}
-                          />
-                      ))}
-                      <label className={`flex items-center gap-1 text-xs text-[var(--color-text-soft)] ${s.horarioInicio ? '' : 'invisible'}`}>
-                        pausa
-                        <input
-                          key={`pausa-${s.pausaMinutos}`}
-                          type="number"
-                          min="0"
-                          step="5"
-                          aria-label={`Intervalo de ${s.nome} em minutos`}
-                          defaultValue={s.pausaMinutos ?? parametros.pausaMinutos}
-                          onBlur={(e) => {
-                            const v = Math.max(0, parseInt(e.target.value) || 0);
-                            if (v !== (s.pausaMinutos ?? parametros.pausaMinutos)) onAtualizar(s.id, { pausaMinutos: v });
-                          }}
-                          className={`num ${campoClasse} w-16 !px-1 text-center`}
-                        />
-                      </label>
-                      {/* O horário próprio é igual em todos os dias. */}
-                      {(() => {
-                        const dias = Math.min(parametros.diasTrabalhoSemana, 7 - parametros.diasSemExpediente.length);
-                        const pausa = s.pausaMinutos ?? parametros.pausaMinutos;
-                        const semana = s.horarioInicio && s.horarioFim ? dias * horasLiquidas(s.horarioInicio, s.horarioFim, pausa) : 0;
-                        return (
-                          <span
-                            title={`${dias} dias, com ${pausa} min de intervalo`}
-                            className={`num w-28 whitespace-nowrap text-xs font-bold ${semana > parametros.horasSemanais + 0.001 ? 'text-bad' : 'text-good'} ${s.horarioInicio ? '' : 'invisible'}`}
-                          >
-                            {formatarHoras(semana)}/semana
-                          </span>
-                        );
-                      })()}
-                    </div>
+                    <button type="button" onClick={() => setEditando(s.id)} title="Editar o horário do setor" className="group text-left">
+                      <span className={`num block whitespace-nowrap text-sm group-hover:underline ${s.horarios ? 'font-semibold text-[var(--color-text)]' : 'text-[var(--color-text-soft)]'}`}>
+                        {s.horarios ? resumoDosHorarios(s.horarios) : 'Padrão'} <span aria-hidden>✎</span>
+                      </span>
+                      {media(s) !== undefined && (
+                        <span className={`num block text-xs font-bold ${media(s)! > parametros.horasSemanais + 0.001 ? 'text-bad' : 'text-good'}`}>{formatarHoras(media(s)!)}/semana</span>
+                      )}
+                    </button>
                   </td>
                   <td className="px-4 py-2 text-center">
                     <input type="checkbox" aria-label={`${s.nome} calcula banco de horas`} checked={s.calculaPonto ?? true} onChange={(e) => onAtualizar(s.id, { calculaPonto: e.target.checked })} className="accent-[var(--color-navy)]" />
@@ -178,6 +150,25 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
           + Novo Setor
         </Button>
       </div>
+      {editando === 'padrao' && (
+        <HorarioModal
+          titulo="Horário padrão"
+          inicial={padrao}
+          onSalvar={(h) => onSalvarPadrao(comHorariosPadrao(parametros, h))}
+          onFechar={() => setEditando(null)}
+        />
+      )}
+      {setorEditado && (
+        <HorarioModal
+          titulo={`Horário — ${setorEditado.nome}`}
+          inicial={{ semana: setorEditado.horarios?.semana ?? padrao.semana, sabado: padrao.sabado && (setorEditado.horarios?.sabado ?? padrao.sabado), domingo: padrao.domingo && (setorEditado.horarios?.domingo ?? padrao.domingo) }}
+          padrao={padrao}
+          // Igual ao padrão não é horário próprio: o setor volta a acompanhar o padrão.
+          onSalvar={(h) => onAtualizar(setorEditado.id, { horarios: JSON.stringify(h) === JSON.stringify(padrao) ? null : h })}
+          onVoltar={setorEditado.horarios ? () => onAtualizar(setorEditado.id, { horarios: null }) : undefined}
+          onFechar={() => setEditando(null)}
+        />
+      )}
     </div>
   );
 }

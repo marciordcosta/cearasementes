@@ -820,6 +820,7 @@ export function EscalasPage() {
                 await executar(() => atualizarSetor(id, campos), 'Falha ao atualizar o setor.', `Alterou o setor ${setores.find((s) => s.id === id)?.nome ?? ''}`);
               }}
               onApagar={setSetorParaApagar}
+              onSalvarPadrao={(p) => executar(() => salvarEscalaParametros(p), 'Falha ao salvar o horário padrão.', 'Alterou o horário padrão')}
             />
           )}
           {abaConfig === 'funcionarios' && (

@@ -484,7 +484,7 @@ export interface Database {
         Relationships: [];
       };
       escala_setores: {
-        Row: { id: string; nome: string; minimo: number; maximo: number | null; ordem: number; dias_folga: number[]; horario_inicio: string | null; horario_fim: string | null; pausa_minutos: number | null; calcula_ponto: boolean; criado_em: string };
+        Row: { id: string; nome: string; minimo: number; maximo: number | null; ordem: number; dias_folga: number[]; horarios: { semana: { inicio: string; fim: string; pausaMinutos: number }; sabado: { inicio: string; fim: string; pausaMinutos: number } | null; domingo: { inicio: string; fim: string; pausaMinutos: number } | null } | null; calcula_ponto: boolean; criado_em: string };
         Insert: Partial<Database['public']['Tables']['escala_setores']['Row']> & { nome: string };
         Update: Partial<Database['public']['Tables']['escala_setores']['Row']>;
         Relationships: [];
