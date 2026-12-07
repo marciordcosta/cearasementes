@@ -298,6 +298,8 @@ function DeFora({ texto, cor, onClick }: { texto: string; cor: string; onClick?:
 
 export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, quitacoes, onQuitar, onDesfazerQuitacao, admin, mesInicial, onAnexar, onClose }: FechamentoModalProps) {
   const [quitando, setQuitando] = useState<string | null>(null);
+  // O saldo vira banco de horas: os valores em dinheiro só aparecem quando se vai pagar.
+  const [pagando, setPagando] = useState(false);
   const [mes, setMes] = useState(mesInicial);
   const [aberto, setAberto] = useState<{ f: Funcionario; coluna: Coluna; doSaldo?: boolean } | null>(null);
   const taxas = taxasDoMes(ctx.parametros, mes);
@@ -326,7 +328,7 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
   const vencidas = admin
     ? funcionarios.map((f) => ({ nome: f.nome, horas: horasVencidas(f, mes, ctx, solicitacoes, quitacoes) })).filter((v) => v.horas > 0)
     : [];
-  const colunas = ['Funcionário', 'Banco de horas', 'Atrasos e saídas', 'Saldo', 'Faltas', 'Atestados', ...(admin ? ['Salário', 'Extras a pagar', 'Desconto', 'A acertar'] : [])];
+  const colunas = ['Funcionário', 'Banco de horas', 'Atrasos e saídas', 'Saldo', 'Faltas', 'Atestados', ...(admin ? ['Salário'] : []), ...(admin && pagando ? ['Extras a pagar', 'Desconto', 'A acertar'] : [])];
 
   async function exportar() {
     const XLSX = await import('xlsx');
@@ -369,10 +371,15 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
           <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]" />
           {admin && (
             <>
-              <p className="num text-sm text-[var(--color-text)]">
-                A pagar: <strong className={CREDITO}>{formatarReais(aPagar)}</strong> · A descontar: <strong className={DEBITO}>{formatarReais(aDescontar)}</strong>
-              </p>
-              <Button variant="action" className="ml-auto" onClick={exportar}>
+              {pagando && (
+                <p className="num text-sm text-[var(--color-text)]">
+                  A pagar: <strong className={CREDITO}>{formatarReais(aPagar)}</strong> · A descontar: <strong className={DEBITO}>{formatarReais(aDescontar)}</strong>
+                </p>
+              )}
+              <Button variant={pagando ? 'primary' : 'action'} className="ml-auto" aria-pressed={pagando} onClick={() => setPagando(!pagando)}>
+                {pagando ? 'Ocultar valores' : 'Pagar extra'}
+              </Button>
+              <Button variant="action" onClick={exportar}>
                 Baixar planilha
               </Button>
             </>
@@ -429,6 +436,8 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
                     {admin && (
                       <>
                         <td className={`px-3 py-2 ${FORA_DO_SALDO}`}>{salario === null ? '—' : <Valor texto={formatarReais(salario)} abre onClick={() => setAberto({ f, coluna: 'salario' })} />}</td>
+                        {pagando && (
+                        <>
                         <td className={`px-3 py-2 ${corDoSinal(v?.extras ?? 0)}`}>{v ? <Valor texto={formatarReais(v.extras)} abre={v.extras > 0.004} onClick={() => setAberto({ f, coluna: 'extrasEmReais' })} /> : '—'}</td>
                         <td className={`px-3 py-2 ${corDoSinal(-(v?.desconto ?? 0))}`}>
                           {v ? <Valor texto={formatarReais(v.desconto)} abre={v.desconto > 0.004} onClick={() => setAberto({ f, coluna: 'desconto' })} /> : '—'}
@@ -454,6 +463,8 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
                             '—'
                           )}
                         </td>
+                        </>
+                        )}
                       </>
                     )}
                   </tr>
