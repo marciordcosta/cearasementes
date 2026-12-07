@@ -396,8 +396,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                       // Soma do setor, já com o que está sendo digitado.
                       const linhas = g.membros.map((f) => {
                         const atual = naPrevia(f);
-                        const fixas = colunasFixas.map((c) => c.conta(f));
-                        return { dias: metas.get(f.id) ?? atual, fixas };
+                        return { dias: metas.get(f.id) ?? atual };
                       });
                       return (
                         <Fragment key={g.setor?.id ?? 'sem'}>
@@ -447,10 +446,9 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                                 {soma(linhas.map((l) => l.dias[d]))}
                               </td>
                             ))}
-                            {colunasFixas.map((c, n) => (
-                              <td key={c.nome} className="px-1 py-1.5 text-center">
-                                {soma(linhas.map((l) => l.fixas[n]))}
-                              </td>
+                            {/* Domingo e feriado não se distribuem: sem soma. */}
+                            {colunasFixas.map((c) => (
+                              <td key={c.nome} />
                             ))}
                             <td />
                           </tr>
