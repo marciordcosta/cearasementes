@@ -62,7 +62,7 @@ export function EscalaDia({ funcionarios, setores, ctx, data, admin, pendentes, 
                     <span data-horario className={`num w-[104px] shrink-0 rounded-md px-1 py-1 text-center text-xs font-semibold ${estiloDoDia(dia, hoje, dia.status === 'falta' || !ctx.pontos.get(`${f.id}|${dia.data}`)?.entrada)}`}>
                       {(() => {
                         const a = apurarDia(f, dia.data, ctx);
-                        const diferenca = a.extra - a.debito;
+                        const diferenca = a.extra - a.semana - a.debito;
                         return (
                           <>
                             {!dia.extra && dia.status !== 'falta' && !f.semHorario && a.registro?.entrada ? <HorarioRealizado a={a} /> : rotuloDoDia(dia, f.semHorario)}

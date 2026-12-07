@@ -10,7 +10,7 @@ export const ETIQUETA = 'inline-block rounded px-1 text-white';
 export function HorarioRealizado({ a }: { a: Apuracao }) {
   const { dia, registro } = a;
   const { entrada, saida } = registro!;
-  const conta = dia.trabalha && !dia.extra && (a.extra > 0.001 || a.debito > 0.001 || a.abonado > 0.001);
+  const conta = dia.trabalha && !dia.extra && (a.extra - a.semana > 0.001 || a.debito > 0.001 || a.abonado > 0.001);
   const cor = (soma: boolean, tira: boolean) => (!conta ? undefined : soma ? `${ETIQUETA} bg-[#2563eb]` : tira ? `${ETIQUETA} bg-bad` : undefined);
   return (
     <>
@@ -27,7 +27,8 @@ export function HorarioRealizado({ a }: { a: Apuracao }) {
 
 /** Saldo do dia no cartão: azul soma, vermelho desconta, cinza é o que foi abonado (não descontou). */
 export function SaldoDoDia({ a, className = '' }: { a: Apuracao; className?: string }) {
-  const diferenca = a.extra - a.debito;
+  // O que passa do limite semanal não vai no cartão: só no saldo do mês e na janela Horas.
+  const diferenca = a.extra - a.semana - a.debito;
   const temSaldo = Math.round(diferenca * 60) !== 0;
   // No dia extra e na falta o cartão leva só a etiqueta; as horas ficam na janela do dia e no extrato.
   if (a.dia.extra || a.dia.status === 'falta' || (!temSaldo && a.abonado <= 0.001)) return null;

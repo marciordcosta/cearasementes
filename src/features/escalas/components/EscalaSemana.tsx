@@ -39,7 +39,7 @@ const DIVISA_DE_SETOR = 'border-b-[3px] border-[#8c9bb2]';
 
 function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendente, onClick, onMarcar, marcado }: { onMarcar?: () => void; marcado: boolean; selo: ReactNode; apuracao: Apuracao; semHorario?: boolean; justificativa?: string; admin: boolean; hoje: string; pendente?: DiaPendente; onClick: () => void }) {
   const { dia, registro } = apuracao;
-  const diferenca = apuracao.extra - apuracao.debito;
+  const diferenca = apuracao.extra - apuracao.semana - apuracao.debito;
   let titulo: ReactNode;
   let detalhe: string | null = null;
   if (dia.trabalha) {
