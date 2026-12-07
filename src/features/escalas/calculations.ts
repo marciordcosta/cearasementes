@@ -14,8 +14,6 @@ export const PARAMETROS_PADRAO: EscalaParametros = {
   horariosDia: {},
   maxHorasDia: 8,
   maxDiasSeguidos: 6,
-  toleranciaMinutos: 10,
-  toleranciaDiasMes: 0,
   intervaloMinimoMinutos: 30,
   divisorHoras: 210,
   adicionalExtra: 50,

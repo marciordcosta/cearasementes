@@ -333,15 +333,10 @@ export function ParametrosPanel({ parametros, funcionarios, setores, feriados, o
             <label className={rotuloClasse}>Mínimo de intervalo (min)</label>
             <input type="number" min="0" step="5" value={form.intervaloMinimoMinutos} onChange={(e) => setForm({ ...form, intervaloMinimoMinutos: parseInt(e.target.value) || 0 })} className={`num ${campoClasse}`} />
           </div>
-          <div>
-            <label className={rotuloClasse}>Tolerância de atraso na entrada (min)</label>
-            <input type="number" min="0" value={form.toleranciaMinutos} onChange={(e) => setForm({ ...form, toleranciaMinutos: parseInt(e.target.value) || 0 })} className={`num ${campoClasse}`} />
-          </div>
-          <div>
-            <label className={rotuloClasse}>Dias com tolerância no mês</label>
-            <input type="number" min="0" max="31" value={form.toleranciaDiasMes || ''} placeholder="sem limite" onChange={(e) => setForm({ ...form, toleranciaDiasMes: Math.min(31, Math.max(0, parseInt(e.target.value) || 0)) })} className={`num ${campoClasse}`} />
-          </div>
         </div>
+        <p className="text-xs text-[var(--color-text-soft)]">
+          Tolerância da lei (CLT art. 58 §1º): até 5 min por marcação e 10 no dia não descontam nem viram extra. Passou, conta tudo.
+        </p>
         </Card>
         <Card className="space-y-3 p-4">
           <p className="text-sm font-bold text-[var(--color-text)]">Hora extra (quando paga)</p>

@@ -19,21 +19,12 @@ export function ocorrencias(f: Funcionario, a: Apuracao, ctx: ContextoEscala) {
   ].filter((o) => o.minutos > 0);
 }
 
-/**
- * Os atrasos e saídas do dia como aparecem nos extratos: o que não desconta vem marcado. Quando a tolerância cobre só
- * parte do atraso, ele aparece em duas linhas (a coberta e a que desconta).
- */
+/** Os atrasos e saídas do dia como aparecem nos extratos: o que não desconta vem marcado. */
 export function marcacoes(f: Funcionario, a: Apuracao, ctx: ContextoEscala) {
   const achadas = ocorrencias(f, a, ctx);
   const todas = achadas.length ? achadas : [{ rotulo: 'Jornada menor que a prevista', texto: '', minutos: (a.debito + a.abonado + a.tolerado) * 60 }];
-  let tolerar = Math.round(a.tolerado * 60);
-  return todas.flatMap((o) => {
-    if (a.abonado > 0.001) return [{ ...o, livre: 'abonado' }];
-    const coberto = o.rotulo === 'Atraso na entrada' || !achadas.length ? Math.min(tolerar, Math.round(o.minutos)) : 0;
-    tolerar -= coberto;
-    const resto = Math.round(o.minutos) - coberto;
-    return [...(coberto ? [{ ...o, minutos: coberto, livre: 'tolerância' }] : []), ...(resto > 0 ? [{ ...o, minutos: resto, livre: '' }] : [])];
-  });
+  const livre = a.tolerado > 0.001 ? 'tolerância' : a.abonado > 0.001 ? 'abonado' : '';
+  return todas.map((o) => ({ ...o, minutos: Math.round(o.minutos), livre }));
 }
 
 /** O que conta como extra no dia: o que passou da jornada e o que a própria escala passa do limite da semana. */

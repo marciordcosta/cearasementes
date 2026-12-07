@@ -15,10 +15,6 @@ export interface EscalaParametros {
   maxHorasDia: number;
   /** Máximo de dias trabalhados em sequência, sem folga (0 desliga). */
   maxDiasSeguidos: number;
-  /** Atraso na entrada tolerado no dia, em minutos (o tempo a mais é ignorado até metade disso por marcação). */
-  toleranciaMinutos: number;
-  /** Quantos dias por mês a tolerância cobre atraso ou saída antecipada (0 = sem limite). */
-  toleranciaDiasMes: number;
   /** Mínimo de intervalo: o cronômetro só para depois disso e não se lança menos no dia. */
   intervaloMinimoMinutos: number;
   /** Divisor do salário mensal pra achar o valor da hora. */

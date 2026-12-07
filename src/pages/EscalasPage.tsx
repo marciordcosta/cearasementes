@@ -539,6 +539,11 @@ export function EscalasPage() {
   /** Mês que o PDF do funcionário leva: o da visão Mês, senão o da semana na tela (o da quinta-feira). */
   const mesNaTela = visao === 'mes' ? ref : somarDias(segunda, 3);
 
+  // Quem já tem registro trabalhista ou de dinheiro não se exclui, só se inativa.
+  const temHistorico =
+    !!funcionarioParaApagar &&
+    [pontos, afastamentos, quitacoes, adiantamentosLidos, excecoes.filter((e) => e.tipo === 'falta' || e.tipo === 'extra')].some((lista) => lista.some((x) => x.funcionarioId === funcionarioParaApagar.id));
+
   return (
     <AppShell
       topbarNavy
@@ -1072,8 +1077,8 @@ export function EscalasPage() {
         onClose={() => setFuncionarioParaApagar(null)}
         footer={
           <>
-            <Button onClick={() => setFuncionarioParaApagar(null)}>Cancelar</Button>
-            <Button
+            <Button onClick={() => setFuncionarioParaApagar(null)}>{temHistorico ? 'Fechar' : 'Cancelar'}</Button>
+            {!temHistorico && <Button
               variant="danger"
               onClick={() =>
                 executar(
@@ -1087,12 +1092,20 @@ export function EscalasPage() {
               }
             >
               Excluir
-            </Button>
+            </Button>}
           </>
         }
       >
         <p className="text-sm text-[var(--color-text)]">
-          Excluir <strong>{funcionarioParaApagar?.nome}</strong> e todas as folgas e faltas registradas? Pra só tirar da escala sem perder o histórico, desmarque "Ativo".
+          {temHistorico ? (
+            <>
+              <strong>{funcionarioParaApagar?.nome}</strong> tem ponto, falta, afastamento ou valores lançados, que a lei manda guardar. Pra tirar da escala, desmarque "Ativo" no cadastro.
+            </>
+          ) : (
+            <>
+              Excluir <strong>{funcionarioParaApagar?.nome}</strong> e as folgas registradas?
+            </>
+          )}
         </p>
       </Modal>
 

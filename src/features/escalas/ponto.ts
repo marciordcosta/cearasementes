@@ -17,12 +17,8 @@ export interface Apuracao {
   debito: number;
   /** Falta, atraso ou saída abonados: ficam registrados no extrato, fora da conta. */
   abonado: number;
-  /** Atraso ou saída antecipada coberto pela tolerância: não desconta e aparece no extrato. */
+  /** Atraso, saída antecipada ou intervalo maior coberto pela tolerância: não desconta e aparece no extrato. */
   tolerado: number;
-  /** Qual dia de tolerância do mês foi usado (1, 2, …); 0 = nenhum. */
-  diaDeTolerancia: number;
-  /** Caberia na tolerância, mas os dias do mês já tinham acabado: descontado. */
-  toleranciaEsgotada: boolean;
   /** Extra com adicional de domingo/feriado. */
   adicionalCheio: boolean;
   /** Parte da extra que vem da própria escala: as horas da semana que passam do limite. */
@@ -47,44 +43,22 @@ export function horasTrabalhadas(r: RegistroPonto): number | null {
   return Math.max(0, horasLiquidas(r.entrada, r.saida, r.pausaMinutos) - minutosFora(r) / 60);
 }
 
+/** Tolerância da lei (CLT art. 58 §1º): por marcação e no total do dia. */
+export const TOLERANCIA_MARCACAO = 5;
+export const TOLERANCIA_DIA = 10;
+
 /**
- * Pouco tempo a mais não vira extra (CLT art. 58 §1º): até metade da tolerância por marcação e a tolerância no dia.
- * Tempo a menos não passa por aqui: só o atraso na entrada é tolerado.
+ * Variações de até 5 min por marcação e 10 no dia não descontam nem viram extra. Passou de qualquer um dos limites,
+ * conta tudo (TST, súmula 366). Saída no meio do dia não entra na tolerância.
  */
-function sobraIgnorada(r: RegistroPonto, dia: DiaEscala, diferencaMin: number, p: EscalaParametros): boolean {
-  if (diferencaMin <= 0 || !dia.inicio || !dia.fim || !r.entrada || !r.saida || r.saidas.length > 0) return false;
-  const chegada = minutosDe(dia.inicio) - minutosDe(r.entrada);
-  const saida = minutosDe(r.saida) - minutosDe(dia.fim);
-  const intervalo = diferencaMin - chegada - saida;
-  const porMarcacao = p.toleranciaMinutos / 2;
-  return Math.max(chegada, saida, intervalo) <= porMarcacao && Math.abs(chegada) + Math.abs(saida) + Math.abs(intervalo) <= p.toleranciaMinutos;
+function dentroDaTolerancia(r: RegistroPonto, dia: DiaEscala, pausaPrevista: number): boolean {
+  if (!dia.inicio || !dia.fim || !r.entrada || !r.saida || r.saidas.length > 0) return false;
+  const variacoes = [minutosDe(r.entrada) - minutosDe(dia.inicio), minutosDe(r.saida) - minutosDe(dia.fim), r.pausaMinutos - pausaPrevista].map(Math.abs);
+  return Math.max(...variacoes) <= TOLERANCIA_MARCACAO && variacoes.reduce((s, v) => s + v, 0) <= TOLERANCIA_DIA;
 }
 
 /** Feriado em que se trabalha com as horas somando a 100% (tratamento 'compensatoria' no banco). */
 export const feriadoEm100 = (data: string, ctx: ContextoEscala) => feriadoDaData(data, ctx.feriados)?.tratamento === 'compensatoria';
-
-/**
- * Horas de atraso na entrada que a tolerância cobre (0 = nada a tolerar). Saída antecipada, intervalo maior e saída no
- * meio do dia descontam. Falta, atraso já abonado ou compensado no mesmo dia não gastam tolerância.
- */
-function atrasoToleravel(f: Funcionario, data: string, ctx: ContextoEscala): number {
-  const registro = ctx.pontos.get(`${f.id}|${data}`);
-  if (!registro?.entrada || registro.abonado || !f.calculaPonto || feriadoEm100(data, ctx)) return 0;
-  const d = deISO(data);
-  const dia = diaDoFuncionario(f, d, ctx);
-  const trabalhadas = horasTrabalhadas(registro);
-  if (trabalhadas === null || !dia.inicio || !dia.trabalha || dia.extra || empresaFechada(d, ctx)) return 0;
-  const atraso = minutosDe(registro.entrada) - minutosDe(dia.inicio);
-  if (atraso <= 0 || atraso > ctx.parametros.toleranciaMinutos) return 0;
-  return Math.max(0, Math.min(atraso, Math.round((dia.horas - trabalhadas) * 60))) / 60;
-}
-
-/** Quantos dias do mês, antes de `data`, tiveram algo a tolerar. */
-function toleranciasAntes(f: Funcionario, data: string, ctx: ContextoEscala): number {
-  let n = 0;
-  for (let d = 1; d < Number(data.slice(8)); d++) if (atrasoToleravel(f, `${data.slice(0, 8)}${String(d).padStart(2, '0')}`, ctx) > 0) n++;
-  return n;
-}
 
 /** Horas que faltaram na jornada, sem compensar com o que passou: atraso, saída antes, intervalo maior e saídas no meio. */
 function horasEmAtraso(r: RegistroPonto, dia: DiaEscala, pausaPrevista: number): number {
@@ -134,7 +108,7 @@ function apurarJornada(f: Funcionario, data: string, ctx: ContextoEscala): Apura
   const adicionalCheio = d.getDay() === 0 || emDobro || feriadoDaData(data, ctx.feriados)?.tratamento === 'fechado';
   // Escala criada em dia fechado não é jornada prevista: tudo o que for lançado nela é hora extra.
   const fechada = empresaFechada(d, ctx);
-  const base: Apuracao = { dia, registro, previstas: fechada || dia.extra || emDobro ? 0 : dia.horas, trabalhadas: null, extra: 0, debito: 0, abonado: 0, tolerado: 0, diaDeTolerancia: 0, toleranciaEsgotada: false, adicionalCheio, semana: 0 };
+  const base: Apuracao = { dia, registro, previstas: fechada || dia.extra || emDobro ? 0 : dia.horas, trabalhadas: null, extra: 0, debito: 0, abonado: 0, tolerado: 0, adicionalCheio, semana: 0 };
 
   if (dia.status === 'falta') {
     const h = horarioDoFuncionario(f, p, d.getDay());
@@ -151,25 +125,13 @@ function apurarJornada(f: Funcionario, data: string, ctx: ContextoEscala): Apura
   if (!f.calculaPonto) return { ...base, trabalhadas };
 
   const prevista = dia.trabalha && !fechada && !dia.extra && !emDobro;
-  let diferenca = trabalhadas - (prevista ? dia.horas : 0);
-  let { tolerado, diaDeTolerancia, toleranciaEsgotada } = base;
-  let ignorado = false;
-  let coberto = 0;
-  const toleravel = atrasoToleravel(f, data, ctx);
-  if (toleravel > 0) {
-    const uso = toleranciasAntes(f, data, ctx) + 1;
-    if (p.toleranciaDiasMes > 0 && uso > p.toleranciaDiasMes) toleranciaEsgotada = true;
-    else {
-      tolerado = coberto = toleravel;
-      diaDeTolerancia = uso;
-    }
-  } else if (prevista && sobraIgnorada(registro, dia, Math.round(diferenca * 60), p)) ignorado = true;
-  if (ignorado) diferenca = 0;
+  const pausaPrevista = pausaDoDia(f, p, d.getDay());
+  if (prevista && dentroDaTolerancia(registro, dia, pausaPrevista)) return { ...base, trabalhadas, tolerado: horasEmAtraso(registro, dia, pausaPrevista) };
   // O atraso e o que passou do horário aparecem cada um no seu lado; a diferença entre eles é o saldo do dia.
-  const ausente = ignorado ? 0 : Math.max(0, -diferenca, prevista ? horasEmAtraso(registro, dia, pausaDoDia(f, p, d.getDay())) : 0);
+  const diferenca = trabalhadas - (prevista ? dia.horas : 0);
+  const ausente = Math.max(0, -diferenca, prevista ? horasEmAtraso(registro, dia, pausaPrevista) : 0);
   const extra = Math.max(0, diferenca + ausente);
-  const faltou = Math.max(0, ausente - coberto);
-  return { ...base, trabalhadas, extra, debito: registro.abonado ? 0 : faltou, abonado: registro.abonado ? faltou : 0, tolerado, diaDeTolerancia, toleranciaEsgotada };
+  return { ...base, trabalhadas, extra, debito: registro.abonado ? 0 : ausente, abonado: registro.abonado ? ausente : 0 };
 }
 
 export interface Fechamento {
@@ -193,10 +155,6 @@ export interface Fechamento {
   folgas: number;
   /** Horas: extra + extraCheio − débito − folgas. */
   saldo: number;
-  /** Depois de compensar atrasos e folgas: o que sobra pra pagar (por faixa) ou descontar. */
-  pagar: number;
-  pagarCheio: number;
-  descontar: number;
 }
 
 /** Falta não abonada nesse dia faz perder o DSR da semana; só a primeira da semana conta (mesmo que a semana vire o mês). */
@@ -228,7 +186,8 @@ export function fecharMes(f: Funcionario, ano: number, mes0: number, ctx: Contex
   const hoje = paraISO(new Date());
   const r = { previstas: 0, trabalhadas: 0, diasLancados: 0, semLancamento: 0, extra: 0, extraCheio: 0, debito: 0, faltas: 0, faltasAbonadas: 0, ausencias: 0, abonoAusencias: 0, dsr: 0, folgas: 0 };
   const ultimo = new Date(ano, mes0 + 1, 0).getDate();
-  const prefixo = `${ano}-${String(mes0 + 1).padStart(2, '0')}`;
+  // `mes0` fora de 0–11 vira o ano vizinho (ex.: −1 = dezembro anterior).
+  const prefixo = paraISO(new Date(ano, mes0, 1)).slice(0, 7);
   for (let n = 1; n <= ultimo; n++) {
     const data = `${prefixo}-${String(n).padStart(2, '0')}`;
     const a = apurarDia(f, data, ctx);
@@ -251,17 +210,7 @@ export function fecharMes(f: Funcionario, ano: number, mes0: number, ctx: Contex
   }
   r.folgas = folgasDoBanco(f, prefixo, ctx, solicitacoes).reduce((s, x) => s + (x.horas ?? 0), 0);
 
-  // Atrasos e folgas consomem primeiro as extras comuns e depois as de domingo/feriado.
-  const compensar = r.debito + r.folgas;
-  const pagar = Math.max(0, r.extra - compensar);
-  const resto = Math.max(0, compensar - r.extra);
-  return {
-    ...r,
-    saldo: r.extra + r.extraCheio - compensar,
-    pagar,
-    pagarCheio: Math.max(0, r.extraCheio - resto),
-    descontar: Math.max(0, resto - r.extraCheio),
-  };
+  return { ...r, saldo: r.extra + r.extraCheio - r.debito - r.folgas };
 }
 
 /** Divisor e adicionais que valem no mês (`yyyy-mm`): a mudança programada mais recente até ele, senão os valores base. */

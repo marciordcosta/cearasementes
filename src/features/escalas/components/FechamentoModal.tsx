@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { formatarHoras } from '../calculations';
-import { acertoDoMes, emReais, horasDoSaldo, temOQueQuitar, type Saldos } from '../acerto';
+import { horasVencidas, MESES_DO_BANCO, acertoDoMes, emReais, horasDoSaldo, temOQueQuitar, type Saldos } from '../acerto';
 import { apurarDia, formatarReais, formatarSaldo, perdeDsr, taxasDoMes, type Apuracao } from '../ponto';
 import { QuitarModal } from './QuitarModal';
 import { ExtratoValores } from './ExtratoValores';
@@ -187,7 +187,7 @@ function ExtratoDeHoras({ f, ctx, dias, extras }: { f: Funcionario; ctx: Context
         {dias.map((a) => {
           const data = a.dia.data;
           const notas = [a.registro?.observacao, ctx.justificativas.get(`${f.id}|${data}`) && `Justificativa: ${ctx.justificativas.get(`${f.id}|${data}`)}`].filter(Boolean).join(' · ');
-          // Tolerado (só o atraso na entrada) e abonado não descontam: o tempo aparece riscado, com o motivo embaixo.
+          // Tolerado e abonado não descontam: o tempo aparece riscado, com o motivo embaixo.
           const itens = extras ? sobras(a).map((o) => ({ ...o, livre: '' })) : marcacoes(f, a, ctx);
           return (
             <tbody key={data} className="border-b border-[var(--color-line)] align-top">
@@ -323,6 +323,9 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
   const aDescontar = linhas.reduce((s, l) => s + Math.max(0, -(l.resta?.saldo ?? 0)), 0);
   const emQuitacao = linhas.find((l) => l.f.id === quitando);
   const semLancamento = linhas.reduce((s, l) => s + l.r.semLancamento, 0);
+  const vencidas = admin
+    ? funcionarios.map((f) => ({ nome: f.nome, horas: horasVencidas(f, mes, ctx, solicitacoes, quitacoes) })).filter((v) => v.horas > 0)
+    : [];
   const colunas = ['Funcionário', 'Banco de horas', 'Atrasos e saídas', 'Saldo', 'Faltas', 'Atestados', ...(admin ? ['Salário', 'Extras a pagar', 'Desconto', 'A acertar'] : [])];
 
   async function exportar() {
@@ -376,6 +379,11 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
           )}
         </div>
         {admin && semLancamento > 0 && <p className="rounded-md border border-warn/40 bg-warn-soft p-2 text-xs text-warn">{semLancamento} dia(s) de trabalho já passados sem entrada e saída: contam como cumpridos no horário.</p>}
+        {vencidas.length > 0 && (
+          <p data-vencidas className="rounded-md border border-bad/40 bg-bad-soft p-2 text-xs text-bad">
+            Banco de horas com mais de {MESES_DO_BANCO} meses, a pagar (CLT art. 59 §5º): {vencidas.map((v) => `${v.nome} ${formatarHoras(v.horas)}`).join(', ')}.
+          </p>
+        )}
         <div className="overflow-x-auto rounded-lg border border-[var(--color-line)]">
           <table className="w-full text-sm">
             <thead>
@@ -454,7 +462,7 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
           </table>
         </div>
         <p className="text-xs text-[var(--color-text-soft)]">
-          Saldo de horas = saldo anterior + extras − atrasos e saídas que descontam − folgas pelo banco − quitado. Falta não abonada desconta 1 diária (salário ÷ 30) mais o DSR da semana (um por semana). Adiantamentos entram no desconto, cada parcela no seu mês. O que não for quitado passa pro mês seguinte.{admin && <> Neste mês: hora = salário ÷ {taxas.divisorHoras}; adicional de {taxas.adicionalExtra}% ({taxas.adicionalDomingo}% em domingo/feriado). Estimativa de apoio:
+          Saldo de horas = saldo anterior + extras − atrasos e saídas que descontam − folgas pelo banco − quitado. Variações de até 5 min por marcação e 10 no dia não contam. Atrasos não abatem as horas de domingo/feriado: elas são pagas ou viram folga. Falta não abonada desconta 1 diária (salário ÷ 30) mais o DSR da semana (um por semana). Adiantamentos entram no desconto, cada parcela no seu mês. O que não for quitado passa pro mês seguinte.{admin && <> Neste mês: hora = salário ÷ {taxas.divisorHoras}; adicional de {taxas.adicionalExtra}% ({taxas.adicionalDomingo}% em domingo/feriado). Estimativa de apoio:
           não calcula reflexos das extras (DSR sobre extras, encargos) nem substitui a folha ou o registro oficial de ponto.</>}
         </p>
       </div>

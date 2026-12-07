@@ -60,18 +60,20 @@ export function montarExtrato({ coluna, mes, acerto, salario, parametros, f, ctx
     total = { rotulo: 'Salário', valor: salario };
   } else if (coluna === 'extrasEmReais') {
     const { r, anterior: veio } = acerto;
-    // O que se deve em horas abate as extras, hora por hora: primeiro a dívida que veio de antes, nas extras comuns.
+    // O que se deve em horas abate as extras comuns, hora por hora; as de domingo/feriado só saem por folga pelo banco.
     let comuns = veio.extra + r.extra;
     let cheias = veio.cheio + r.extraCheio;
-    const abater = (devidas: number) => {
+    const abater = (devidas: number, folga = false) => {
       const c = Math.min(comuns, Math.max(0, devidas));
       comuns -= c;
-      const d = Math.min(cheias, Math.max(0, devidas) - c);
+      const d = folga ? Math.min(cheias, Math.max(0, devidas) - c) : 0;
       cheias -= d;
       return { horas: c + d, valor: c * preco.extra + d * preco.cheio };
     };
     const antiga = abater(veio.debito);
-    const doMes = abater(r.debito + r.folgas);
+    const atrasos = abater(r.debito);
+    const folgas = abater(r.folgas, true);
+    const doMes = { horas: atrasos.horas + folgas.horas, valor: atrasos.valor + folgas.valor };
     linhas = [
       { rotulo: 'Horas extras do mês', conta: `${formatarHoras(r.extra)} × ${formatarReais(preco.extra)} (${taxas.adicionalExtra}%)`, valor: r.extra * preco.extra },
       { rotulo: 'Domingo/feriado do mês', conta: `${formatarHoras(r.extraCheio)} × ${formatarReais(preco.cheio)} (${taxas.adicionalDomingo}%)`, valor: r.extraCheio * preco.cheio },

@@ -122,6 +122,7 @@ function useHorarioRealizado(props: EditorDoDiaProps) {
   const minimo = minimoDoIntervalo(pausaDoDia(funcionario, ctx.parametros, diaSemana), ctx);
   const marcado = Math.floor(cronometro.usadoSeg / 60);
   const pausaCurta = !falta && pausa < minimo;
+  const noturno = !!entrada && !!saida && (entrada < '05:00' || saida > '22:00' || saida < entrada);
   // Só dá pra lançar horário de hoje pra trás.
   const disponivel = dia.data <= paraISO(new Date()) && dia.status !== 'afastamento';
 
@@ -193,7 +194,7 @@ function useHorarioRealizado(props: EditorDoDiaProps) {
       {/* Linha sempre reservada: os avisos aparecem e somem sem a janela pular. */}
       {!falta && (
         <p data-aviso-horas className={`min-h-4 text-xs ${saidaInvalida ? 'text-bad' : 'text-warn'}`}>
-          {saidaInvalida ? 'Preencha saída e volta (a volta depois da saída) ou remova a linha.' : previa.extra - previa.semana > 2 && previa.previstas > 0 ? 'Mais de 2h além da jornada no dia: acima do limite comum da CLT.' : ''}
+          {saidaInvalida ? 'Preencha saída e volta (a volta depois da saída) ou remova a linha.' : previa.extra - previa.semana > 2 && previa.previstas > 0 ? 'Mais de 2h além da jornada no dia: acima do limite comum da CLT.' : noturno ? 'Trabalho entre 22h e 5h: o adicional noturno não é calculado aqui, lançar na folha.' : ''}
         </p>
       )}
     </div>

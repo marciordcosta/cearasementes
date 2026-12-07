@@ -18,7 +18,10 @@ export interface Saldos {
 
 const ZERO: Saldos = { extra: 0, cheio: 0, debito: 0, diarias: 0, reais: 0 };
 
-/** Horas devidas abatem primeiro as extras comuns e depois as de domingo/feriado: sobra um lado só. */
+/**
+ * Horas devidas abatem só as extras comuns. As de domingo/feriado não somem com atraso: são pagas a 100% ou viram folga
+ * (Lei 605/49, art. 9º).
+ */
 function normalizar(s: Saldos): Saldos {
   let { extra, cheio, debito } = s;
   if (extra < 0) [debito, extra] = [debito - extra, 0];
@@ -26,8 +29,6 @@ function normalizar(s: Saldos): Saldos {
   if (debito < 0) [extra, debito] = [extra - debito, 0];
   const comum = Math.min(extra, debito);
   [extra, debito] = [extra - comum, debito - comum];
-  const alto = Math.min(cheio, debito);
-  [cheio, debito] = [cheio - alto, debito - alto];
   const limpa = (v: number) => (Math.abs(v) < 1e-6 ? 0 : v);
   return { extra: limpa(extra), cheio: limpa(cheio), debito: limpa(debito), diarias: limpa(s.diarias), reais: Math.round(s.reais * 100) / 100 || 0 };
 }
@@ -68,13 +69,17 @@ export function acertoDoMes(f: Funcionario, mes: string, ctx: ContextoEscala, so
     const [ano, mes1] = atual.split('-').map(Number);
     const r = fecharMes(f, ano, mes1 - 1, ctx, solicitacoes);
     const anterior = saldo;
-    const antes = normalizar({
+    const semFolgas = normalizar({
       extra: anterior.extra + r.extra,
       cheio: anterior.cheio + r.extraCheio,
-      debito: anterior.debito + r.debito + r.folgas,
+      debito: anterior.debito + r.debito,
       diarias: anterior.diarias + (f.calculaPonto ? r.faltas - r.faltasAbonadas + r.dsr : 0),
       reais: anterior.reais + parcelas.filter((p) => p.data.startsWith(atual)).reduce((s, p) => s + p.valor, 0),
     });
+    // A folga pelo banco é a compensação: usa as extras comuns e, faltando, as de domingo/feriado.
+    const daComum = Math.min(semFolgas.extra, r.folgas);
+    const doCheio = Math.min(semFolgas.cheio, r.folgas - daComum);
+    const antes = normalizar({ ...semFolgas, extra: semFolgas.extra - daComum, cheio: semFolgas.cheio - doCheio, debito: semFolgas.debito + r.folgas - daComum - doCheio });
     const doMes = minhas.filter((q) => q.mes === atual);
     saldo = doMes.reduce((s, q) => normalizar({ extra: s.extra - q.extra, cheio: s.cheio - q.cheio, debito: s.debito - q.debito, diarias: s.diarias - q.diarias, reais: s.reais - (q.reais ?? 0) }), antes);
     if (atual >= mes) return { r, anterior, antes, depois: saldo, quitacoes: doMes };
@@ -94,6 +99,26 @@ export function bancoDeHoras(f: Funcionario, data: string, ctx: ContextoEscala, 
   ];
   const ate = meses.reduce((maior, d) => (d.slice(0, 7) > maior ? d.slice(0, 7) : maior), paraISO(new Date()).slice(0, 7));
   return horasDoSaldo(acertoDoMes(f, ate, ctx, solicitacoes, quitacoes).depois);
+}
+
+/** Prazo pra compensar o banco de horas por acordo individual (CLT art. 59 §5º). */
+export const MESES_DO_BANCO = 6;
+
+/**
+ * Horas do banco com mais de 6 meses, que precisam ser pagas. As folgas e quitações consomem primeiro as mais antigas:
+ * venceu o que passa do que foi creditado nos últimos 6 meses.
+ */
+export function horasVencidas(f: Funcionario, mes: string, ctx: ContextoEscala, solicitacoes: Solicitacao[], quitacoes: Quitacao[]): number {
+  const { depois } = acertoDoMes(f, mes, ctx, solicitacoes, quitacoes);
+  const saldo = horasDoSaldo(depois);
+  if (saldo <= 0) return 0;
+  const [ano, mes1] = mes.split('-').map(Number);
+  let recentes = 0;
+  for (let i = 0; i < MESES_DO_BANCO; i++) {
+    const r = fecharMes(f, ano, mes1 - 1 - i, ctx, solicitacoes);
+    recentes += r.extra + r.extraCheio;
+  }
+  return saldo - recentes > 0.001 ? saldo - recentes : 0;
 }
 
 /** Valor da hora, das extras e da diária no mês. */
