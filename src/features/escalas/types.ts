@@ -43,6 +43,8 @@ export interface Setor {
   /** Horário próprio do setor; null = o das Regras. */
   horarioInicio: string | null;
   horarioFim: string | null;
+  /** Intervalo do horário próprio; null = o das Regras. */
+  pausaMinutos?: number | null;
   /** Calcula banco de horas, desconto e folga compensatória. Desligado: as horas só ficam registradas. */
   calculaPonto: boolean;
 }
@@ -61,6 +63,8 @@ export interface Funcionario {
   horarioFim: string | null;
   ativo: boolean;
   ordem: number;
+  /** Vem do setor: intervalo do horário próprio. Não é gravado no funcionário. */
+  pausaMinutos?: number | null;
   /** Vem do setor. Ligado: o ponto gera hora extra, desconto e folga compensatória. */
   calculaPonto: boolean;
   /** Só na tela de um funcionário, para os colegas: mostra "Escala" no lugar dos horários. Não é gravado. */

@@ -112,13 +112,30 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
                             className={`num ${campoClasse} w-20 !px-1 text-center [&::-webkit-calendar-picker-indicator]:hidden ${s.horarioInicio ? '' : 'invisible'}`}
                           />
                       ))}
-                      {/* O horário próprio é igual em todos os dias, com o intervalo geral das Regras. */}
+                      <label className={`flex items-center gap-1 text-xs text-[var(--color-text-soft)] ${s.horarioInicio ? '' : 'invisible'}`}>
+                        pausa
+                        <input
+                          key={`pausa-${s.pausaMinutos}`}
+                          type="number"
+                          min="0"
+                          step="5"
+                          aria-label={`Intervalo de ${s.nome} em minutos`}
+                          defaultValue={s.pausaMinutos ?? parametros.pausaMinutos}
+                          onBlur={(e) => {
+                            const v = Math.max(0, parseInt(e.target.value) || 0);
+                            if (v !== (s.pausaMinutos ?? parametros.pausaMinutos)) onAtualizar(s.id, { pausaMinutos: v });
+                          }}
+                          className={`num ${campoClasse} w-16 !px-1 text-center`}
+                        />
+                      </label>
+                      {/* O horário próprio é igual em todos os dias. */}
                       {(() => {
                         const dias = Math.min(parametros.diasTrabalhoSemana, 7 - parametros.diasSemExpediente.length);
-                        const semana = s.horarioInicio && s.horarioFim ? dias * horasLiquidas(s.horarioInicio, s.horarioFim, parametros.pausaMinutos) : 0;
+                        const pausa = s.pausaMinutos ?? parametros.pausaMinutos;
+                        const semana = s.horarioInicio && s.horarioFim ? dias * horasLiquidas(s.horarioInicio, s.horarioFim, pausa) : 0;
                         return (
                           <span
-                            title={`${dias} dias, com ${parametros.pausaMinutos} min de intervalo`}
+                            title={`${dias} dias, com ${pausa} min de intervalo`}
                             className={`num w-28 whitespace-nowrap text-xs font-bold ${semana > parametros.horasSemanais + 0.001 ? 'text-bad' : 'text-good'} ${s.horarioInicio ? '' : 'invisible'}`}
                           >
                             {formatarHoras(semana)}/semana

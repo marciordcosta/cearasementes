@@ -151,7 +151,7 @@ export function simularJornada(p: EscalaParametros): JornadaSimulada {
 /** Horário e cálculo do ponto são definidos no setor; sem setor, vale o das regras, calculando. */
 export function comSetor(f: Funcionario, setores: Setor[]): Funcionario {
   const s = setores.find((x) => x.id === f.setorId);
-  return { ...f, horarioInicio: s?.horarioInicio ?? null, horarioFim: s?.horarioFim ?? null, calculaPonto: s?.calculaPonto ?? true };
+  return { ...f, horarioInicio: s?.horarioInicio ?? null, horarioFim: s?.horarioFim ?? null, pausaMinutos: s?.pausaMinutos ?? null, calculaPonto: s?.calculaPonto ?? true };
 }
 
 /** Horário do dia: horário próprio do funcionário (se tiver) → horário específico do dia da semana (ex.: sábado) → horário geral. */
@@ -167,9 +167,9 @@ export function chaveMesDaSemana(d: Date): string {
   return `${quinta.getFullYear()}-${String(quinta.getMonth() + 1).padStart(2, '0')}`;
 }
 
-/** Pausa do dia: a específica do dia da semana (ex.: sábado sem intervalo), senão a geral. Quem tem horário próprio usa a geral. */
+/** Pausa do dia: a específica do dia da semana (ex.: sábado sem intervalo), senão a geral. Com horário próprio, a do setor. */
 export function pausaDoDia(f: Funcionario, p: EscalaParametros, diaSemana: number): number {
-  if (f.horarioInicio || f.horarioFim) return p.pausaMinutos;
+  if (f.horarioInicio || f.horarioFim) return f.pausaMinutos ?? p.pausaMinutos;
   return p.horariosDia[diaSemana]?.pausaMinutos ?? p.pausaMinutos;
 }
 

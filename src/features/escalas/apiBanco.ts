@@ -179,7 +179,7 @@ export async function apagarExcecao(id: string): Promise<void> {
 
 export async function fetchSetores(): Promise<Setor[]> {
   const rows = await fetchAllRows<SetorRow>((from, to) => supabase.from('escala_setores').select('*').order('ordem').order('nome').range(from, to));
-  return rows.map((r) => ({ id: r.id, nome: r.nome, minimo: r.minimo, ordem: r.ordem, diasFolga: r.dias_folga ?? [], horarioInicio: r.horario_inicio ?? null, horarioFim: r.horario_fim ?? null, calculaPonto: r.calcula_ponto ?? true }));
+  return rows.map((r) => ({ id: r.id, nome: r.nome, minimo: r.minimo, ordem: r.ordem, diasFolga: r.dias_folga ?? [], horarioInicio: r.horario_inicio ?? null, horarioFim: r.horario_fim ?? null, pausaMinutos: r.pausa_minutos ?? null, calculaPonto: r.calcula_ponto ?? true }));
 }
 
 export async function inserirSetor(nome: string, ordem: number): Promise<void> {
@@ -189,7 +189,7 @@ export async function inserirSetor(nome: string, ordem: number): Promise<void> {
 
 export type SetorCampos = Partial<Omit<Setor, 'id' | 'ordem'>>;
 
-export async function atualizarSetor(id: string, { diasFolga, horarioInicio, horarioFim, calculaPonto, ...campos }: SetorCampos): Promise<void> {
+export async function atualizarSetor(id: string, { diasFolga, horarioInicio, horarioFim, pausaMinutos, calculaPonto, ...campos }: SetorCampos): Promise<void> {
   const { error } = await supabase
     .from('escala_setores')
     .update({
@@ -197,6 +197,7 @@ export async function atualizarSetor(id: string, { diasFolga, horarioInicio, hor
       ...(diasFolga !== undefined && { dias_folga: diasFolga }),
       ...(horarioInicio !== undefined && { horario_inicio: horarioInicio }),
       ...(horarioFim !== undefined && { horario_fim: horarioFim }),
+      ...(pausaMinutos !== undefined && { pausa_minutos: pausaMinutos }),
       ...(calculaPonto !== undefined && { calcula_ponto: calculaPonto }),
     })
     .eq('id', id);
