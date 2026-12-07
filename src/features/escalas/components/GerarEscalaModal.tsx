@@ -399,10 +399,8 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                       const linhas = g.membros.map((f) => {
                         const atual = naPrevia(f);
                         const fixas = colunasFixas.map((c) => c.conta(f));
-                        return { dias: metas.get(f.id) ?? atual, fixas, total: soma(metas.get(f.id) ?? atual) + soma(fixas), devido: soma(atual) + soma(fixas) };
+                        return { dias: metas.get(f.id) ?? atual, fixas };
                       });
-                      const total = soma(linhas.map((l) => l.total));
-                      const devido = soma(linhas.map((l) => l.devido));
                       return (
                         <Fragment key={g.setor?.id ?? 'sem'}>
                           {g.membros.map((f) => {
@@ -456,7 +454,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                                 {soma(linhas.map((l) => l.fixas[n]))}
                               </td>
                             ))}
-                            <td className={`whitespace-nowrap px-3 py-1.5 text-right ${total !== devido ? 'text-bad' : ''}`}>{total !== devido ? `${total} de ${devido}` : total}</td>
+                            <td />
                           </tr>
                         </Fragment>
                       );
