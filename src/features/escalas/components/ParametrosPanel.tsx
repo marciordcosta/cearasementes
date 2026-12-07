@@ -20,7 +20,7 @@ function ResumoDaJornada({ form, funcionarios, setores }: { form: EscalaParametr
   const chave = JSON.stringify([form.diasTrabalhoSemana, form.horarioInicio, form.horarioFim, form.pausaMinutos, form.horariosDia, form.diasSemExpediente, form.horasSemanais, funcionarios, setores]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const equipe = useMemo(() => simularEquipe(form, funcionarios, setores, []), [chave]);
-  const entre = ([a, b]: [number, number], texto: (v: number) => string = String) => (texto(a) === texto(b) ? texto(a) : `${texto(a)} a ${texto(b)}`);
+  const entre = ([a, b]: [number, number]) => (a === b ? String(a) : `${a} a ${b}`);
   const nomes = (dias: number[]) => dias.map((d) => NOMES_DIA_CURTO[d]).join(', ');
   const titulo = 'mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-soft)]';
 
@@ -50,13 +50,13 @@ function ResumoDaJornada({ form, funcionarios, setores }: { form: EscalaParametr
         <div data-setores>
           <p className={`${titulo} !mb-0 px-4 pt-4`}>Média semanal por setor</p>
           {equipe.setores.map((s) => {
-            const acima = s.media[1] > form.horasSemanais + 0.001;
+            const acima = s.media > form.horasSemanais + 0.001;
             return (
               <div key={s.nome} className="px-4 py-3">
                 <p className="font-semibold">
                   {s.nome} <span className="text-xs font-normal text-[var(--color-text-soft)]">· {s.pessoas} pessoa(s)</span>
                 </p>
-                <p className={`num text-xl font-bold leading-tight ${acima ? 'text-bad' : 'text-good'}`}>{entre(s.media, formatarHoras)}</p>
+                <p className={`num text-xl font-bold leading-tight ${acima ? 'text-bad' : 'text-good'}`}>{formatarHoras(s.media)}</p>
                 {!form.diasSemExpediente.includes(6) && (
                   <p className="num text-xs text-[var(--color-text-soft)]">{s.sabadoFixo ? 'Folga fixa no sábado' : `Sábados de folga: ${entre(s.sabadosNoMes)} no mês por pessoa`}</p>
                 )}

@@ -18,8 +18,8 @@ export interface SetorSimulado {
   sabadosNoPeriodo: [number, number];
   /** Meses (`mm/aaaa`) em que alguém ficou sem sábado de folga. */
   mesesSemSabado: string[];
-  /** Média de horas numa semana sem feriado: a menor e a maior entre as pessoas. */
-  media: [number, number];
+  /** Média de horas das pessoas do setor numa semana sem feriado. */
+  media: number;
 }
 
 export interface Simulacao {
@@ -87,7 +87,7 @@ export function simularEquipe(p: EscalaParametros, funcionarios: Funcionario[], 
         sabadosNoMes: faixa(g.membros.flatMap((f) => sabados.get(f.id)!)),
         sabadosNoPeriodo: faixa(g.membros.map((f) => sabados.get(f.id)!.reduce((a, b) => a + b, 0))),
         mesesSemSabado: podeFolgar(setores.find((s) => s.nome === g.nome)?.diasFolga, 6) ? meses.filter((_, i) => g.membros.some((f) => sabados.get(f.id)![i] === 0)) : [],
-        media: faixa(g.membros.map(media)),
+        media: g.membros.reduce((s, f) => s + media(f), 0) / g.membros.length,
       })),
     media: livres.reduce((s, f) => s + media(f), 0) / livres.length,
   };
