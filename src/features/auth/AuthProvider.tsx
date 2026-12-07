@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { RealtimeChannel, Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
-import { emailAutorizado } from './allowedEmails';
+import { fetchMeuCadastro } from '@/features/usuarios/banco';
+import type { UsuarioSistema } from '@/features/usuarios/store';
+import { ehUsuarioInterno, emailAutorizado } from './allowedEmails';
 
 export interface UsuarioOnline {
   id: string;
@@ -15,11 +17,13 @@ interface AuthContextValue {
   /** Login com Google concluído, mas o e-mail não está na lista autorizada (ver allowedEmails.ts) — a sessão já foi encerrada sozinha. */
   naoAutorizado: boolean;
   sair: () => void;
+  /** Cadastro de quem entrou com usuário e senha; `null` pro administrador. */
+  perfil: UsuarioSistema | null;
   /** Quem está com o app aberto agora (Realtime Presence — não é histórico, some assim que fecha a aba). */
   usuariosOnline: UsuarioOnline[];
 }
 
-const AuthContext = createContext<AuthContextValue>({ session: null, carregando: true, naoAutorizado: false, sair: () => {}, usuariosOnline: [] });
+const AuthContext = createContext<AuthContextValue>({ session: null, carregando: true, naoAutorizado: false, sair: () => {}, usuariosOnline: [], perfil: null });
 
 /**
  * Sessão do Supabase Auth (login com Google) — checa o e-mail contra a lista autorizada assim que a
@@ -31,6 +35,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [carregando, setCarregando] = useState(true);
   const [naoAutorizado, setNaoAutorizado] = useState(false);
   const [usuariosOnline, setUsuariosOnline] = useState<UsuarioOnline[]>([]);
+  const [perfil, setPerfil] = useState<UsuarioSistema | null>(null);
+  const interno = session && ehUsuarioInterno(session.user.email) ? session.user.id : null;
+
+  // Usuário e senha: sem cadastro ativo não entra.
+  useEffect(() => {
+    if (!interno) {
+      setPerfil(null);
+      return;
+    }
+    let valendo = true;
+    fetchMeuCadastro(interno)
+      .catch(() => null)
+      .then((p) => {
+        if (!valendo) return;
+        if (p && !p.bloqueado) return setPerfil(p);
+        setNaoAutorizado(true);
+        setSession(null);
+        supabase.auth.signOut();
+      });
+    return () => {
+      valendo = false;
+    };
+  }, [interno]);
 
   useEffect(() => {
     function aplicarSessao(novaSessao: Session | null) {
@@ -80,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [session]);
 
-  return <AuthContext.Provider value={{ session, carregando, naoAutorizado, sair: () => supabase.auth.signOut(), usuariosOnline }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, carregando: carregando || (!!interno && perfil?.id !== interno), naoAutorizado, sair: () => supabase.auth.signOut(), usuariosOnline, perfil: perfil?.id === interno ? perfil : null }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

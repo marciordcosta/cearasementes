@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -9,6 +9,8 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { fetchFuncionarios } from '@/features/escalas/api';
 import { emRascunho } from '@/features/escalas/modo';
 import type { Funcionario } from '@/features/escalas/types';
+import { fetchUsuarios, noServidor } from '@/features/usuarios/banco';
+import { mensagemDeErro } from '@/lib/errors';
 import { apagarUsuario, DOMINIO_USUARIOS, MODULOS, problemaDoNome, salvarUsuario, useUsuarios, useVerComo, type UsuarioSistema } from '@/features/usuarios/store';
 
 const campoClasse = 'w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-2 text-sm text-[var(--color-text)]';
@@ -35,7 +37,10 @@ function CamposSenha({ senha, repetida, onSenha, onRepetida }: { senha: string; 
   );
 }
 
-function UsuarioModal({ usuario, funcionarios, usuarios, onClose }: { usuario: UsuarioSistema | null; funcionarios: Funcionario[]; usuarios: UsuarioSistema[]; onClose: () => void }) {
+type Salvar = (dados: Omit<UsuarioSistema, 'id'>, id: string | null, senha: string) => Promise<void>;
+
+function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { usuario: UsuarioSistema | null; funcionarios: Funcionario[]; usuarios: UsuarioSistema[]; onSalvar: Salvar; onClose: () => void }) {
+  const [salvando, setSalvando] = useState(false);
   const [nome, setNome] = useState(usuario?.usuario ?? '');
   const [funcionarioId, setFuncionarioId] = useState(usuario?.funcionarioId ?? '');
   const [modulos, setModulos] = useState(usuario?.modulos ?? ['/escalas']);
@@ -45,15 +50,22 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onClose }: { usuario: U
   // Cada funcionário só pode estar ligado a um usuário.
   const ocupados = new Set(usuarios.filter((u) => u.id !== usuario?.id).map((u) => u.funcionarioId));
 
-  function salvar() {
+  async function salvar() {
     const problema =
-      problemaDoNome(nome, usuario?.id ?? null) ??
+      problemaDoNome(nome) ??
+      (usuarios.some((u) => u.usuario === nome && u.id !== usuario?.id) ? 'Já existe um usuário com esse nome.' : null) ??
       (usuario ? null : problemaDaSenha(senha, repetida)) ??
       (modulos.length === 0 ? 'Marque pelo menos um módulo.' : null) ??
       (modulos.includes('/escalas') && !funcionarioId ? 'Escolha o funcionário, pra ele ver a própria escala.' : null);
     if (problema) return setErro(problema);
-    salvarUsuario({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false }, usuario?.id ?? null);
-    onClose();
+    setSalvando(true);
+    try {
+      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false }, usuario?.id ?? null, senha);
+      onClose();
+    } catch (e) {
+      setErro(mensagemDeErro(e, 'Falha ao salvar o usuário.'));
+      setSalvando(false);
+    }
   }
 
   return (
@@ -66,8 +78,8 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onClose }: { usuario: U
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" onClick={salvar}>
-            Salvar
+          <Button variant="primary" disabled={salvando} onClick={salvar}>
+            {salvando ? 'Salvando…' : 'Salvar'}
           </Button>
         </>
       }
@@ -112,7 +124,7 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onClose }: { usuario: U
   );
 }
 
-function SenhaModal({ usuario, onClose, onPronto }: { usuario: UsuarioSistema; onClose: () => void; onPronto: () => void }) {
+function SenhaModal({ usuario, onClose, onPronto }: { usuario: UsuarioSistema; onClose: () => void; onPronto: (senha: string) => void }) {
   const [senha, setSenha] = useState('');
   const [repetida, setRepetida] = useState('');
   const [erro, setErro] = useState<string | null>(null);
@@ -130,7 +142,7 @@ function SenhaModal({ usuario, onClose, onPronto }: { usuario: UsuarioSistema; o
             onClick={() => {
               const problema = problemaDaSenha(senha, repetida);
               if (problema) return setErro(problema);
-              onPronto();
+              onPronto(senha);
             }}
           >
             Redefinir
@@ -149,14 +161,39 @@ function SenhaModal({ usuario, onClose, onPronto }: { usuario: UsuarioSistema; o
 export function UsuariosPage() {
   const { session } = useAuth();
   const verComo = useVerComo();
-  // Ainda só existe no rascunho; sem sessão só se chega aqui pela prévia local, que é do administrador.
-  const permitido = emRascunho() && (!session || ehAdministrador(session.user.email)) && !verComo;
-  const usuarios = useUsuarios();
-  const { data: funcionarios = [] } = useQuery({ queryKey: ['escalas', 'rascunho', 'funcionarios'], queryFn: fetchFuncionarios, enabled: permitido });
+  const rascunho = emRascunho();
+  // Sem sessão só se chega aqui pela prévia local, que é do administrador.
+  const permitido = session ? ehAdministrador(session.user.email) && !(rascunho && verComo) : rascunho && !verComo;
+  const locais = useUsuarios();
+  const queryClient = useQueryClient();
+  const { data: doBanco = [], error } = useQuery({ queryKey: ['usuarios'], queryFn: fetchUsuarios, enabled: permitido && !rascunho });
+  const usuarios = rascunho ? locais : doBanco;
+  const { data: funcionarios = [] } = useQuery({ queryKey: ['escalas', rascunho ? 'rascunho' : 'banco', 'funcionarios'], queryFn: fetchFuncionarios, enabled: permitido });
   const [editando, setEditando] = useState<UsuarioSistema | 'novo' | null>(null);
   const [trocandoSenha, setTrocandoSenha] = useState<UsuarioSistema | null>(null);
   const [apagando, setApagando] = useState<UsuarioSistema | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [falha, setFalha] = useState<string | null>(null);
+
+  async function gravarNoBanco(acao: Parameters<typeof noServidor>[0], dados: Record<string, unknown>) {
+    await noServidor(acao, dados);
+    await queryClient.invalidateQueries({ queryKey: ['usuarios'] });
+  }
+  const salvar: Salvar = async (dados, id, senha) => {
+    if (rascunho) return salvarUsuario(dados, id);
+    await gravarNoBanco(id ? 'alterar' : 'criar', { ...dados, id, senha });
+  };
+  /** Ações do cartão: o erro aparece no topo. */
+  async function agir(acao: () => Promise<void>, pronto?: string) {
+    setAviso(null);
+    setFalha(null);
+    try {
+      await acao();
+      if (pronto) setAviso(pronto);
+    } catch (e) {
+      setFalha(mensagemDeErro(e, 'Falha ao alterar o usuário.'));
+    }
+  }
 
   const nomeDoFuncionario = (id: string | null) => funcionarios.find((f) => f.id === id)?.nome ?? '—';
 
@@ -166,9 +203,12 @@ export function UsuariosPage() {
         <Card className="p-8 text-center text-sm text-[var(--color-text-soft)]">Só o administrador acessa os usuários.</Card>
       ) : (
         <div className="space-y-4">
-          <p className="rounded-lg border border-warn/40 bg-warn-soft p-2.5 text-xs text-warn">
-            <strong>Prévia:</strong> os usuários ficam salvos só neste aparelho e ainda não fazem login. A senha digitada não é guardada. Pra testar a visão de alguém, use "Ver como" nas Escalas.
-          </p>
+          {rascunho && (
+            <p className="rounded-lg border border-warn/40 bg-warn-soft p-2.5 text-xs text-warn">
+              <strong>Prévia:</strong> os usuários ficam salvos só neste aparelho e não fazem login. Pra testar a visão de alguém, use "Ver como" nas Escalas.
+            </p>
+          )}
+          {(falha || error) && <p className="rounded-lg border border-bad/40 bg-bad-soft p-2.5 text-sm text-bad">{falha ?? mensagemDeErro(error, 'Falha ao carregar os usuários.')}</p>}
           {aviso && <p className="rounded-lg border border-good/30 bg-good-soft p-2.5 text-sm text-good">{aviso}</p>}
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-[var(--color-text-soft)]">
@@ -195,7 +235,7 @@ export function UsuariosPage() {
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => (setAviso(null), setEditando(u))}>Editar</Button>
                   <Button onClick={() => (setAviso(null), setTrocandoSenha(u))}>Redefinir senha</Button>
-                  <Button onClick={() => salvarUsuario({ ...u, bloqueado: !u.bloqueado }, u.id)}>{u.bloqueado ? 'Desbloquear' : 'Bloquear'}</Button>
+                  <Button onClick={() => agir(async () => (rascunho ? salvarUsuario({ ...u, bloqueado: !u.bloqueado }, u.id) : gravarNoBanco('bloquear', { id: u.id, bloqueado: !u.bloqueado })))}>{u.bloqueado ? 'Desbloquear' : 'Bloquear'}</Button>
                   <Button variant="danger" onClick={() => setApagando(u)}>
                     Excluir
                   </Button>
@@ -206,14 +246,15 @@ export function UsuariosPage() {
         </div>
       )}
 
-      {permitido && editando && <UsuarioModal usuario={editando === 'novo' ? null : editando} funcionarios={funcionarios} usuarios={usuarios} onClose={() => setEditando(null)} />}
+      {permitido && editando && <UsuarioModal usuario={editando === 'novo' ? null : editando} funcionarios={funcionarios} usuarios={usuarios} onSalvar={salvar} onClose={() => setEditando(null)} />}
       {permitido && trocandoSenha && (
         <SenhaModal
           usuario={trocandoSenha}
           onClose={() => setTrocandoSenha(null)}
-          onPronto={() => {
-            setAviso(`Senha de ${trocandoSenha.usuario} conferida (na prévia ela não é guardada).`);
+          onPronto={(senha) => {
+            const u = trocandoSenha;
             setTrocandoSenha(null);
+            agir(async () => (rascunho ? undefined : gravarNoBanco('senha', { id: u.id, senha })), `Senha de ${u.usuario} redefinida.`);
           }}
         />
       )}
@@ -227,7 +268,8 @@ export function UsuariosPage() {
             <Button
               variant="danger"
               onClick={() => {
-                if (apagando) apagarUsuario(apagando.id);
+                const u = apagando;
+                if (u) agir(async () => (rascunho ? apagarUsuario(u.id) : gravarNoBanco('apagar', { id: u.id })));
                 setApagando(null);
               }}
             >

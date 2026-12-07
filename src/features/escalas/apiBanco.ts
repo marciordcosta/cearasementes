@@ -360,6 +360,12 @@ export async function resolverSolicitacao(id: string, status: StatusSolicitacao,
   if (!data?.length) throw new Error('O pedido não pôde ser alterado: já foi resolvido ou falta permissão.');
 }
 
+/** O colega aceita a troca: a função do banco confere o pedido, muda a escala e aprova. */
+export async function aceitarTroca(id: string): Promise<void> {
+  const { error } = await supabase.rpc('aceitar_troca' as never, { pedido: id } as never);
+  if (error) throw error;
+}
+
 export async function fetchHistorico(): Promise<Registro[]> {
   const { data, error } = await supabase.from('escala_historico').select('*').order('quando', { ascending: false }).limit(300);
   if (error) throw error;

@@ -25,7 +25,7 @@ const NAV_ITEMS_PRINCIPAIS: NavItem[] = [
 // mais esporádica do que navegar entre BI e Precificação no dia a dia.
 const ITEM_UPLOADS: NavItem = { to: '/uploads', label: 'Uploads', Icone: Upload };
 
-// Por enquanto só no rascunho do PC, e só pro administrador.
+// Só o administrador.
 const ITEM_USUARIOS: NavItem = { to: '/usuarios', label: 'Usuários', Icone: Users };
 
 function IconNavLink({ item }: { item: NavItem }) {
@@ -67,12 +67,12 @@ interface SidebarProps {
 // flex-1 + justify-center no <nav>), reajustando sozinhos conforme mais
 // módulos entram na lista; Uploads continua fixo embaixo, separado do grupo.
 export function Sidebar({ mostrarParametrizacao, onAbrirParametrizacao }: SidebarProps) {
-  const { session } = useAuth();
+  const { session, perfil } = useAuth();
   const simulado = useVerComo();
-  const usuario = emRascunho() ? simulado : null;
+  const usuario = emRascunho() ? simulado : perfil;
   const liberado = (item: NavItem) => !usuario || usuario.modulos.includes(item.to);
   const principais = NAV_ITEMS_PRINCIPAIS.filter(liberado);
-  if (emRascunho() && !usuario && (!session || ehAdministrador(session.user.email))) principais.push(ITEM_USUARIOS);
+  if (!usuario && (session ? ehAdministrador(session.user.email) : emRascunho())) principais.push(ITEM_USUARIOS);
   return (
     <aside className="flex h-full w-[68px] shrink-0 flex-col items-center gap-2 py-4">
       <nav className="flex flex-1 flex-col items-center justify-center gap-2">

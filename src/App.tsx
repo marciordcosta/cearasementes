@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useAuth } from './features/auth/AuthProvider';
 import { LoginPage } from './features/auth/LoginPage';
-import { previaSemLogin, RASCUNHO_DISPONIVEL } from './features/escalas/modo';
+import { previaSemLogin } from './features/escalas/modo';
 import { ArquivosPage } from './pages/ArquivosPage';
 import { CatalogoPublicoPage } from './pages/CatalogoPublicoPage';
 import { ConciliacaoPage } from './pages/ConciliacaoPage';
@@ -26,8 +26,7 @@ const PAGINAS = [
   { path: '/conciliacao', Componente: ConciliacaoPage },
   { path: '/arquivos', Componente: ArquivosPage },
   { path: '/escalas', Componente: EscalasPage },
-  // Usuários ainda não grava no banco: só existe rodando no PC.
-  ...(RASCUNHO_DISPONIVEL ? [{ path: '/usuarios', Componente: UsuariosPage }] : []),
+  { path: '/usuarios', Componente: UsuariosPage },
   { path: '/teste-campo', Componente: TesteCampoPage },
 ];
 
@@ -42,7 +41,9 @@ const PAGINAS = [
 export default function App() {
   const location = useLocation();
   const [visitadas, setVisitadas] = useState<Set<string>>(() => new Set([location.pathname]));
-  const { session, carregando } = useAuth();
+  const { session, carregando, perfil } = useAuth();
+  // Usuário com senha só abre os módulos marcados no cadastro dele (o Teste de Campo vai junto com Arquivos).
+  const liberada = (path: string) => !perfil || perfil.modulos.includes(path === '/teste-campo' ? '/arquivos' : path);
 
   useEffect(() => {
     setVisitadas((prev) => (prev.has(location.pathname) ? prev : new Set(prev).add(location.pathname)));
@@ -61,10 +62,11 @@ export default function App() {
 
   if (carregando) return null;
   if (!session && !previaSemLogin()) return <LoginPage />;
+  if (perfil && !liberada(location.pathname)) return <Navigate to={perfil.modulos[0] ?? '/escalas'} replace />;
 
   return (
     <div className="relative min-h-screen">
-      {PAGINAS.filter((p) => visitadas.has(p.path)).map(({ path, Componente }) => {
+      {PAGINAS.filter((p) => visitadas.has(p.path) && liberada(p.path)).map(({ path, Componente }) => {
         const ativa = path === location.pathname;
         return (
           <div

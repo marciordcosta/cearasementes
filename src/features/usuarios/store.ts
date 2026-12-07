@@ -1,6 +1,6 @@
 /**
- * Usuários do sistema — por enquanto só no rascunho deste PC (localStorage), pra testar a tela e a visão de cada um.
- * A senha NÃO é guardada aqui: quando for pro banco, quem a guarda (criptografada) é o Supabase Auth.
+ * Tipos e regras dos usuários, e a cópia de rascunho deste PC (localStorage) pra testar a visão de cada um.
+ * No banco ver banco.ts; a senha só existe no Supabase Auth.
  */
 import { useMemo, useSyncExternalStore } from 'react';
 
@@ -62,10 +62,10 @@ export function definirVerComo(id: string): void {
 }
 
 /** Nome de usuário em minúsculas e sem espaços; devolve o motivo quando não serve. */
-export function problemaDoNome(nome: string, id: string | null): string | null {
+export function problemaDoNome(nome: string): string | null {
   if (!/^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/.test(nome) || nome.length < 3 || nome.includes('..'))
     return 'Use pelo menos 3 caracteres: letras sem acento, números, ponto, hífen ou _.';
-  return ler().some((u) => u.usuario === nome && u.id !== id) ? 'Já existe um usuário com esse nome.' : null;
+  return null;
 }
 
 export function salvarUsuario(dados: Omit<UsuarioSistema, 'id'>, id: string | null): void {

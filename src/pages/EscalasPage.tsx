@@ -57,6 +57,7 @@ import {
   type PontoInput,
   type FuncionarioInput,
 } from '@/features/escalas/api';
+import { aceitarTroca } from '@/features/escalas/apiBanco';
 import { carregarExemplo, descartarRascunho } from '@/features/escalas/apiLocal';
 import { comSetor, chaveMesDaSemana, deISO, diaDoFuncionario, PARAMETROS_PADRAO, paraISO, segundaDaSemana, somarDias } from '@/features/escalas/calculations';
 import { AgendaFuncionario } from '@/features/escalas/components/AgendaFuncionario';
@@ -115,13 +116,13 @@ function Indicador({ rotulo, valor, destaque, onClick }: { rotulo: string; valor
 
 export function EscalasPage() {
   const queryClient = useQueryClient();
-  const { session } = useAuth();
+  const { session, perfil } = useAuth();
   const email = session?.user.email ?? '';
   const [rascunho, setRascunho] = useState(emRascunho);
   const usuarios = useUsuarios();
   const simulado = useVerComo();
   // Só no rascunho: a tela como um usuário criado no módulo Usuários veria.
-  const usuario = rascunho ? simulado : null;
+  const usuario = rascunho ? simulado : perfil;
   // Sem sessão só se chega aqui pela prévia local (ver App.tsx), que é do próprio administrador.
   const admin = (!session || ehAdministrador(email)) && !usuario;
   const quem = usuario ? `${usuario.usuario}@${DOMINIO_USUARIOS}` : email || 'prévia local';
@@ -493,6 +494,8 @@ export function EscalasPage() {
         if (s.tipo === 'troca') {
           const problema = colega && s.dataB ? problemaDaTroca(f, colega, s.dataA, s.dataB, ctx) : 'Troca incompleta.';
           if (problema) throw new Error(problema);
+          // O colega não grava na escala: o banco aplica a troca por ele.
+          if (!admin && !rascunho) return await aceitarTroca(s.id);
           await gravarAjustes(ajustesDaTroca(f, colega!, s.dataA, s.dataB!));
         } else {
           const plano = planejarFolga(f, s.dataA, s.compensatoria, ctx, funcionarios);
