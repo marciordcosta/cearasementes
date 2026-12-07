@@ -49,7 +49,8 @@ export function ResumoFolgas({ funcionarios, ctx, ano, mes0 }: ResumoFolgasProps
             {funcionarios.map((f, i) => {
               const n = folgasEscaladas(f, datas, ctx);
               return (
-                <tr key={f.id} className="num border-b border-[var(--color-line)] text-[var(--color-text)] last:border-b-0">
+                // Linha grossa embaixo do último de cada setor (a lista já vem agrupada).
+                <tr key={f.id} className={`num text-[var(--color-text)] last:border-b-0 ${i < funcionarios.length - 1 && funcionarios[i + 1].setorId !== f.setorId ? 'border-b-[3px] border-[#8c9bb2]' : 'border-b border-[var(--color-line)]'}`}>
                   <td className="whitespace-nowrap px-3 py-1.5 font-semibold">{f.nome}</td>
                   {colunas.map((d) => (
                     <td key={d} className={`px-2 py-1.5 text-center ${n[d] ? '' : 'text-[var(--color-text-soft)]'}`}>
