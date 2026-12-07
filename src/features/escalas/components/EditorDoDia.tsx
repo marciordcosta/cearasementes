@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowLeftRight, Check, CirclePlus, RotateCcw, Stethoscope, Undo2, UserX } from 'lucide-react';
+import { Check, CirclePlus, RotateCcw, Stethoscope, Undo2, UserX } from 'lucide-react';
 import type { PontoInput } from '../api';
 import { horarioNaData, deISO, formatarHoras, paraISO } from '../calculations';
 import { situacaoDoIntervalo } from '../intervalo';
@@ -36,10 +36,7 @@ interface EditorDoDiaProps extends DadosDoDia {
   acoes: ReactNode;
   /** Banco de horas: logo abaixo do saldo do dia. */
   banco: ReactNode;
-  /** Atalhos que dependem do dia: trocar folga, virar extra. */
-  podeTrocar: boolean;
   podeExtra: boolean;
-  onTrocar: () => void;
   onExtra: () => void;
   onDesfazerExtra: () => void;
   onRegistrarFalta: () => void;
@@ -230,11 +227,6 @@ export function EditorDoDia(p: EditorDoDiaProps) {
         {temOQueRedefinir && (
           <BotaoIcone rotulo="Redefinir" className={branco} onClick={redefinir}>
             <RotateCcw size={19} />
-          </BotaoIcone>
-        )}
-        {p.podeTrocar && (
-          <BotaoIcone rotulo="Trocar folga com colega do setor" className={branco} onClick={p.onTrocar}>
-            <ArrowLeftRight size={19} />
           </BotaoIcone>
         )}
         {p.podeExtra && (

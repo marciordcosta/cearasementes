@@ -166,9 +166,7 @@ export function DiaModal({ open, funcionario, dia, admin, onSalvar, onRestaurar,
               </>
             }
             {...ponto}
-            podeTrocar={podeTrocar}
             podeExtra={podeExtra}
-            onTrocar={onTrocar}
             onExtra={onExtra}
             onDesfazerExtra={onDesfazerExtra}
             onRegistrarFalta={() => onSalvar({ funcionarioId: funcionario.id, data: dia.data, tipo: 'falta', horarioInicio: null, horarioFim: null, observacao: 'Falta' })}
