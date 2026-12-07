@@ -154,10 +154,13 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
   const erros = [...doSorteio, ...(conferencia?.erros ?? [])];
 
   const datas = resultado ? resultado.semanas.flatMap((s) => Array.from({ length: 7 }, (_, i) => new Date(s.getFullYear(), s.getMonth(), s.getDate() + i))) : [];
+  /** A escala vai de semana em semana; as contagens de folga são só dos dias do próprio mês. */
+  const noMes = (d: Date) => d.getMonth() === mes1 - 1;
+  const datasDoMes = datas.filter(noMes);
   /** Folgas por dia da semana de cada um na prévia. */
-  const naPrevia = (f: Funcionario) => folgasPorDia(f, datas, ctxPrevia!);
+  const naPrevia = (f: Funcionario) => folgasPorDia(f, datasDoMes, ctxPrevia!);
   /** Descansos que não se mexem: os dias sem expediente (um domingo por semana) e os feriados com folga. */
-  const descansos = (f: Funcionario) => datas.map((d) => diaDoFuncionario(f, d, ctxPrevia!)).filter((d) => d.status === 'fechado' || d.status === 'feriado');
+  const descansos = (f: Funcionario) => datasDoMes.map((d) => diaDoFuncionario(f, d, ctxPrevia!)).filter((d) => d.status === 'fechado' || d.status === 'feriado');
   const colunasFixas = ctxPrevia
     ? [
         ...ORDEM_DIAS.filter((dia) => ctx.parametros.diasSemExpediente.includes(dia)).map((dia) => ({ nome: NOMES_DIA_CURTO[dia], conta: (f: Funcionario) => descansos(f).filter((d) => d.status === 'fechado' && d.diaSemana === dia).length })),
@@ -197,10 +200,10 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
     const mexidas: string[] = [];
     for (let passo = 0; passo < datas.length; passo++) {
       const agora = montarPrevia(resultado, novos, ativos, ctx, iniciado).ctx;
-      const atual = folgasPorDia(f, datas, agora);
+      const atual = folgasPorDia(f, datasDoMes, agora);
       if (pedido.every((x, d) => x === atual[d])) return { ajustes: novos, datas: mexidas };
       const opcoes = resultado.semanas.flatMap((_, s) => {
-        const semana = datas.slice(s * 7, s * 7 + 7).map((d) => diaDoFuncionario(f, d, agora));
+        const semana = datas.slice(s * 7, s * 7 + 7).filter(noMes).map((d) => diaDoFuncionario(f, d, agora));
         const saem = semana.filter((d) => d.status === 'folga' && !d.compensatoria && atual[d.diaSemana] > pedido[d.diaSemana]);
         const entram = semana.filter((d) => d.trabalha && atual[d.diaSemana] < pedido[d.diaSemana]);
         return saem.flatMap((de) => entram.map((para) => ({ de: de.data, para: para.data })));
@@ -521,7 +524,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
             <GradeEmLinha
               semanas={resultado.semanas.map((_, n) => datas.slice(n * 7, n * 7 + 7))}
               funcionarios={agruparPorSetor(ativos, setores).flatMap((g) => g.membros)}
-              apagado={(d) => d.getMonth() !== mes1 - 1}
+              apagado={(d) => !noMes(d)}
               nome={(f) => (
                 <>
                   {f.nome}
