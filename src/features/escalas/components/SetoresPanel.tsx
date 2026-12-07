@@ -101,17 +101,17 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
                         <option value="padrao">Padrão</option>
                         <option value="proprio">Próprio</option>
                       </select>
-                      {s.horarioInicio &&
-                        (['horarioInicio', 'horarioFim'] as const).map((campo) => (
+                      {/* No horário padrão os campos ficam invisíveis, guardando o lugar pra tabela não pular. */}
+                      {(['horarioInicio', 'horarioFim'] as const).map((campo) => (
                           <input
                             key={`${campo}-${s[campo]}`}
                             type="time"
                             aria-label={`${campo === 'horarioInicio' ? 'Início' : 'Fim'} de ${s.nome}`}
                             defaultValue={s[campo] ?? ''}
                             onBlur={(e) => e.target.value && e.target.value !== s[campo] && onAtualizar(s.id, { [campo]: e.target.value })}
-                            className={`num ${campoClasse} !px-1 text-center [&::-webkit-calendar-picker-indicator]:hidden`}
+                            className={`num ${campoClasse} w-20 !px-1 text-center [&::-webkit-calendar-picker-indicator]:hidden ${s.horarioInicio ? '' : 'invisible'}`}
                           />
-                        ))}
+                      ))}
                     </div>
                   </td>
                   <td className="px-4 py-2 text-center">
