@@ -10,6 +10,7 @@ const TOPO = 'bg-[var(--color-navy)] text-white';
 export const COLUNA_DE_HOJE = '!border-x-2 !border-x-good';
 /** Quadro de dia trabalhado: cinza clarinho sobre a linha branca. */
 export const QUADRO_DE_TRABALHO = 'bg-[color-mix(in_srgb,#64748b_11%,var(--color-surface))]';
+export const QUADRO_DE_FERIADO = 'bg-[#facc15]';
 export const QUADRO_BASE = 'relative mx-auto flex h-6 w-6 items-center justify-center rounded font-semibold hover:ring-2 hover:ring-[var(--color-accent)]';
 
 interface GradeEmLinhaProps {

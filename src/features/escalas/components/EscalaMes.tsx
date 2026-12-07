@@ -5,7 +5,7 @@ import { agruparPorSetor, rotuloDoDia } from '../compartilhar';
 import type { ContextoEscala, DiaEscala, Funcionario, Setor } from '../types';
 import { folgaDeTroca } from '../solicitacoes';
 import { ResumoFolgas } from './ResumoFolgas';
-import { GradeEmLinha, QUADRO_BASE, QUADRO_DE_TRABALHO } from './GradeEmLinha';
+import { GradeEmLinha, QUADRO_BASE, QUADRO_DE_FERIADO, QUADRO_DE_TRABALHO } from './GradeEmLinha';
 import { COR_AFASTAMENTO, textoPendente, type DiaPendente } from './visual';
 
 interface EscalaMesProps {
@@ -26,6 +26,7 @@ function marca(dia: DiaEscala, hoje: string): [string, string] {
   if (dia.extra) return ['E', `bg-[#f97316] text-white${dia.data < hoje ? ' opacity-70' : ''}`];
   if (dia.trabalha) return ['', QUADRO_DE_TRABALHO];
   if (dia.status === 'folga' || dia.status === 'fechado') return ['', `bg-[#2563eb]${dia.data < hoje ? ' opacity-60' : ''}`];
+  if (dia.status === 'feriado') return ['', `${QUADRO_DE_FERIADO}${dia.data < hoje ? ' opacity-60' : ''}`];
   if (dia.status === 'falta') return ['X', 'bg-bad text-white'];
   if (dia.status === 'afastamento') return [dia.afastamento === 'ferias' ? 'Fé' : 'At', COR_AFASTAMENTO[dia.afastamento ?? 'outro']];
   if (dia.status === 'sem_escala') return ['', 'border border-dashed border-[var(--color-line)]'];
@@ -79,7 +80,7 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
           );
         }}
       />
-      <p className="text-xs text-[var(--color-text-soft)]">Quadro claro = trabalha · linhas verdes = hoje · azul = folga e dia sem expediente · ⇄ troca · E extra · X falta · At atestado · Fé férias · – feriado · tracejado = mês sem escala · ! aviso do funcionário · R$ adiantamento</p>
+      <p className="text-xs text-[var(--color-text-soft)]">Quadro claro = trabalha · linhas verdes = hoje · azul = folga e dia sem expediente · ⇄ troca · E extra · X falta · At atestado · Fé férias · amarelo = feriado · tracejado = mês sem escala · ! aviso do funcionário · R$ adiantamento</p>
       <ResumoFolgas funcionarios={ordenados} ctx={ctx} ano={ano} mes0={mes0} />
     </div>
   );

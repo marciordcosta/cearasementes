@@ -13,7 +13,7 @@ import { diasComFolga, folgasPorDia } from '../saldos';
 import { impacto } from '../solicitacoes';
 import { agruparPorSetor } from '../compartilhar';
 import type { ContextoEscala, DiaEscala, FeriadoDoMes, FeriadoSalvo, Funcionario, Setor } from '../types';
-import { GradeEmLinha, QUADRO_BASE, QUADRO_DE_TRABALHO } from './GradeEmLinha';
+import { GradeEmLinha, QUADRO_BASE, QUADRO_DE_FERIADO, QUADRO_DE_TRABALHO } from './GradeEmLinha';
 import { COR_AFASTAMENTO, ROTULO_AFASTAMENTO } from './visual';
 
 interface GerarEscalaModalProps {
@@ -542,7 +542,9 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                 const dia = diaDoFuncionario(f, d, ctxPrevia);
                 const classe = dia.trabalha
                   ? QUADRO_DE_TRABALHO
-                  : dia.status === 'fechado' || dia.status === 'feriado'
+                  : dia.status === 'feriado'
+                    ? QUADRO_DE_FERIADO
+                  : dia.status === 'fechado'
                     ? FOLGA_NA_PREVIA
                     : dia.status === 'folga'
                     ? marcadas.get(chaveDaSemana(f.id, dia.data)) === dia.data
@@ -566,7 +568,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
               }}
             />
             <p className="text-xs text-[var(--color-text-soft)]">
-              Quadro claro = trabalha · azul = folga, feriado e dia sem expediente · tracejado = folga marcada pra mudar · At atestado · Fé férias · contorno escuro = ajustado. Período: {formatarDataCurta(paraISO(datas[0]))} a {formatarDataCurta(paraISO(datas[datas.length - 1]))}.
+              Quadro claro = trabalha · azul = folga e dia sem expediente · amarelo = feriado · tracejado = folga marcada pra mudar · At atestado · Fé férias · contorno escuro = ajustado. Período: {formatarDataCurta(paraISO(datas[0]))} a {formatarDataCurta(paraISO(datas[datas.length - 1]))}.
             </p>
 
             {erros.length > 0 && (
