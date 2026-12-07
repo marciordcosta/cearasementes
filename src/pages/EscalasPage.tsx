@@ -1017,7 +1017,8 @@ export function EscalasPage() {
           onQuitar={(q) => executar(() => inserirQuitacao({ ...q, quem }), 'Falha ao quitar.', `Quitou ${formatarReais(Math.abs(q.valor))} de ${nomeDe(q.funcionarioId)} (${q.mes.split('-').reverse().join('/')})`)}
           onDesfazerQuitacao={(q) => executar(() => apagarQuitacao(q.id), 'Falha ao desfazer a quitação.', `Desfez quitação de ${formatarReais(Math.abs(q.valor))} de ${nomeDe(q.funcionarioId)}`)}
           admin={admin}
-          mesInicial={`${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`}
+          // Na semana, o mês é o da escala (o da quinta): a de 30/11 a 06/12 é de dezembro.
+          mesInicial={visao === 'semana' ? chaveMesDaSemana(ref) : paraISO(ref).slice(0, 7)}
           onAnexar={(afastamento, arquivo) =>
             executar(
               async () => {
