@@ -122,16 +122,21 @@ function horarioDoDia(form: EscalaParametros, d: number): HorarioDoDia {
   return { inicio: h?.inicio ?? form.horarioInicio, fim: h?.fim ?? form.horarioFim, pausaMinutos: h?.pausaMinutos ?? form.pausaMinutos };
 }
 
-/** O primeiro dia aberto da semana (segunda) dita o início dos outros quando ele está travado. */
+/** Com a trava, o primeiro dia aberto da semana (segunda) dita o início dos outros e o intervalo dos dias úteis. */
 const diaQueManda = (form: EscalaParametros) => ORDEM_DIAS.find((d) => !form.diasSemExpediente.includes(d));
+const diaUtil = (d: number) => d >= 1 && d <= 5;
 
 /** Aplica a mudança de um dia e remonta o horário geral e as exceções. */
 function comMudanca(form: EscalaParametros, travado: boolean, dia?: number, campos: Partial<HorarioDoDia> = {}): EscalaParametros {
   const semana = new Map(ORDEM_DIAS.map((d) => [d, { ...horarioDoDia(form, d), ...(d === dia ? campos : {}) }]));
   const manda = ORDEM_DIAS.find((d) => semana.get(d)!.inicio && semana.get(d)!.fim);
   if (travado && manda !== undefined) {
-    const { inicio } = semana.get(manda)!;
-    for (const h of semana.values()) if (h.inicio || h.fim) h.inicio = inicio;
+    const { inicio, pausaMinutos } = semana.get(manda)!;
+    for (const [d, h] of semana) {
+      if (!h.inicio && !h.fim) continue;
+      h.inicio = inicio;
+      if (diaUtil(d) && diaUtil(manda)) h.pausaMinutos = pausaMinutos;
+    }
   }
   const fechados = ORDEM_DIAS.filter((d) => !semana.get(d)!.inicio || !semana.get(d)!.fim);
   const abertos = ORDEM_DIAS.filter((d) => !fechados.includes(d));
@@ -183,6 +188,7 @@ function HorariosDaSemana({ form, setForm, travado }: { form: EscalaParametros; 
           {ORDEM_DIAS.map((d) => {
             const h = horarioDoDia(form, d);
             const segue = travado && manda !== undefined && d !== manda;
+            const segueIntervalo = segue && diaUtil(d) && diaUtil(manda);
             const nome = NOMES_DIA[d];
             return (
               <tr key={d} data-dia={d} className="border-t border-[var(--color-line)]">
@@ -199,7 +205,7 @@ function HorariosDaSemana({ form, setForm, travado }: { form: EscalaParametros; 
                 {aberto(d) ? (
                   <>
                     <td className="px-1 py-1">
-                      <input type="number" min="0" step="5" aria-label={`Pausa de ${nome}`} value={h.pausaMinutos} onChange={(e) => mudar(d, { pausaMinutos: parseInt(e.target.value) || 0 })} className={`num ${campoClasse} !px-1 text-center`} />
+                      <input type="number" min="0" step="5" aria-label={`Pausa de ${nome}`} value={h.pausaMinutos} disabled={segueIntervalo} onChange={(e) => mudar(d, { pausaMinutos: parseInt(e.target.value) || 0 })} className={`num ${campoClasse} !px-1 text-center disabled:cursor-not-allowed disabled:opacity-50`} />
                     </td>
                     <td className="num hidden px-1 py-1 text-right text-sm font-semibold text-[var(--color-text)] sm:table-cell">{formatarHoras(horasLiquidas(h.inicio, h.fim, h.pausaMinutos))}</td>
                   </>
@@ -303,7 +309,7 @@ export function ParametrosPanel({ parametros, funcionarios, setores, feriados, o
           </div>
           <label className="flex items-center gap-2 py-1.5 text-sm text-[var(--color-text)]">
             <input type="checkbox" checked={travarInicio} onChange={(e) => mudarTrava(e.target.checked)} />
-            Travar horário inicial
+            Travar horário inicial e intervalo (seg a sex)
           </label>
         </div>
         <div className="max-w-[560px] space-y-1 border-t border-[var(--color-line)] pt-3">
