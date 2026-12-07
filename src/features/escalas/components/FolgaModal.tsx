@@ -101,8 +101,7 @@ export function FolgaModal({ alvo, funcionarios, ctx, pendentes, solicitacoes, n
                     ? FUNDO_FOLGA
                     : 'bg-[var(--color-line)]/30 text-[var(--color-text-soft)] opacity-60';
               const nomes = trabalhando(d);
-              const dica = [preso ? 'Há um pedido aguardando resposta nesse dia' : '', nomes ? `Trabalhando no setor (${nomes.length}): ${nomes.join(', ') || 'ninguém'}` : ''].filter(Boolean).join('
-');
+              const dica = [preso ? 'Há um pedido aguardando resposta nesse dia' : '', nomes ? `Trabalhando no setor (${nomes.length}): ${nomes.join(', ') || 'ninguém'}` : ''].filter(Boolean).join('\n');
               return (
                 <button
                   key={iso}
