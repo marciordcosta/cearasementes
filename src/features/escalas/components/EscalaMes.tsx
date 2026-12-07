@@ -5,6 +5,8 @@ import { semanasDoMes } from '../gerador';
 import { agruparPorSetor, rotuloDoDia } from '../compartilhar';
 import type { ContextoEscala, DiaEscala, Funcionario, Setor } from '../types';
 import { folgaDeTroca } from '../solicitacoes';
+import { apurarDia } from '../ponto';
+import { SaldoDoDia } from './SaldoDoDia';
 import { ResumoFolgas } from './ResumoFolgas';
 import { GradeEmLinha, contaNoDia, QUADRO_BASE, QUADRO_DE_FERIADO, QUADRO_DE_TRABALHO } from './GradeEmLinha';
 import { COR_AFASTAMENTO, textoPendente, type DiaPendente } from './visual';
@@ -83,16 +85,18 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
               onClick={() => onClicarDia(f, dia)}
               disabled={f.semHorario}
               title={f.semHorario && !aviso ? undefined : `${rotuloDoDia(dia, f.semHorario)}${dia.feriado ? ` · ${dia.feriado}` : ''}${pendente ? ` · ${textoPendente(pendente, dia.trabalha)} (aguardando aprovação)` : ''}${aviso ? ` · aviso: ${aviso}` : ''}`}
-              className={`${QUADRO_BASE} ${f.semHorario ? 'cursor-default hover:!ring-0' : ''} ${classe} ${pendente ? 'ring-2 ring-warn' : ''} ${foraDoMes(d) ? 'opacity-40' : ''}`}
+              className={`${QUADRO_BASE} flex-col ${f.semHorario ? 'cursor-default hover:!ring-0' : ''} ${classe} ${pendente ? 'ring-2 ring-warn' : ''} ${foraDoMes(d) ? 'opacity-40' : ''}`}
             >
               {pendente?.com || folgaDeTroca(dia) ? <ArrowLeftRight data-troca size={14} strokeWidth={2.5} className={dia.trabalha ? 'text-warn' : 'text-white'} /> : letra}
+              {!f.semHorario && <SaldoDoDia a={apurarDia(f, dia.data, ctx)} className="!flex-nowrap flex-col items-center whitespace-nowrap text-[8px] !font-semibold leading-[9px] tracking-tighter" />}
+              {admin && !pendente && dia.excecao && !dia.extra && <span data-ajustado className="absolute left-0.5 top-0 text-[6px] leading-[8px]">●</span>}
               <MarcaAdiantamento ctx={ctx} funcionarioId={f.id} data={dia.data} className="absolute bottom-0 right-0 !px-0.5 !text-[7px] !leading-[10px]" />
               {aviso && <span data-alerta className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-warn text-[8px] font-bold text-white">!</span>}
             </button>
           );
         }}
       />
-      <p className="text-xs text-[var(--color-text-soft)]">Quadro claro = trabalha · linhas verdes = hoje · azul = folga e dia sem expediente · ⇄ troca · E extra · X falta · At atestado · Fé férias · amarelo = feriado · tracejado = mês sem escala · ! aviso do funcionário · R$ adiantamento</p>
+      <p className="text-xs text-[var(--color-text-soft)]">Quadro claro = trabalha · linhas verdes = hoje · azul = folga e dia sem expediente · ⇄ troca · E extra · X falta · At atestado · Fé férias · amarelo = feriado · tracejado = mês sem escala · ! aviso do funcionário · R$ adiantamento · +/− saldo do dia (cinza = abonado){admin && ' · ● ajustado'}</p>
       <ResumoFolgas funcionarios={ordenados} ctx={ctx} ano={ano} mes0={mes0} />
     </div>
   );
