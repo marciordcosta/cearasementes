@@ -1,6 +1,6 @@
 import { Card } from '@/components/ui/Card';
 import { chaveMesDaSemana, diaDoFuncionario, NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
-import { diasComFolga, folgasEscaladas } from '../saldos';
+import { diasComFolga, folgasPorDia } from '../saldos';
 import type { ContextoEscala, Funcionario } from '../types';
 
 interface ResumoFolgasProps {
@@ -10,15 +10,14 @@ interface ResumoFolgasProps {
   mes0: number;
 }
 
-/** Como cada um foi escalado: folgas por dia da semana nos dias do mês visto. */
+/** Folgas por dia da semana nos dias do mês visto, como a escala está agora (com trocas e mudanças). */
 export function ResumoFolgas({ funcionarios, ctx, ano, mes0 }: ResumoFolgasProps) {
   // Só os dias do próprio mês: os das semanas que viram o mês ficam no resumo do mês deles.
   const datas = Array.from({ length: new Date(ano, mes0 + 1, 0).getDate() }, (_, i) => new Date(ano, mes0, i + 1));
   const colunas = diasComFolga(ctx);
   // Domingo (dia sem expediente) e feriado com folga completam o total de descansos, como no ajuste manual da geração.
   const geradas = datas.filter((d) => ctx.mesesGerados.has(chaveMesDaSemana(d)));
-  const semAjustes = { ...ctx, excecoes: [] };
-  const descansos = funcionarios.map((f) => geradas.map((d) => diaDoFuncionario(f, d, semAjustes)));
+  const descansos = funcionarios.map((f) => geradas.map((d) => diaDoFuncionario(f, d, ctx)));
   const fixas = [
     ...ORDEM_DIAS.filter((d) => ctx.parametros.diasSemExpediente.includes(d)).map((d) => ({ nome: NOMES_DIA_CURTO[d], valores: descansos.map((x) => x.filter((dia) => dia.status === 'fechado' && dia.diaSemana === d).length) })),
     ...(descansos.some((x) => x.some((dia) => dia.status === 'feriado')) ? [{ nome: 'Feriado', valores: descansos.map((x) => x.filter((dia) => dia.status === 'feriado').length) }] : []),
@@ -47,7 +46,7 @@ export function ResumoFolgas({ funcionarios, ctx, ano, mes0 }: ResumoFolgasProps
           </thead>
           <tbody>
             {funcionarios.map((f, i) => {
-              const n = folgasEscaladas(f, datas, ctx);
+              const n = folgasPorDia(f, geradas, ctx);
               return (
                 // Linha grossa embaixo do último de cada setor (a lista já vem agrupada).
                 <tr key={f.id} className={`num text-[var(--color-text)] last:border-b-0 ${i < funcionarios.length - 1 && funcionarios[i + 1].setorId !== f.setorId ? 'border-b-[3px] border-[#8c9bb2]' : 'border-b border-[var(--color-line)]'}`}>
