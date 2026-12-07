@@ -104,13 +104,13 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
   const [decisoes, setDecisoes] = useState<Map<string, FeriadoSalvo>>(new Map());
   const ctx = useMemo(() => ({ ...salvo, feriados: [...salvo.feriados.filter((f) => !decisoes.has(f.data)), ...decisoes.values()] }), [salvo, decisoes]);
   const periodo = semanasDoMes(ano, mes1 - 1).flatMap((s) => Array.from({ length: 7 }, (_, i) => new Date(s.getFullYear(), s.getMonth(), s.getDate() + i)));
-  const feriados = periodo.flatMap((d) => (ctx.parametros.diasSemExpediente.includes(d.getDay()) ? [] : (feriadoDaData(paraISO(d), ctx.feriados) ?? []))).filter((f) => !f.coletiva);
+  const feriados = periodo.flatMap((d) => (ctx.parametros.diasSemExpediente.includes(d.getDay()) ? [] : (feriadoDaData(paraISO(d), ctx.feriados) ?? []))).filter((f) => !f.coletiva || f.origem === 'facultativo');
   function decidir(f: FeriadoDoMes, folga: boolean) {
     if (ajustes.length > 0 && !window.confirm('Mudar o feriado descarta os ajustes feitos nesta prévia. Continuar?')) return;
     const original = feriadoDaData(f.data, salvo.feriados)!;
     const novas = new Map(decisoes);
     if ((original.tratamento === 'fechado') === folga) novas.delete(f.data);
-    else novas.set(f.data, { id: original.idSalvo ?? `previa-${f.data}`, data: f.data, nome: f.nome, tratamento: folga ? 'fechado' : f.origem === 'facultativo' ? 'trabalha' : 'compensatoria', local: f.origem === 'local', horarioInicio: original.horarioInicio, horarioFim: original.horarioFim, pausaMinutos: original.pausaMinutos });
+    else novas.set(f.data, { id: original.idSalvo ?? `previa-${f.data}`, data: f.data, nome: f.nome, tratamento: folga ? 'fechado' : f.origem === 'facultativo' ? 'trabalha' : 'compensatoria', local: f.origem === 'local', coletiva: folga && f.origem === 'facultativo', horarioInicio: original.horarioInicio, horarioFim: original.horarioFim, pausaMinutos: original.pausaMinutos });
     setDecisoes(novas);
     setResultado(null);
     limparAjustes();

@@ -483,7 +483,7 @@ export function EscalasPage() {
       async () => {
         const bloqueio = bloqueioDeSorteio(r.ano, r.mes0, mesesGerados);
         if (bloqueio) throw new Error(bloqueio);
-        for (const { data, nome, tratamento, local } of decididos) await salvarFeriado({ data, nome, tratamento, local });
+        for (const { data, nome, tratamento, local, coletiva } of decididos) await salvarFeriado({ data, nome, tratamento, local, coletiva: !!coletiva });
         await aplicarGeracao({ ano: r.ano, mes: r.mes0 + 1, inicio, fim, folgas: r.folgas, manterAjustes: mesIniciado(r.ano, r.mes0) });
         await gravarAjustes(ajustes);
       },

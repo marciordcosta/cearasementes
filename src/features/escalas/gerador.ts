@@ -23,8 +23,8 @@ function lerSemana(segunda: Date, ctx: ContextoEscala, congeladoAte: string | nu
   const datas = diasDaSemana(segunda);
   const isos = datas.map(paraISO);
   const aberto = datas.map((d, i) => !p.diasSemExpediente.includes(d.getDay()) && feriadoDaData(isos[i], ctx.feriados)?.tratamento !== 'fechado');
-  /** Feriado em que se trabalha: o sorteio não põe folga nele. */
-  const semFolga = datas.map((_, i) => aberto[i] && feriadoDaData(isos[i], ctx.feriados) !== null);
+  /** Feriado trabalhado (horas pro banco): o sorteio não põe folga nele. Facultativo sem folga coletiva é dia normal. */
+  const semFolga = datas.map((_, i) => feriadoDaData(isos[i], ctx.feriados)?.tratamento === 'compensatoria');
   /** Dias já cumpridos: valem como estão na escala atual (inclusive ajustes e faltas), o sorteio não mexe neles. */
   const fixo = isos.map((s) => congeladoAte !== null && s <= congeladoAte);
   const cumprido = (f: Funcionario, i: number) => diaDoFuncionario(f, datas[i], ctx);
