@@ -250,5 +250,5 @@ export const inserirAdiantamento = (a: Omit<Adiantamento, 'id' | 'quando'>) => a
 export const apagarAdiantamento = (id: string) => alterar((r) => void (r.adiantamentos = r.adiantamentos.filter((a) => a.id !== id)));
 
 export const fetchSalarios = async () => (await ler()).salarios;
-export const salvarSalario = (funcionarioId: string, valor: number | null) =>
-  alterar((r) => void (r.salarios = [...r.salarios.filter((x) => x.funcionarioId !== funcionarioId), ...(valor === null ? [] : [{ funcionarioId, valor }])]));
+export const salvarSalario = (funcionarioId: string, valor: number | null, desde: string) =>
+  alterar((r) => void (r.salarios = [...r.salarios.filter((x) => x.funcionarioId !== funcionarioId || (valor !== null && (x.desde ?? '2000-01') < desde)), ...(valor === null ? [] : [{ funcionarioId, valor, desde }])]));

@@ -286,6 +286,8 @@ export interface Quitacao {
 export interface Salario {
   funcionarioId: string;
   valor: number;
+  /** Mês (yyyy-mm) a partir do qual o valor vale. */
+  desde: string;
 }
 
 /** Intervalo (almoço) marcado no cronômetro: um dia pode ter vários períodos. */

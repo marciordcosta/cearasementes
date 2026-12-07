@@ -455,12 +455,27 @@ export async function salvarIntervalo(i: Intervalo): Promise<void> {
 export async function fetchSalarios(): Promise<Salario[]> {
   const { data, error } = await supabase.from('escala_salarios').select('*');
   if (error) throw error;
-  return (data ?? []).map((r) => ({ funcionarioId: r.funcionario_id, valor: Number(r.valor) }));
+  return (data ?? []).map((r) => ({ funcionarioId: r.funcionario_id, valor: Number(r.valor), desde: r.desde ?? '2000-01' }));
 }
 
-export async function salvarSalario(funcionarioId: string, valor: number | null): Promise<void> {
-  const { error } = valor === null ? await supabase.from('escala_salarios').delete().eq('funcionario_id', funcionarioId) : await supabase.from('escala_salarios').upsert({ funcionario_id: funcionarioId, valor });
+/** Grava o valor que passa a valer de `desde` em diante; nulo apaga o salário e o histórico. */
+export async function salvarSalario(funcionarioId: string, valor: number | null, desde: string): Promise<void> {
+  const tabela = () => supabase.from('escala_salarios');
+  if (valor === null) {
+    const { error } = await tabela().delete().eq('funcionario_id', funcionarioId);
+    if (error) throw error;
+    return;
+  }
+  const { error } = await tabela().upsert({ funcionario_id: funcionarioId, desde, valor }, { onConflict: 'funcionario_id,desde' });
+  // Sem o SQL 0110 no banco não há a coluna do mês: grava só o valor.
+  if (error?.code === 'PGRST204') {
+    const { error: semMes } = await tabela().upsert({ funcionario_id: funcionarioId, valor } as never);
+    if (semMes) throw semMes;
+    return;
+  }
   if (error) throw error;
+  const { error: depois } = await tabela().delete().eq('funcionario_id', funcionarioId).gt('desde', desde);
+  if (depois) throw depois;
 }
 
 // ---------------------------------------------------------------- Adiantamentos

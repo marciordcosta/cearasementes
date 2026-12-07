@@ -564,8 +564,8 @@ export interface Database {
         Relationships: [];
       };
       escala_salarios: {
-        Row: { funcionario_id: string; valor: number };
-        Insert: { funcionario_id: string; valor: number };
+        Row: { funcionario_id: string; valor: number; desde: string };
+        Insert: { funcionario_id: string; valor: number; desde?: string };
         Update: Partial<Database['public']['Tables']['escala_salarios']['Row']>;
         Relationships: [];
       };

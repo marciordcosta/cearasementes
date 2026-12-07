@@ -58,6 +58,7 @@ import {
   type FuncionarioInput,
 } from '@/features/escalas/api';
 import { aceitarTroca } from '@/features/escalas/apiBanco';
+import { salarioNoMes } from '@/features/escalas/acerto';
 import { carregarExemplo, descartarRascunho } from '@/features/escalas/apiLocal';
 import { comSetor, chaveMesDaSemana, deISO, diaDoFuncionario, PARAMETROS_PADRAO, paraISO, segundaDaSemana, somarDias } from '@/features/escalas/calculations';
 import { AgendaFuncionario } from '@/features/escalas/components/AgendaFuncionario';
@@ -280,6 +281,13 @@ export function EscalasPage() {
 
   const nomeDe = (id: string | null) => funcionarios.find((f) => f.id === id)?.nome ?? '—';
 
+  /** Mudança em mês já quitado recalcula o que foi acertado: confirma antes. */
+  function podeMudar(funcionarioId: string, ...datas: string[]): boolean {
+    const quitado = quitacoes.filter((q) => q.funcionarioId === funcionarioId).map((q) => q.mes).sort().at(-1);
+    if (!quitado || !datas.some((d) => d.slice(0, 7) <= quitado)) return true;
+    return window.confirm(`O acerto de ${nomeDe(funcionarioId)} já foi quitado até ${quitado.split('-').reverse().join('/')}.\nEssa mudança recalcula o saldo desse período.\n\nContinuar?`);
+  }
+
   /** O cronômetro reage no clique: grava por trás e relê só os intervalos (se falhar, a releitura desfaz). */
   async function onSalvarIntervalo(i: Intervalo, acao: string) {
     const chaveDosIntervalos = [...chave, 'intervalos'];
@@ -304,14 +312,14 @@ export function EscalasPage() {
     setFuncionarioEditando(null);
   }
 
-  async function onSalvarFuncionario(input: FuncionarioInput, salario: number | null) {
+  async function onSalvarFuncionario(input: FuncionarioInput, salario: number | null, desde: string) {
     const editando = funcionarioEditando;
     await executar(
       async () => {
         let id = editando?.id;
         if (id) await atualizarFuncionario(id, input);
         else id = await inserirFuncionario(input, funcionarios.reduce((max, f) => Math.max(max, f.ordem), -1) + 1);
-        if (salario !== (salarios.find((s) => s.funcionarioId === id)?.valor ?? null)) await salvarSalario(id, salario);
+        if (salario !== salarioNoMes(salarios, id, '9999-12')) await salvarSalario(id, salario, desde);
         fecharModalFuncionario();
       },
       'Falha ao salvar funcionário.',
@@ -320,6 +328,7 @@ export function EscalasPage() {
   }
 
   async function onSalvarDia(input: ExcecaoInput) {
+    if (!podeMudar(input.funcionarioId, input.data)) return;
     const rotulo = input.tipo === 'falta' ? 'Registrou falta' : input.tipo === 'extra' ? 'Marcou dia extra' : input.tipo === 'folga' ? 'Marcou folga' : 'Ajustou o dia (trabalha)';
     await executar(
       async () => {
@@ -350,6 +359,7 @@ export function EscalasPage() {
 
   function desfazerAjuste(id: string) {
     const e = excecoes.find((x) => x.id === id);
+    if (e && !podeMudar(e.funcionarioId, e.data)) return;
     return executar(
       async () => {
         await apagarExcecao(id);
@@ -363,6 +373,7 @@ export function EscalasPage() {
   async function onTroca(t: { colega: Funcionario; dataA: string; dataB: string; motivo: string }) {
     if (!trocando) return;
     const f = trocando.funcionario;
+    if (admin && !(podeMudar(f.id, t.dataA, t.dataB) && podeMudar(t.colega.id, t.dataA, t.dataB))) return;
     const descricao = `troca de folga entre ${f.nome} (${dataCurta(t.dataA)}) e ${t.colega.nome} (${dataCurta(t.dataB)})`;
     const ok = await executar(
       async () => {
@@ -394,6 +405,7 @@ export function EscalasPage() {
   async function onSalvarHorario(ponto: PontoInput) {
     if (!diaEditando) return;
     const { funcionario, dia } = diaEditando;
+    if (!podeMudar(funcionario.id, dia.data)) return;
     const horario = ponto.entrada ? ` (${ponto.entrada}–${ponto.saida ?? '…'})` : '';
     const ok = await executar(() => salvarPonto(ponto), 'Falha ao salvar o horário do dia.', `Lançou horário${horario}: ${funcionario.nome}, ${dataCurta(dia.data)}`);
     if (ok) setDiaEditando(null);
@@ -432,6 +444,8 @@ export function EscalasPage() {
     // Sem nada a avisar, a folga muda na hora; a falta sempre confirma, porque deixa de existir.
     if ((eraFalta || avisos.length) && !window.confirm(`${funcionario.nome} folga ${dataCurta(novaFolga)} e trabalha ${dataCurta(folgaAntiga)}.${avisos.length ? `\n\n${avisos.join('\n')}` : ''}\n\nConfirmar?`)) return;
 
+    if (!podeMudar(funcionario.id, novaFolga, folgaAntiga)) return;
+
     const registro = ctx.pontos.get(`${funcionario.id}|${origem.data}`);
     setMovendo(null);
     // A tela muda na hora; a gravação segue por trás e, se falhar, a releitura desfaz.
@@ -458,6 +472,7 @@ export function EscalasPage() {
   async function onRedefinirDia() {
     if (!diaEditando) return;
     const { funcionario, dia } = diaEditando;
+    if (!podeMudar(funcionario.id, dia.data)) return;
     const chave = `${funcionario.id}|${dia.data}`;
     const ponto = ctx.pontos.get(chave);
     const ajuste = excecoes.find((e) => e.funcionarioId === funcionario.id && e.data === dia.data);
@@ -488,6 +503,7 @@ export function EscalasPage() {
     if (!descontando) return;
     const f = descontando.funcionario;
     const data = descontando.dia.data;
+    if (!podeMudar(f.id, data)) return;
     const ok = await executar(
       async () => {
         await inserirSolicitacao({ tipo: 'folga', status: 'aprovada', funcionarioId: f.id, colegaId: null, dataA: data, dataB: null, compensatoria: true, horas, motivo, criadoPor: quem });
@@ -538,6 +554,7 @@ export function EscalasPage() {
   }
 
   async function onCancelar(s: Solicitacao) {
+    if (!podeMudar(s.funcionarioId, s.dataA)) return;
     await executar(() => resolverSolicitacao(s.id, 'cancelada', '', quem), 'Falha ao cancelar o pedido.', `Cancelou folga aprovada de ${nomeDe(s.funcionarioId)} (${dataCurta(s.dataA)})`);
   }
 
@@ -917,7 +934,7 @@ export function EscalasPage() {
         funcionario={funcionarioEditando}
         parametros={parametros}
         setores={setores}
-        salario={salarios.find((s) => s.funcionarioId === funcionarioEditando?.id)?.valor ?? null}
+        salario={salarioNoMes(salarios, funcionarioEditando?.id ?? '', '9999-12')}
         onSalvar={onSalvarFuncionario}
         onClose={fecharModalFuncionario}
       />
@@ -994,7 +1011,8 @@ export function EscalasPage() {
         <AfastamentoModal
           {...afastando}
           ctx={ctx}
-          onSalvar={(input, substitui, arquivo) =>
+          onSalvar={async (input, substitui, arquivo) =>
+            podeMudar(input.funcionarioId, input.dataInicio, afastamentos.find((a) => a.id === substitui)?.dataInicio ?? input.dataInicio) &&
             executar(
               async () => {
                 const antigo = afastamentos.find((a) => a.id === substitui)?.anexo;
@@ -1013,7 +1031,8 @@ export function EscalasPage() {
               `Lançou ${input.tipo} de ${nomeDe(input.funcionarioId)} (${dataCurta(input.dataInicio)} a ${dataCurta(input.dataFim)})`,
             )
           }
-          onApagar={(id) =>
+          onApagar={async (id) =>
+            podeMudar(afastando.funcionario.id, afastamentos.find((a) => a.id === id)?.dataInicio ?? '9999') &&
             executar(
               async () => {
                 const anexo = afastamentos.find((a) => a.id === id)?.anexo;

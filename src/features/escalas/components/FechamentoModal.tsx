@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { formatarHoras } from '../calculations';
-import { horasVencidas, MESES_DO_BANCO, acertoDoMes, emReais, horasDoSaldo, temOQueQuitar, type Saldos } from '../acerto';
+import { horasVencidas, MESES_DO_BANCO, acertoDoMes, emReais, horasDoSaldo, temOQueQuitar, type Saldos, salarioNoMes } from '../acerto';
 import { apurarDia, formatarReais, formatarSaldo, perdeDsr, taxasDoMes, type Apuracao } from '../ponto';
 import { QuitarModal } from './QuitarModal';
 import { ExtratoValores } from './ExtratoValores';
@@ -305,7 +305,7 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
   const taxas = taxasDoMes(ctx.parametros, mes);
   const linhas = funcionarios.map((f) => {
     const acerto = acertoDoMes(f, mes, ctx, solicitacoes, quitacoes);
-    const salario = salarios.find((s) => s.funcionarioId === f.id)?.valor ?? null;
+    const salario = salarioNoMes(salarios, f.id, mes);
     // Adiantamento é dinheiro: aparece mesmo sem salário cadastrado ou sem apuração de ponto.
     const temAdiantamento = acerto.antes.reais !== 0 || acerto.quitacoes.some((q) => q.reais);
     const emDinheiro = (s: Saldos) => (admin && (temAdiantamento || (salario !== null && f.calculaPonto)) ? emReais(s, salario ?? 0, ctx.parametros, mes) : null);

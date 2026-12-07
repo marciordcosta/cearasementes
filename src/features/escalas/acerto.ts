@@ -175,3 +175,9 @@ export function quitar(s: Saldos, quanto: number, salario: number, p: EscalaPara
   consumir(aPagar ? ganhos : dividas, (aPagar ? v.desconto : v.extras) + quanto);
   return { ...consumo, valor: aPagar ? quanto : -quanto };
 }
+
+/** Salário que valia no mês; antes do primeiro registro vale o primeiro. Nulo = não cadastrado. */
+export function salarioNoMes(salarios: { funcionarioId: string; valor: number; desde?: string }[], funcionarioId: string, mes: string): number | null {
+  const dele = salarios.filter((s) => s.funcionarioId === funcionarioId).sort((a, b) => (a.desde ?? '').localeCompare(b.desde ?? ''));
+  return (dele.filter((s) => (s.desde ?? '') <= mes).at(-1) ?? dele[0])?.valor ?? null;
+}

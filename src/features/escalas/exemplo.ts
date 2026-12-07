@@ -29,7 +29,7 @@ export function dadosDeExemplo() {
     },
     setores,
     // Valores fictícios.
-    salarios: [1, 2, 3, 4, 5].map((n) => ({ funcionarioId: `ex-${n}`, valor: 2100 })),
+    salarios: [1, 2, 3, 4, 5].map((n) => ({ funcionarioId: `ex-${n}`, valor: 2100, desde: '2000-01' })),
     funcionarios: [
       pessoa('ex-1', 'Ana Exemplo', 'Vendedora', 'ex-vendas', 0),
       pessoa('ex-2', 'Bruno Exemplo', 'Vendedor', 'ex-vendas', 1),

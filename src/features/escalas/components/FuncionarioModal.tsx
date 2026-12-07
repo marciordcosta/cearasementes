@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
+import { NOMES_DIA_CURTO, ORDEM_DIAS, paraISO } from '../calculations';
 import { linkWhatsApp } from '../intervalo';
 import type { FuncionarioInput } from '../api';
 import type { EscalaParametros, Funcionario, Setor } from '../types';
@@ -14,7 +14,7 @@ interface FuncionarioModalProps {
   setores: Setor[];
   /** Salário atual (null = não informado). */
   salario: number | null;
-  onSalvar: (input: FuncionarioInput, salario: number | null) => void;
+  onSalvar: (input: FuncionarioInput, salario: number | null, desde: string) => void;
   onClose: () => void;
 }
 
@@ -28,6 +28,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
   const [folgaTravada, setFolgaTravada] = useState(false);
   const [folgas, setFolgas] = useState<number[]>([]);
   const [valorSalario, setValorSalario] = useState('');
+  const [desde, setDesde] = useState('');
   const [telefone, setTelefone] = useState('');
 
   useEffect(() => {
@@ -39,6 +40,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
     setFolgas(funcionario?.folgaTravada ? funcionario.folgas : []);
     setTelefone(funcionario?.telefone ?? '');
     setValorSalario(salario === null ? '' : String(salario));
+    setDesde(paraISO(new Date()).slice(0, 7));
   }, [open, funcionario, parametros, salario]);
 
   const folgasEsperadas = 7 - parametros.diasTrabalhoSemana;
@@ -66,6 +68,8 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
       folgas: folgaTravada ? [...escolhidas].sort((a, b) => a - b) : [],
       },
       valorSalario.trim() === '' ? null : Math.max(0, Number(valorSalario) || 0),
+      // O primeiro salário vale desde sempre.
+      salario === null ? '2000-01' : desde || paraISO(new Date()).slice(0, 7),
     );
   }
 
@@ -149,6 +153,13 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
             <label className={rotuloClasse}>Salário mensal (R$) — só o administrador vê</label>
             <input type="number" min="0" step="0.01" value={valorSalario} onChange={(e) => setValorSalario(e.target.value)} placeholder="Não informado" className={`num ${campoClasse}`} />
           </div>
+          {salario !== null && valorSalario.trim() !== '' && Number(valorSalario) !== salario && (
+            <div className="mt-2">
+              <label className={rotuloClasse}>Novo salário vale a partir de</label>
+              <input type="month" value={desde} onChange={(e) => setDesde(e.target.value)} className={`num ${campoClasse}`} />
+              <p className="mt-1 text-xs text-[var(--color-text-soft)]">Os meses anteriores continuam com o salário antigo.</p>
+            </div>
+          )}
         </div>
       </div>
     </Modal>
