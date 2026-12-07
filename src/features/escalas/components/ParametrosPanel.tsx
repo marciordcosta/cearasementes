@@ -122,7 +122,7 @@ function horarioDoDia(form: EscalaParametros, d: number): HorarioDoDia {
   return { inicio: h?.inicio ?? form.horarioInicio, fim: h?.fim ?? form.horarioFim, pausaMinutos: h?.pausaMinutos ?? form.pausaMinutos };
 }
 
-/** Com a trava, o primeiro dia aberto da semana (segunda) dita o início dos outros e o intervalo dos dias úteis. */
+/** Com a trava, o primeiro dia útil aberto (segunda) dita o início e o intervalo dos outros dias úteis; sábado e domingo ficam livres. */
 const diaQueManda = (form: EscalaParametros) => ORDEM_DIAS.find((d) => !form.diasSemExpediente.includes(d));
 const diaUtil = (d: number) => d >= 1 && d <= 5;
 
@@ -133,9 +133,9 @@ function comMudanca(form: EscalaParametros, travado: boolean, dia?: number, camp
   if (travado && manda !== undefined) {
     const { inicio, pausaMinutos } = semana.get(manda)!;
     for (const [d, h] of semana) {
-      if (!h.inicio && !h.fim) continue;
+      if (!diaUtil(d) || !diaUtil(manda) || (!h.inicio && !h.fim)) continue;
       h.inicio = inicio;
-      if (diaUtil(d) && diaUtil(manda)) h.pausaMinutos = pausaMinutos;
+      h.pausaMinutos = pausaMinutos;
     }
   }
   const fechados = ORDEM_DIAS.filter((d) => !semana.get(d)!.inicio || !semana.get(d)!.fim);
@@ -187,8 +187,7 @@ function HorariosDaSemana({ form, setForm, travado }: { form: EscalaParametros; 
         <tbody>
           {ORDEM_DIAS.map((d) => {
             const h = horarioDoDia(form, d);
-            const segue = travado && manda !== undefined && d !== manda;
-            const segueIntervalo = segue && diaUtil(d) && diaUtil(manda);
+            const segue = travado && manda !== undefined && d !== manda && diaUtil(d) && diaUtil(manda);
             const nome = NOMES_DIA[d];
             return (
               <tr key={d} data-dia={d} className="border-t border-[var(--color-line)]">
@@ -205,7 +204,7 @@ function HorariosDaSemana({ form, setForm, travado }: { form: EscalaParametros; 
                 {aberto(d) ? (
                   <>
                     <td className="px-1 py-1">
-                      <input type="number" min="0" step="5" aria-label={`Pausa de ${nome}`} value={h.pausaMinutos} disabled={segueIntervalo} onChange={(e) => mudar(d, { pausaMinutos: parseInt(e.target.value) || 0 })} className={`num ${campoClasse} !px-1 text-center disabled:cursor-not-allowed disabled:opacity-50`} />
+                      <input type="number" min="0" step="5" aria-label={`Pausa de ${nome}`} value={h.pausaMinutos} disabled={segue} onChange={(e) => mudar(d, { pausaMinutos: parseInt(e.target.value) || 0 })} className={`num ${campoClasse} !px-1 text-center disabled:cursor-not-allowed disabled:opacity-50`} />
                     </td>
                     <td className="num hidden px-1 py-1 text-right text-sm font-semibold text-[var(--color-text)] sm:table-cell">{formatarHoras(horasLiquidas(h.inicio, h.fim, h.pausaMinutos))}</td>
                   </>
