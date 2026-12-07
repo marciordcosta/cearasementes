@@ -5,7 +5,6 @@ import { bancoDeHoras } from '../acerto';
 import { deISO, formatarHoras, NOMES_DIA, paraISO } from '../calculations';
 import { formatarSaldo } from '../ponto';
 import { impacto, MOTIVO_BANCO_ZERADO, simular } from '../solicitacoes';
-import { origemDoSaldo } from '../resumo';
 import type { ContextoEscala, DiaEscala, Funcionario, Quitacao, Solicitacao } from '../types';
 
 const zero = (h: number) => Math.round(h * 60) === 0;
@@ -28,51 +27,17 @@ interface LinhaProps extends Dados {
   onDesfazer: (folga: Solicitacao) => void;
 }
 
-/** Banco de horas na janela do dia. Num dia de escala que ainda vem, o administrador pode descontar o dia dele. */
-export function LinhaDoBanco({ funcionario, dia, ctx, solicitacoes, quitacoes, admin, pendente, onDescontar, onDesfazer }: LinhaProps) {
-  if (!funcionario.calculaPonto) return null;
-  const saldo = bancoDeHoras(funcionario, dia.data, ctx, solicitacoes, quitacoes);
-  const origem = origemDoSaldo(funcionario, dia.data, ctx, solicitacoes, quitacoes);
-  const podeDescontar = admin && !pendente && dia.trabalha && !dia.extra && dia.data > paraISO(new Date());
-  const folga = admin && dia.compensatoria ? solicitacoes.find((s) => s.funcionarioId === funcionario.id && s.dataA === dia.data && s.status === 'aprovada' && s.horas !== null) : undefined;
-  const conteudo = (
-    <>
-      <span className="font-bold">Banco de horas</span>
-      <strong className={cor(saldo)}>{escrever(saldo)}</strong>
-    </>
-  );
-  const extrato = origem.length > 0 && (
-    <span data-extrato className="my-1 block max-h-32 overflow-y-auto border-t border-[var(--color-line)] pt-1 text-xs text-[var(--color-text-soft)]">
-      {origem.map((i, n) => (
-        <span key={n} className="flex justify-between gap-3 py-0.5">
-          <span className="min-w-0">
-            {i.texto}
-            {i.detalhes?.length ? ` · ${i.detalhes.join(' · ')}` : ''}
-          </span>
-          <span className={`shrink-0 font-semibold ${i.tom === 'azul' ? 'text-[#2563eb]' : i.tom === 'vermelho' ? 'text-bad' : ''}`}>{i.valor}</span>
-        </span>
-      ))}
-    </span>
-  );
+/** Janela do dia: dar folga pelo banco num dia de escala que ainda vem, ou desfazer. O saldo fica na visão do mês. */
+export function LinhaDoBanco({ funcionario, dia, solicitacoes, admin, pendente, onDescontar, onDesfazer }: LinhaProps) {
+  if (!funcionario.calculaPonto || !admin) return null;
+  const podeDescontar = !pendente && dia.trabalha && !dia.extra && dia.data > paraISO(new Date());
+  const folga = dia.compensatoria ? solicitacoes.find((s) => s.funcionarioId === funcionario.id && s.dataA === dia.data && s.status === 'aprovada' && s.horas !== null) : undefined;
+  if (!podeDescontar && !folga) return null;
   return (
-    <div data-banco className="num space-y-1.5 text-sm text-[var(--color-text)]">
-      {podeDescontar ? (
-        <button type="button" onClick={onDescontar} className="w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2 text-left hover:border-[var(--color-accent)]">
-          <span className="flex justify-between gap-3">{conteudo}</span>
-          {extrato}
-          <span className="block text-xs font-semibold text-[var(--color-accent)]">Descontar do dia</span>
-        </button>
-      ) : (
-        <div className="rounded-md border border-[var(--color-line)] px-3 py-2">
-          <p className="flex justify-between gap-3">{conteudo}</p>
-          {extrato}
-        </div>
-      )}
-      {folga && (
-        <button type="button" onClick={() => onDesfazer(folga)} className="text-xs font-semibold text-[var(--color-accent)] hover:underline">
-          Desfazer a folga do banco de horas
-        </button>
-      )}
+    <div data-banco>
+      <button type="button" onClick={() => (folga ? onDesfazer(folga) : onDescontar())} className="text-xs font-semibold text-[var(--color-accent)] hover:underline">
+        {folga ? 'Desfazer a folga do banco de horas' : 'Dar folga pelo banco de horas'}
+      </button>
     </div>
   );
 }

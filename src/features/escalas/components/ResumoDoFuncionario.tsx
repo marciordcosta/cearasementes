@@ -5,7 +5,7 @@ import type { ContextoEscala, Funcionario, Quitacao, Solicitacao } from '../type
 
 const COR = { azul: 'text-[#2563eb]', vermelho: 'text-bad', cinza: 'text-[#6b7280]' };
 
-function Linha({ item, total }: { item: Item; total?: boolean }) {
+export function Linha({ item, total }: { item: Item; total?: boolean }) {
   return (
     <div className={`flex items-start justify-between gap-3 px-1 py-2 ${total ? 'border-t-2 border-[var(--color-line)] font-bold' : ''}`}>
       <span className="min-w-0">

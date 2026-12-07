@@ -1,9 +1,9 @@
 /** Resumo completo do mês de um funcionário: a mesma estrutura vai pra janela e pro PDF. */
-import { acertoDoMes, horasDoSaldo, mesDoBanco, precos, temSaldo, type Acerto } from './acerto';
+import { acertoDoMes, horasDoSaldo, precos, temSaldo, type Acerto } from './acerto';
 import { parcelasDoFuncionario } from './adiantamento';
 import { formatarHoras } from './calculations';
 import { marcacoes, movimentosAnteriores, sobras } from './ocorrencias';
-import { apurarDia, folgasDoBanco, formatarReais, formatarSaldo, perdeDsr } from './ponto';
+import { apurarDia, fecharMes, folgasDoBanco, formatarReais, formatarSaldo, perdeDsr } from './ponto';
 import { dataCurta } from './solicitacoes';
 import type { ContextoEscala, Funcionario, Quitacao, Solicitacao } from './types';
 import { comSinal, montarExtrato, rotuloDosAtrasos, type ColunaDeValor } from './valores';
@@ -30,8 +30,8 @@ const doSinal = (v: number): Tom => (v > 0.004 ? 'azul' : v < -0.004 ? 'vermelho
 const dataCompleta = (d: string) => d.split('-').reverse().join('/');
 const emHoras = (v: number) => (Math.round(v * 60) ? formatarSaldo(v) : '—');
 
-/** O mês dia a dia, em tempo: cada extra, atraso, saída, falta, afastamento, folga pelo banco e quitação aparece uma vez. */
-function extratoDoMes(f: Funcionario, mes: string, ctx: ContextoEscala, solicitacoes: Solicitacao[], quitacoes: Quitacao[], acerto: Acerto): Secao {
+/** Os lançamentos do mês dia a dia, em tempo: extra, atraso, saída, falta, afastamento e folga pelo banco. */
+function lancamentosDoMes(f: Funcionario, mes: string, ctx: ContextoEscala, solicitacoes: Solicitacao[]): Item[] {
   const [ano, mes1] = mes.split('-').map(Number);
   const primeiro = `${mes}-01`;
   const ultimo = `${mes}-${new Date(ano, mes1, 0).getDate()}`;
@@ -68,9 +68,20 @@ function extratoDoMes(f: Funcionario, mes: string, ctx: ContextoEscala, solicita
     lancar(a.dataInicio > primeiro ? a.dataInicio : primeiro, tipo, { detalhes: [`${dataCompleta(a.dataInicio)} a ${dataCompleta(a.dataFim)}`, ...(a.observacao ? [a.observacao] : [])] });
   }
   for (const s of folgasDoBanco(f, mes, ctx, solicitacoes)) lancar(s.dataA, 'Folga pelo banco de horas', { valor: formatarSaldo(-s.horas!), tom: doSinal(-s.horas!) });
-  lista.sort((x, y) => x.data.localeCompare(y.data));
+  return lista.sort((x, y) => x.data.localeCompare(y.data));
+}
 
-  const itens: Item[] = [...lista];
+/** Só o mês, sem o que veio de antes nem quitações: o acumulado fica na janela Horas. */
+export function extratoSoDoMes(f: Funcionario, mes: string, ctx: ContextoEscala, solicitacoes: Solicitacao[]): Secao {
+  const [ano, mes1] = mes.split('-').map(Number);
+  const { saldo } = fecharMes(f, ano, mes1 - 1, ctx, solicitacoes);
+  const itens = lancamentosDoMes(f, mes, ctx, solicitacoes);
+  return { titulo: 'Extrato do mês', itens: itens.length ? itens : [{ texto: 'Nada lançado no mês.' }], totais: [{ texto: 'Saldo do mês', valor: emHoras(saldo), tom: doSinal(saldo) }] };
+}
+
+/** O extrato da janela Horas: o saldo anterior, os lançamentos do mês e as quitações. */
+function extratoDoMes(f: Funcionario, mes: string, ctx: ContextoEscala, solicitacoes: Solicitacao[], quitacoes: Quitacao[], acerto: Acerto): Secao {
+  const itens = lancamentosDoMes(f, mes, ctx, solicitacoes);
   const veio = horasDoSaldo(acerto.anterior);
   if (Math.abs(veio) > 0.001) {
     const origem = movimentosAnteriores(f, mes, ctx, solicitacoes, quitacoes).filter((m) => Math.round(m.horas * 60));
@@ -86,14 +97,6 @@ function extratoDoMes(f: Funcionario, mes: string, ctx: ContextoEscala, solicita
     itens: itens.length ? itens : [{ texto: 'Nada lançado no mês.' }],
     totais: f.calculaPonto ? [{ texto: 'Saldo de horas', valor: emHoras(saldo), tom: doSinal(saldo) }] : undefined,
   };
-}
-
-/** Os lançamentos que formam o saldo de horas mostrado na janela do dia. */
-export function origemDoSaldo(f: Funcionario, data: string, ctx: ContextoEscala, solicitacoes: Solicitacao[], quitacoes: Quitacao[]): Item[] {
-  const mes = mesDoBanco(f, data, solicitacoes, quitacoes);
-  const { itens } = extratoDoMes(f, mes, ctx, solicitacoes, quitacoes, acertoDoMes(f, mes, ctx, solicitacoes, quitacoes));
-  // Falta (em diárias), o que foi abonado e o que não tem tempo não mexem nas horas.
-  return itens.filter((i) => i.valor && !i.riscado && !i.valor.includes('diária'));
 }
 
 /** `salario` nulo = sem valores em dinheiro (quem não administra, ou salário não cadastrado). */

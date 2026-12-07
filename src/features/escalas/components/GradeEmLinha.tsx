@@ -25,8 +25,8 @@ interface GradeEmLinhaProps {
   apagado: (d: Date) => boolean;
   nome?: (f: Funcionario) => ReactNode;
   quadro: (f: Funcionario, d: Date) => ReactNode;
-  /** Coluna no fim (total, média…). */
-  coluna?: { titulo: string; valor: (f: Funcionario) => ReactNode };
+  /** Colunas no fim (média, saldo…). */
+  colunas?: { titulo: string; valor: (f: Funcionario) => ReactNode }[];
   /** Não destaca o dia de hoje (prévia da geração). */
   semHoje?: boolean;
   /** Linha com quantos trabalham no dia, no fim de cada setor. `trabalha` null: dia que não se conta. */
@@ -34,7 +34,7 @@ interface GradeEmLinhaProps {
 }
 
 /** Grade do mês: uma linha por pessoa, as semanas lado a lado. Usada na visão Mês e na prévia da geração. */
-export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, coluna, contagem, semHoje }: GradeEmLinhaProps) {
+export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, colunas = [], contagem, semHoje }: GradeEmLinhaProps) {
   const hoje = semHoje ? '' : paraISO(new Date());
   return (
     <Card className="overflow-x-auto p-0">
@@ -54,7 +54,9 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
                 ))}
               </Fragment>
             ))}
-            {coluna && <th className={`px-3 py-2 text-right font-medium ${TOPO} ${DIVISA}`}>{coluna.titulo}</th>}
+            {colunas.map((c) => (
+              <th key={c.titulo} className={`px-3 py-2 text-right font-medium ${TOPO} ${DIVISA}`}>{c.titulo}</th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -80,7 +82,9 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
                     ))}
                   </Fragment>
                 ))}
-                {coluna && <td className={`num whitespace-nowrap px-3 py-1 text-right font-semibold text-[var(--color-text)] ${celula} ${DIVISA}`}>{coluna.valor(f)}</td>}
+                {colunas.map((c) => (
+                  <td key={c.titulo} className={`num whitespace-nowrap px-3 py-1 text-right font-semibold text-[var(--color-text)] ${celula} ${DIVISA}`}>{c.valor(f)}</td>
+                ))}
               </tr>
               {contagem && fimDoSetor && (
                 <tr data-contagem>
@@ -97,7 +101,9 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
                       })}
                     </Fragment>
                   ))}
-                  {coluna && <td className={`${rodape} ${DIVISA}`} />}
+                  {colunas.map((c) => (
+                    <td key={c.titulo} className={`${rodape} ${DIVISA}`} />
+                  ))}
                 </tr>
               )}
               </Fragment>

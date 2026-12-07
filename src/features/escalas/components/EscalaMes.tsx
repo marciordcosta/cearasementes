@@ -3,9 +3,13 @@ import { ArrowLeftRight } from 'lucide-react';
 import { diaDoFuncionario, formatarHoras, paraISO, segundaDaSemana, somarDias, diasDaSemana, horasDaEscala } from '../calculations';
 import { semanasDoMes } from '../gerador';
 import { agruparPorSetor, rotuloDoDia } from '../compartilhar';
-import type { ContextoEscala, DiaEscala, Funcionario, Setor } from '../types';
+import type { ContextoEscala, DiaEscala, Funcionario, Setor, Solicitacao } from '../types';
 import { folgaDeTroca } from '../solicitacoes';
-import { apurarDia } from '../ponto';
+import { apurarDia, fecharMes, formatarSaldo } from '../ponto';
+import { useState } from 'react';
+import { Modal } from '@/components/ui/Modal';
+import { extratoSoDoMes } from '../resumo';
+import { Linha } from './ResumoDoFuncionario';
 import { SaldoDoDia } from './SaldoDoDia';
 import { ResumoFolgas } from './ResumoFolgas';
 import { GradeEmLinha, contaNoDia, QUADRO_BASE, QUADRO_DE_FERIADO, QUADRO_DE_TRABALHO } from './GradeEmLinha';
@@ -18,6 +22,7 @@ interface EscalaMesProps {
   setores: Setor[];
   ctx: ContextoEscala;
   admin: boolean;
+  solicitacoes: Solicitacao[];
   ano: number;
   mes0: number;
   pendentes: Map<string, DiaPendente>;
@@ -40,8 +45,9 @@ function marca(dia: DiaEscala, hoje: string): [string, string] {
   return ['–', 'text-[var(--color-text-soft)]'];
 }
 
-export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, pendentes, onClicarDia, onAbrirFuncionario, onMarcar, marcada }: EscalaMesProps) {
+export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, pendentes, onClicarDia, onAbrirFuncionario, onMarcar, marcada, solicitacoes }: EscalaMesProps) {
   const hoje = paraISO(new Date());
+  const [extrato, setExtrato] = useState<Funcionario | null>(null);
   // Semanas completas (segunda a domingo): os dias dos meses vizinhos aparecem apagados e não entram no total.
   const primeiro = segundaDaSemana(new Date(ano, mes0, 1));
   const fimDaGrade = somarDias(segundaDaSemana(new Date(ano, mes0 + 1, 0)), 6);
@@ -62,6 +68,20 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
     return <span className={media > ctx.parametros.horasSemanais + 0.001 ? 'text-bad' : ''}>{formatarHoras(media)}</span>;
   };
 
+  const mes = paraISO(new Date(ano, mes0, 1)).slice(0, 7);
+  /** Só o que o mês gerou; o acumulado fica na janela Horas. Clicando, abre o extrato. */
+  const saldoDoMes = (f: Funcionario) => {
+    if (!f.calculaPonto) return '—';
+    const { saldo } = fecharMes(f, ano, mes0, ctx, solicitacoes);
+    const zero = Math.round(saldo * 60) === 0;
+    return (
+      <button type="button" title="Ver o extrato do mês" onClick={() => setExtrato(f)} className={`cursor-pointer font-semibold hover:underline ${zero ? 'text-[var(--color-text-soft)]' : saldo > 0 ? 'text-[#2563eb]' : 'text-bad'}`}>
+        {zero ? '0h' : formatarSaldo(saldo)}
+      </button>
+    );
+  };
+  const secao = extrato && extratoSoDoMes(extrato, mes, ctx, solicitacoes);
+
   return (
     <div className="space-y-2">
       <GradeEmLinha
@@ -77,7 +97,7 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
           ))
         }
         contagem={admin ? { nome: (id) => setores.find((s) => s.id === id)?.nome ?? 'Sem setor', trabalha: (f, d) => contaNoDia(diaDoFuncionario(f, d, ctx)) } : undefined}
-        coluna={admin ? { titulo: 'Média semanal', valor: mediaSemanal } : undefined}
+        colunas={admin ? [{ titulo: 'Média semanal', valor: mediaSemanal }, { titulo: 'Saldo do mês', valor: saldoDoMes }] : undefined}
         quadro={(f, d) => {
           const dia = diaDoFuncionario(f, d, ctx);
           const [letra, classe] = marca(dia, hoje);
@@ -103,6 +123,20 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
       />
       <p className="text-xs text-[var(--color-text-soft)]">Quadro claro = trabalha · linhas verdes = hoje · azul = folga e dia sem expediente · ⇄ troca · E extra · X falta · At atestado · Fé férias · amarelo = feriado · tracejado = mês sem escala · ! aviso do funcionário · R$ adiantamento · +/− saldo do dia (cinza = abonado){admin && ' · ● ajustado · botão direito na folga ou falta = mudar de dia'}</p>
       <ResumoFolgas funcionarios={ordenados} ctx={ctx} ano={ano} mes0={mes0} />
+      {extrato && secao && (
+        <Modal open title={`${extrato.nome} — ${mes.split('-').reverse().join('/')}`} onClose={() => setExtrato(null)} widthClassName="max-w-[480px]">
+          <div data-extrato className="num text-sm text-[var(--color-text)]">
+            <div className="divide-y divide-[var(--color-line)]">
+              {secao.itens.map((item, i) => (
+                <Linha key={i} item={item} />
+              ))}
+            </div>
+            {secao.totais?.map((item) => (
+              <Linha key={item.texto} item={item} total />
+            ))}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

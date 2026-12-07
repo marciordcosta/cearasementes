@@ -517,13 +517,13 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
               )}
               semHoje
               contagem={{ nome: (id) => setores.find((s) => s.id === id)?.nome ?? 'Sem setor', trabalha: (f, d) => contaNoDia(diaDoFuncionario(f, d, ctxPrevia)) }}
-              coluna={{
+              colunas={[{
                 titulo: 'Média semanal',
                 valor: (f) => {
                   const media = datas.reduce((s, d) => s + horasDaEscala(diaDoFuncionario(f, d, ctxPrevia)), 0) / resultado.semanas.length;
                   return <span className={media > ctx.parametros.horasSemanais + 0.001 ? 'text-bad' : ''}>{formatarHoras(media)}</span>;
                 },
-              }}
+              }]}
               quadro={(f, d) => {
                 const dia = diaDoFuncionario(f, d, ctxPrevia);
                 const classe = dia.trabalha

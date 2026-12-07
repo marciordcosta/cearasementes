@@ -781,7 +781,7 @@ export function EscalasPage() {
               pendentes={diasPendentes}
               onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined}
             />
-            <EscalaMes funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined} />
+            <EscalaMes solicitacoes={solicitacoes} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined} />
           </>
         ) : visao === 'mes' && escolhido ? (
           <AgendaFuncionario
@@ -797,7 +797,7 @@ export function EscalasPage() {
             onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined}
           />
         ) : visao === 'mes' ? (
-          <EscalaMes onAbrirFuncionario={abrirFuncionario} funcionarios={visiveis} setores={setores} ctx={ctx} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined} />
+          <EscalaMes solicitacoes={solicitacoes} onAbrirFuncionario={abrirFuncionario} funcionarios={visiveis} setores={setores} ctx={ctx} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} onMarcar={admin ? marcarDia : undefined} marcada={movendo ? `${movendo.funcionario.id}|${movendo.data}` : undefined} />
         ) : (
           <EscalaDia onAbrirFuncionario={abrirFuncionario} meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} data={ref} pendentes={diasPendentes} onClicarDia={abrirDia} />
         )}
