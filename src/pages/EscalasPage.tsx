@@ -737,9 +737,9 @@ export function EscalasPage() {
             value={visao}
             onChange={setVisao}
             options={[
-              { value: 'dia', label: 'Dia' },
-              { value: 'semana', label: 'Semana' },
               { value: 'mes', label: 'Mês' },
+              { value: 'semana', label: 'Semana' },
+              { value: 'dia', label: 'Dia' },
             ]}
           />
           <div className="flex items-center gap-1">
