@@ -812,7 +812,13 @@ export function EscalasPage() {
               funcionarios={funcionarios}
               parametros={parametros}
               onAdicionar={(nome) => executar(() => inserirSetor(nome, setores.reduce((max, s) => Math.max(max, s.ordem), -1) + 1), 'Falha ao criar o setor.', `Criou o setor ${nome}`)}
-              onAtualizar={(id, campos) => executar(() => atualizarSetor(id, campos), 'Falha ao atualizar o setor.', `Alterou o setor ${setores.find((s) => s.id === id)?.nome ?? ''}`)}
+              onAtualizar={async (id, campos) => {
+                // Muda na tela na hora; se o banco recusar, a recarga desfaz.
+                const lista = [...chave, 'setores'];
+                await queryClient.cancelQueries({ queryKey: lista });
+                queryClient.setQueryData<typeof setores>(lista, (atual) => atual?.map((s) => (s.id === id ? { ...s, ...campos } : s)));
+                await executar(() => atualizarSetor(id, campos), 'Falha ao atualizar o setor.', `Alterou o setor ${setores.find((s) => s.id === id)?.nome ?? ''}`);
+              }}
               onApagar={setSetorParaApagar}
             />
           )}

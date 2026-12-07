@@ -70,15 +70,19 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
                   </td>
                   <td className="px-4 py-2">
                     <div className="flex gap-1">
-                      {ORDEM_DIAS.filter((d) => !parametros.diasSemExpediente.includes(d)).map((d) => {
-                        const marcado = !!s.diasFolga?.includes(d);
+                      {ORDEM_DIAS.map((d) => {
+                        // Dia sem expediente (domingo) já é folga de todos: aparece marcado e travado.
+                        const fechado = parametros.diasSemExpediente.includes(d);
+                        const marcado = fechado || !!s.diasFolga?.includes(d);
                         return (
                           <button
                             key={d}
                             type="button"
                             aria-pressed={marcado}
+                            disabled={fechado}
+                            title={fechado ? 'Sem expediente' : undefined}
                             onClick={() => onAtualizar(s.id, { diasFolga: marcado ? s.diasFolga.filter((x) => x !== d) : [...(s.diasFolga ?? []), d] })}
-                            className={`rounded-md border px-2 py-1 text-xs font-semibold ${marcado ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white' : 'border-[var(--color-line)] text-[var(--color-text-soft)] hover:border-[var(--color-accent)]'}`}
+                            className={`rounded-md border px-2 py-1 text-xs font-semibold disabled:cursor-default disabled:opacity-60 ${marcado ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white' : 'border-[var(--color-line)] text-[var(--color-text-soft)] hover:border-[var(--color-accent)]'}`}
                           >
                             {NOMES_DIA_CURTO[d]}
                           </button>
@@ -131,7 +135,7 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
           </tbody>
         </table>
       </Card>
-      <p className="text-xs text-[var(--color-text-soft)]">O sorteio só põe folga nos dias marcados. Nenhum dia marcado = qualquer dia aberto. Os dias valem a partir da próxima escala gerada. Banco de horas desmarcado: as horas só ficam registradas.</p>
+      <p className="text-xs text-[var(--color-text-soft)]">O sorteio só põe folga nos dias marcados. Nenhum dia marcado = qualquer dia aberto. Dia sem expediente já vem marcado. Os dias valem a partir da próxima escala gerada. Banco de horas desmarcado: as horas só ficam registradas.</p>
       <div className="flex gap-2">
         <input
           value={novo}
