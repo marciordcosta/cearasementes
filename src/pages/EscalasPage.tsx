@@ -280,7 +280,20 @@ export function EscalasPage() {
 
   const nomeDe = (id: string | null) => funcionarios.find((f) => f.id === id)?.nome ?? '—';
 
-  const onSalvarIntervalo = (i: Intervalo, acao: string) => executar(() => salvarIntervalo(i), 'Falha ao gravar o intervalo.', `${acao}: ${nomeDe(i.funcionarioId)}, ${dataCurta(i.data)}`);
+  /** O cronômetro reage no clique: grava por trás e relê só os intervalos (se falhar, a releitura desfaz). */
+  async function onSalvarIntervalo(i: Intervalo, acao: string) {
+    const chaveDosIntervalos = [...chave, 'intervalos'];
+    setAviso(null);
+    await queryClient.cancelQueries({ queryKey: chaveDosIntervalos });
+    queryClient.setQueryData<Intervalo[]>(chaveDosIntervalos, (atuais = []) => [...atuais.filter((x) => x.funcionarioId !== i.funcionarioId || x.data !== i.data), i]);
+    try {
+      await salvarIntervalo(i);
+      await registrarHistorico(quem, `${acao}: ${nomeDe(i.funcionarioId)}, ${dataCurta(i.data)}`).catch(() => setAviso('O intervalo foi salvo, mas não entrou no histórico.'));
+    } catch (e) {
+      setErro(mensagemDeErro(e, 'Falha ao gravar o intervalo.'));
+    }
+    await queryClient.invalidateQueries({ queryKey: chaveDosIntervalos });
+  }
 
   async function gravarAjustes(ajustes: ExcecaoInput[]) {
     for (const a of ajustes) await salvarExcecao(a);
