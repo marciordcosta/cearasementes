@@ -489,7 +489,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                     </Button>
                   </>
                 ) : (
-                  'Toque numa folga (azul) e em "Mudar". Dá pra marcar uma por semana de cada funcionário.'
+                  'Toque numa folga (azul) e em "Mudar", ou clique nela com o botão direito. Dá pra marcar uma por semana de cada funcionário.'
                 )}
               </div>
             )}
@@ -544,6 +544,14 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                     type="button"
                     data-celula={`${f.id}|${dia.data}`}
                     onClick={() => clicarDia(f, dia)}
+                    // Botão direito na folga: atalho de "Mudar" (de novo, desmarca).
+                    onContextMenu={(e) => {
+                      if (dia.status !== 'folga') return;
+                      e.preventDefault();
+                      const chave = chaveDaSemana(f.id, dia.data);
+                      marcar(chave, marcadas.get(chave) === dia.data ? null : dia.data);
+                      setSelecionado(null);
+                    }}
                     title={`${dia.trabalha ? `${dia.inicio}–${dia.fim}` : dia.status === 'folga' ? 'Folga' : dia.status === 'afastamento' ? ROTULO_AFASTAMENTO[dia.afastamento ?? 'outro'] : 'Fechado'}${dia.feriado ? ` · ${dia.feriado}` : ''}${ajustadoEm(f.id, dia.data) ? ' · ajustado' : ''}`}
                     className={`${QUADRO_BASE} ${classe} ${selecionado?.funcionarioId === f.id && selecionado.data === dia.data ? 'ring-2 ring-[var(--color-accent)]' : ajustadoEm(f.id, dia.data) ? 'ring-2 ring-[var(--color-navy)]' : ''}`}
                   >
