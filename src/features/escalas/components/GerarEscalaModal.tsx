@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { ExcecaoInput } from '../api';
-import { horarioNaData, deISO, diaDoFuncionario, formatarHoras, horarioDoFuncionario, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, pausaDoDia, segundaDaSemana, horasDaEscala } from '../calculations';
+import { horarioNaData, deISO, diaDoFuncionario, formatarHoras, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, segundaDaSemana, horasDaEscala } from '../calculations';
 import { bloqueioDeSorteio, formatarDataCurta, gerarEscalaMes, historicoAnterior, mesIniciado, semanasDoMes, type Metas, type Reforco, type ResultadoGeracao } from '../gerador';
 import { dividirEquipe } from '../reforco';
 import { feriadoDaData } from '../feriados';
@@ -89,7 +89,9 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
   const [marcadas, setMarcadas] = useState<Map<string, string>>(new Map());
   /** O que a última mudança feita à mão passou a infringir. */
   const [alertas, setAlertas] = useState<string[]>([]);
-  /** Quantidades de folga por dia digitadas pelo administrador pra sortear de novo em cima delas. */
+  /** Nome de quem teve uma quantidade digitada que nenhuma semana comporta. */
+  const [semTroca, setSemTroca] = useState('');
+  /** Quantidades digitadas numa linha cujo total ainda não fechou: a escala só muda quando fechar. */
   const [metas, setMetas] = useState<Metas>(new Map());
 
   const ativos = useMemo(() => funcionarios.filter((f) => f.ativo), [funcionarios]);
@@ -123,6 +125,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
     setSelecionado(null);
     setMarcadas(new Map());
     setAlertas([]);
+    setSemTroca('');
   }
 
   /** Descarta o que foi mexido à mão e ainda não virou escala. */
@@ -131,13 +134,11 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
     limparAjustes();
   }
 
-  /** `comQuantidades`: refaz a prévia seguindo o que foi digitado; senão é um sorteio livre. */
-  function gerar(comQuantidades = false) {
+  function gerar() {
     if (bloqueio || faltaEscolher) return;
     if (ajustes.length > 0 && !window.confirm('Isso descarta os ajustes feitos nesta prévia. Continuar?')) return;
     limparAjustes();
-    // Linha com total diferente do que o mês comporta fica de fora do pedido.
-    setResultado(gerarEscalaMes(ano, mes1 - 1, ativos, setores, ctx, null, undefined, comQuantidades ? new Map([...metas].filter(([id, n]) => soma(n) === totalDoMes(id))) : new Map(), new Map(equipe.map((s) => [s.setor.id, s.escolhidos]))));
+    setResultado(gerarEscalaMes(ano, mes1 - 1, ativos, setores, ctx, null, undefined, new Map(), new Map(equipe.map((s) => [s.setor.id, s.escolhidos]))));
     setMetas(new Map());
   }
 
@@ -151,7 +152,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
   const erros = [...doSorteio, ...(conferencia?.erros ?? [])];
 
   const datas = resultado ? resultado.semanas.flatMap((s) => Array.from({ length: 7 }, (_, i) => new Date(s.getFullYear(), s.getMonth(), s.getDate() + i))) : [];
-  /** Folgas por dia da semana de cada um na prévia, e o total que o mês comporta. */
+  /** Folgas por dia da semana de cada um na prévia. */
   const naPrevia = (f: Funcionario) => folgasPorDia(f, datas, ctxPrevia!);
   /** Descansos que não se mexem: os dias sem expediente (um domingo por semana) e os feriados com folga. */
   const descansos = (f: Funcionario) => datas.map((d) => diaDoFuncionario(f, d, ctxPrevia!)).filter((d) => d.status === 'fechado' || d.status === 'feriado');
@@ -171,34 +172,46 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
     limparAjustes();
     setMetas(new Map([...metas].filter(([id]) => ativos.find((f) => f.id === id)?.setorId !== setorId)));
   }
-  function totalDoMes(id: string) {
-    const f = ativos.find((x) => x.id === id);
-    return f && ctxPrevia ? soma(naPrevia(f)) : 0;
-  }
+  /** Linha com o total fechado muda a escala na hora, movendo as folgas só dessa pessoa. */
   function pedir(f: Funcionario, dia: number, valor: number) {
-    const n = [...(metas.get(f.id) ?? naPrevia(f))];
-    n[dia] = Math.max(0, valor);
-    setMetas(new Map(metas).set(f.id, n));
-  }
-  const foraDoTotal = ativos.filter((f) => metas.has(f.id) && ctxPrevia && soma(metas.get(f.id)!) !== totalDoMes(f.id));
-
-  /** Quantidades digitadas que a prévia ainda não tem. */
-  const porGerar = ctxPrevia ? ativos.filter((f) => metas.get(f.id)?.some((n, d) => n !== naPrevia(f)[d])) : [];
-  /** Quanto a média semanal muda com as quantidades digitadas: cada folga que sai de um dia devolve as horas dele. */
-  function mudancaNaMedia(id: string) {
-    const f = porGerar.find((x) => x.id === id);
-    if (!f || !resultado) return 0;
     const atual = naPrevia(f);
-    const horasDe = (d: number) => {
-      const h = horarioDoFuncionario(f, ctx.parametros, d);
-      return horasLiquidas(h.inicio, h.fim, pausaDoDia(f, ctx.parametros, d));
-    };
-    return diasComFolga(ctx).reduce((s, d) => s + (atual[d] - metas.get(id)![d]) * horasDe(d), 0) / resultado.semanas.length;
+    const n = [...(metas.get(f.id) ?? atual)];
+    n[dia] = Math.max(0, valor);
+    const resto = new Map(metas);
+    resto.delete(f.id);
+    setSemTroca('');
+    if (n.every((x, d) => x === atual[d])) return setMetas(resto);
+    if (soma(n) !== soma(atual)) return setMetas(new Map(metas).set(f.id, n));
+    setMetas(resto);
+    const troca = trocasPara(f, n);
+    if (troca) mudar(troca.ajustes, f, troca.datas);
+    else setSemTroca(f.nome);
   }
-  const medias = (conferencia?.medias ?? []).map((m) => {
-    const pessoas = m.pessoas.map((p) => ({ ...p, media: p.media + mudancaNaMedia(p.id) }));
-    return { ...m, pessoas, diferenca: Math.max(...pessoas.map((p) => p.media)) - Math.min(...pessoas.map((p) => p.media)) };
-  });
+
+  /** Move uma folga por vez, dentro da própria semana, até bater com `pedido`. `null`: nenhuma semana comporta. */
+  function trocasPara(f: Funcionario, pedido: number[]): { ajustes: ExcecaoInput[]; datas: string[] } | null {
+    if (!resultado) return null;
+    let novos = ajustes;
+    const mexidas: string[] = [];
+    for (let passo = 0; passo < datas.length; passo++) {
+      const agora = montarPrevia(resultado, novos, ativos, ctx, iniciado).ctx;
+      const atual = folgasPorDia(f, datas, agora);
+      if (pedido.every((x, d) => x === atual[d])) return { ajustes: novos, datas: mexidas };
+      const opcoes = resultado.semanas.flatMap((_, s) => {
+        const semana = datas.slice(s * 7, s * 7 + 7).map((d) => diaDoFuncionario(f, d, agora));
+        const saem = semana.filter((d) => d.status === 'folga' && !d.compensatoria && atual[d.diaSemana] > pedido[d.diaSemana]);
+        const entram = semana.filter((d) => d.trabalha && atual[d.diaSemana] < pedido[d.diaSemana]);
+        return saem.flatMap((de) => entram.map((para) => ({ de: de.data, para: para.data })));
+      });
+      if (opcoes.length === 0) return null;
+      // Prefere a semana em que a troca não cria infração.
+      const limpa = opcoes.find((o) => impacto(agora, montarPrevia(resultado, comFolgaMovida(novos, f, o.de, o.para), ativos, ctx, iniciado).ctx, [f], [o.de, o.para]).length === 0);
+      const { de, para } = limpa ?? opcoes[0];
+      novos = comFolgaMovida(novos, f, de, para);
+      mexidas.push(de, para);
+    }
+    return null;
+  }
 
   async function aplicar() {
     if (!resultado || !previa) return;
@@ -234,15 +247,21 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
   }
 
   /** A folga sai de `de` (vira trabalho) e vai pra `para`. O que voltar a ficar como no sorteio deixa de ser ajuste. */
-  function moverFolga(f: Funcionario, de: string, para: string) {
-    if (!resultado) return;
-    const sorteado = montarPrevia(resultado, [], ativos, ctx, iniciado).ctx;
-    const novos = ajustes.filter((a) => a.funcionarioId !== f.id || (a.data !== de && a.data !== para));
+  function comFolgaMovida(base: ExcecaoInput[], f: Funcionario, de: string, para: string): ExcecaoInput[] {
+    const sorteado = montarPrevia(resultado!, [], ativos, ctx, iniciado).ctx;
+    const novos = base.filter((a) => a.funcionarioId !== f.id || (a.data !== de && a.data !== para));
     for (const [data, tipo] of [[de, 'trabalho'], [para, 'folga']] as const) {
       if (diaDoFuncionario(f, new Date(`${data}T12:00`), sorteado).trabalha !== (tipo === 'trabalho'))
         novos.push({ funcionarioId: f.id, data, tipo, horarioInicio: null, horarioFim: null, observacao: 'Ajuste na prévia' });
     }
-    mudar(novos, f, [de, para]);
+    return novos;
+  }
+
+  function moverFolga(f: Funcionario, de: string, para: string) {
+    if (!resultado) return;
+    setSemTroca('');
+    setMetas(new Map([...metas].filter(([id]) => id !== f.id)));
+    mudar(comFolgaMovida(ajustes, f, de, para), f, [de, para]);
   }
 
   function clicarDia(f: Funcionario, dia: DiaEscala) {
@@ -298,16 +317,11 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
               Novo sorteio
             </Button>
           )}
-          {resultado &&
-            (porGerar.length > 0 ? (
-              <Button variant="primary" disabled={foraDoTotal.length > 0 || faltaEscolher} onClick={() => gerar(true)}>
-                Aplicar mudança
-              </Button>
-            ) : (
-              <Button variant="primary" disabled={salvando} onClick={aplicar}>
-                {salvando ? 'Salvando…' : 'Gerar escala'}
-              </Button>
-            ))}
+          {resultado && (
+            <Button variant="primary" disabled={salvando || metas.size > 0} title={metas.size > 0 ? 'Há linha com o total sem fechar' : undefined} onClick={aplicar}>
+              {salvando ? 'Salvando…' : 'Gerar escala'}
+            </Button>
+          )}
         </>
       }
     >
@@ -349,6 +363,104 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
               <span className="font-normal"> Clique numa folga pra mudar de dia; nada vale antes de gerar a escala.</span>
               {ajustes.length > 0 && <span className="font-normal"> {ajustes.length} ajuste(s) nesta prévia.</span>}
             </p>
+
+            <div data-metas className="space-y-2">
+              <p className="text-sm font-bold text-[var(--color-text)]">
+                Folgas por dia nesta escala
+                {metas.size > 0 && <span className="text-xs font-normal text-bad"> · a escala muda quando o total da linha fechar</span>}
+              </p>
+              {semTroca && <p className="text-xs font-semibold text-bad">Não há semana em que dê pra fazer essa troca de {semTroca}. Mude direto na escala abaixo.</p>}
+              <div className="overflow-x-auto rounded-lg border border-[var(--color-line)]">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-[var(--color-navy)] text-white">
+                      <th className="px-3 py-2 text-left font-medium">Funcionário</th>
+                      {diasComFolga(ctx).map((d) => (
+                        <th key={d} className="px-1 py-2 text-center font-medium">
+                          {NOMES_DIA_CURTO[d]}
+                        </th>
+                      ))}
+                      {colunasFixas.map((c) => (
+                        <th key={c.nome} className="px-1 py-2 text-center font-medium">
+                          {c.nome}
+                        </th>
+                      ))}
+                      <th data-total className="w-24 px-3 py-2 text-right font-medium">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {agruparPorSetor(ativos, setores).map((g, i, grupos) => {
+                      const quantos = g.membros.length;
+                      // Soma do setor, já com o que está sendo digitado.
+                      const linhas = g.membros.map((f) => {
+                        const atual = naPrevia(f);
+                        const fixas = colunasFixas.map((c) => c.conta(f));
+                        return { dias: metas.get(f.id) ?? atual, fixas, total: soma(metas.get(f.id) ?? atual) + soma(fixas), devido: soma(atual) + soma(fixas) };
+                      });
+                      const total = soma(linhas.map((l) => l.total));
+                      const devido = soma(linhas.map((l) => l.devido));
+                      return (
+                        <Fragment key={g.setor?.id ?? 'sem'}>
+                          {g.membros.map((f) => {
+                          const atual = naPrevia(f);
+                          const pedido = metas.get(f.id);
+                          const antes = historicoAnterior(ano, mes1 - 1, ctx).get(f.id)?.porDia;
+                          const fixas = colunasFixas.map((c) => c.conta(f));
+                          const total = soma(pedido ?? atual) + soma(fixas);
+                          const devido = soma(atual) + soma(fixas);
+                          return (
+                            <tr key={f.id} data-meta={f.id} className="num border-b border-[var(--color-line)] text-[var(--color-text)]">
+                              <td className="whitespace-nowrap px-3 py-1.5 font-semibold">{f.nome}</td>
+                              {diasComFolga(ctx).map((d) => (
+                                <td key={d} className="whitespace-nowrap px-1 py-1 text-center" title={`${(antes?.[d] ?? 0) + atual[d]} nos 12 meses anteriores + este`}>
+                                  {f.folgaTravada ? (
+                                    atual[d] || '–'
+                                  ) : equipeCompleta(f, d) ? (
+                                    <input type="number" disabled aria-label={`${f.nome} ${NOMES_DIA_CURTO[d]}`} title="Equipe completa nesse dia" value={atual[d]} className={CAMPO_FIXO} />
+                                  ) : (
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      aria-label={`${f.nome} ${NOMES_DIA_CURTO[d]}`}
+                                      value={(pedido ?? atual)[d]}
+                                      onChange={(e) => pedir(f, d, parseInt(e.target.value) || 0)}
+                                      className={`num w-14 rounded-md border bg-[var(--color-surface)] px-1.5 py-1 text-center ${pedido && pedido[d] !== atual[d] ? 'border-[var(--color-accent)] font-bold' : 'border-[var(--color-line)]'}`}
+                                    />
+                                  )}
+                                </td>
+                              ))}
+                              {fixas.map((n, i) => (
+                                <td key={colunasFixas[i].nome} className="whitespace-nowrap px-1 py-1 text-center">
+                                  <input type="number" disabled aria-label={`${f.nome} ${colunasFixas[i].nome}`} value={n} className={CAMPO_FIXO} />
+                                </td>
+                              ))}
+                              <td className={`whitespace-nowrap px-3 py-1.5 text-right font-semibold ${total !== devido ? 'text-bad' : ''}`}>{total !== devido ? `${total} de ${devido}` : total}</td>
+                            </tr>
+                          );
+                          })}
+                          <tr data-soma={g.setor?.nome ?? 'Sem setor'} className={`num bg-[var(--color-page)] font-bold text-[var(--color-text)] ${i < grupos.length - 1 ? 'border-b-[3px] border-[#8c9bb2]' : ''}`}>
+                            <td className="whitespace-nowrap px-3 py-1.5">
+                              {g.setor?.nome ?? 'Sem setor'} · {quantos} funcionário{quantos === 1 ? '' : 's'}
+                            </td>
+                            {diasComFolga(ctx).map((d) => (
+                              <td key={d} className="px-1 py-1.5 text-center">
+                                {soma(linhas.map((l) => l.dias[d]))}
+                              </td>
+                            ))}
+                            {colunasFixas.map((c, n) => (
+                              <td key={c.nome} className="px-1 py-1.5 text-center">
+                                {soma(linhas.map((l) => l.fixas[n]))}
+                              </td>
+                            ))}
+                            <td className={`whitespace-nowrap px-3 py-1.5 text-right ${total !== devido ? 'text-bad' : ''}`}>{total !== devido ? `${total} de ${devido}` : total}</td>
+                          </tr>
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
 
             {selecionado && alvo && diaSelecionado?.status === 'folga' ? (
               <div data-ajuste className={`${barraClasse} border-[var(--color-accent)]`}>
@@ -457,108 +569,13 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
               Quadro claro = trabalha · azul = folga, feriado e dia sem expediente · tracejado = folga marcada pra mudar · At atestado · Fé férias · contorno escuro = ajustado. Período: {formatarDataCurta(paraISO(datas[0]))} a {formatarDataCurta(paraISO(datas[datas.length - 1]))}.
             </p>
 
-            <div data-metas className="space-y-2">
-              <p className="text-sm font-bold text-[var(--color-text)]">Folgas por dia nesta escala</p>
-              <div className="overflow-x-auto rounded-lg border border-[var(--color-line)]">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="bg-[var(--color-navy)] text-white">
-                      <th className="px-3 py-2 text-left font-medium">Funcionário</th>
-                      {diasComFolga(ctx).map((d) => (
-                        <th key={d} className="px-1 py-2 text-center font-medium">
-                          {NOMES_DIA_CURTO[d]}
-                        </th>
-                      ))}
-                      {colunasFixas.map((c) => (
-                        <th key={c.nome} className="px-1 py-2 text-center font-medium">
-                          {c.nome}
-                        </th>
-                      ))}
-                      <th data-total className="w-24 px-3 py-2 text-right font-medium">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {agruparPorSetor(ativos, setores).map((g, i, grupos) => {
-                      const quantos = g.membros.length;
-                      // Soma do setor, já com o que está sendo digitado.
-                      const linhas = g.membros.map((f) => {
-                        const atual = naPrevia(f);
-                        const fixas = colunasFixas.map((c) => c.conta(f));
-                        return { dias: metas.get(f.id) ?? atual, fixas, total: soma(metas.get(f.id) ?? atual) + soma(fixas), devido: soma(atual) + soma(fixas) };
-                      });
-                      const total = soma(linhas.map((l) => l.total));
-                      const devido = soma(linhas.map((l) => l.devido));
-                      return (
-                        <Fragment key={g.setor?.id ?? 'sem'}>
-                          {g.membros.map((f) => {
-                          const atual = naPrevia(f);
-                          const pedido = metas.get(f.id);
-                          const antes = historicoAnterior(ano, mes1 - 1, ctx).get(f.id)?.porDia;
-                          const fixas = colunasFixas.map((c) => c.conta(f));
-                          const total = soma(pedido ?? atual) + soma(fixas);
-                          const devido = soma(atual) + soma(fixas);
-                          return (
-                            <tr key={f.id} data-meta={f.id} className="num border-b border-[var(--color-line)] text-[var(--color-text)]">
-                              <td className="whitespace-nowrap px-3 py-1.5 font-semibold">{f.nome}</td>
-                              {diasComFolga(ctx).map((d) => (
-                                <td key={d} className="whitespace-nowrap px-1 py-1 text-center" title={`${(antes?.[d] ?? 0) + atual[d]} nos 12 meses anteriores + este`}>
-                                  {f.folgaTravada ? (
-                                    atual[d] || '–'
-                                  ) : equipeCompleta(f, d) ? (
-                                    <input type="number" disabled aria-label={`${f.nome} ${NOMES_DIA_CURTO[d]}`} title="Equipe completa nesse dia" value={atual[d]} className={CAMPO_FIXO} />
-                                  ) : (
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      aria-label={`${f.nome} ${NOMES_DIA_CURTO[d]}`}
-                                      value={(pedido ?? atual)[d]}
-                                      onChange={(e) => pedir(f, d, parseInt(e.target.value) || 0)}
-                                      className={`num w-14 rounded-md border bg-[var(--color-surface)] px-1.5 py-1 text-center ${pedido && pedido[d] !== atual[d] ? 'border-[var(--color-accent)] font-bold' : 'border-[var(--color-line)]'}`}
-                                    />
-                                  )}
-                                </td>
-                              ))}
-                              {fixas.map((n, i) => (
-                                <td key={colunasFixas[i].nome} className="whitespace-nowrap px-1 py-1 text-center">
-                                  <input type="number" disabled aria-label={`${f.nome} ${colunasFixas[i].nome}`} value={n} className={CAMPO_FIXO} />
-                                </td>
-                              ))}
-                              <td className={`whitespace-nowrap px-3 py-1.5 text-right font-semibold ${total !== devido ? 'text-bad' : ''}`}>{total !== devido ? `${total} de ${devido}` : total}</td>
-                            </tr>
-                          );
-                          })}
-                          <tr data-soma={g.setor?.nome ?? 'Sem setor'} className={`num bg-[var(--color-page)] font-bold text-[var(--color-text)] ${i < grupos.length - 1 ? 'border-b-[3px] border-[#8c9bb2]' : ''}`}>
-                            <td className="whitespace-nowrap px-3 py-1.5">
-                              {g.setor?.nome ?? 'Sem setor'} · {quantos} funcionário{quantos === 1 ? '' : 's'}
-                            </td>
-                            {diasComFolga(ctx).map((d) => (
-                              <td key={d} className="px-1 py-1.5 text-center">
-                                {soma(linhas.map((l) => l.dias[d]))}
-                              </td>
-                            ))}
-                            {colunasFixas.map((c, n) => (
-                              <td key={c.nome} className="px-1 py-1.5 text-center">
-                                {soma(linhas.map((l) => l.fixas[n]))}
-                              </td>
-                            ))}
-                            <td className={`whitespace-nowrap px-3 py-1.5 text-right ${total !== devido ? 'text-bad' : ''}`}>{total !== devido ? `${total} de ${devido}` : total}</td>
-                          </tr>
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {medias.length > 0 && (
+            {conferencia && conferencia.medias.length > 0 && (
               <div data-medias className="space-y-2">
                 <p className="text-sm font-bold text-[var(--color-text)]">
                   Média semanal de horas
-                  {porGerar.length > 0 && <span className="text-xs text-[var(--color-accent)]"> · com as quantidades digitadas</span>}
                 </p>
                 <div className="flex flex-wrap items-start gap-2">
-                  {medias.map((m) => {
+                  {conferencia.medias.map((m) => {
                     const desigual = m.diferenca > DIFERENCA_DE_HORAS + 0.001;
                     return (
                       <div key={m.setor} data-media={m.setor} className="w-full overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] sm:w-[280px]">
