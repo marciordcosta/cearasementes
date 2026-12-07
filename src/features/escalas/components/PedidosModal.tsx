@@ -321,7 +321,7 @@ ${descricaoDoPedido(s, nome)}`)) return;
 export function PedidosModal(p: PedidosModalProps) {
   if (!p.open) return null;
   return (
-    <Modal open title="Pedidos de troca e folga" onClose={p.onClose} widthClassName="max-w-[860px]">
+    <Modal open title="Trocas e folgas" onClose={p.onClose} widthClassName="max-w-[860px]">
       <Conteudo {...p} />
     </Modal>
   );

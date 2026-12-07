@@ -569,7 +569,7 @@ export function EscalasPage() {
             {somLigado ? <Bell size={16} /> : <BellOff size={16} />}
           </Button>
           <Button variant="navy" onClick={() => setPedidosAberto(true)}>
-            Pedidos{paraResponder.length > 0 && <span className="ml-1.5 rounded-full bg-warn px-1.5 text-xs">{paraResponder.length}</span>}
+            Trocas{paraResponder.length > 0 && <span className="ml-1.5 rounded-full bg-warn px-1.5 text-xs">{paraResponder.length}</span>}
           </Button>
           <Button variant="navy" onClick={() => setFechamentoAberto(true)}>
             Horas
@@ -675,7 +675,7 @@ export function EscalasPage() {
             <Indicador rotulo="Trabalhando hoje" valor={hojeDias.filter((d) => d.trabalha).length} destaque="text-good" onClick={() => (setVisao('dia'), setRef(new Date()))} />
             <Indicador rotulo="De folga hoje" valor={hojeDias.filter((d) => d.status === 'folga').length} />
             <Indicador rotulo="Faltas e afastados hoje" valor={hojeDias.filter((d) => d.status === 'falta' || d.status === 'afastamento').length} destaque={hojeDias.some((d) => d.status === 'falta') ? 'text-bad' : undefined} />
-            <Indicador rotulo="Pedidos aguardando" valor={pedidosPendentes.length} destaque={pedidosPendentes.length ? 'text-warn' : undefined} onClick={() => setPedidosAberto(true)} />
+            <Indicador rotulo="Trocas aguardando" valor={pedidosPendentes.length} destaque={pedidosPendentes.length ? 'text-warn' : undefined} onClick={() => setPedidosAberto(true)} />
           </div>
         )}
 
