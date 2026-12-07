@@ -21,7 +21,7 @@ export function LoginPage() {
     e.preventDefault();
     setErro('');
     setEntrando(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: `${usuario.trim().toLowerCase()}@${DOMINIO_USUARIOS}`, password: senha });
+    const { error } = await supabase.auth.signInWithPassword({ email: `${usuario.trim().toLowerCase().split('@')[0]}@${DOMINIO_USUARIOS}`, password: senha });
     setEntrando(false);
     if (error) setErro('Usuário ou senha incorretos.');
   }
