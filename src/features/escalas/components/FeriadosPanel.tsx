@@ -171,7 +171,7 @@ export function FeriadosPanel(props: FeriadosPanelProps) {
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
         {Array.from({ length: 12 }, (_, mes) => (
-          <Card key={`${ano}-${mes}`} className="p-3">
+          <Card key={`${ano}-${mes}`} className={`p-3 ${`${ano}-${String(mes + 1).padStart(2, '0')}` < paraISO(new Date()).slice(0, 7) ? '!bg-[var(--color-page)]' : ''}`}>
             <CalendarioDoMes base={new Date(ano, mes, 1)}>
               {(d, iso) => {
                 const f = feriadoDaData(iso, salvos);
