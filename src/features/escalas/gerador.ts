@@ -23,6 +23,10 @@ function lerSemana(segunda: Date, ctx: ContextoEscala, congeladoAte: string | nu
   const datas = diasDaSemana(segunda);
   const isos = datas.map(paraISO);
   const aberto = datas.map((d, i) => !p.diasSemExpediente.includes(d.getDay()) && feriadoDaData(isos[i], ctx.feriados)?.tratamento !== 'fechado');
+  const feriadoSemEscala = datas.map((d, i) => {
+    const feriado = feriadoDaData(isos[i], ctx.feriados);
+    return !p.diasSemExpediente.includes(d.getDay()) && feriado?.tratamento === 'fechado' && !feriado.coletiva;
+  });
   /** Feriado trabalhado (horas pro banco): o sorteio não põe folga nele. Facultativo sem folga coletiva é dia normal. */
   const semFolga = datas.map((_, i) => feriadoDaData(isos[i], ctx.feriados)?.tratamento === 'compensatoria');
   /** Dias já cumpridos: valem como estão na escala atual (inclusive ajustes e faltas), o sorteio não mexe neles. */
@@ -41,9 +45,9 @@ function lerSemana(segunda: Date, ctx: ContextoEscala, congeladoAte: string | nu
   };
   /** Folgas que o sorteio ainda deve dar a quem não tem folga travada. */
   const folgasDevidas = (f: Funcionario) => {
-    // Feriado com folga já é o descanso da semana (sai da conta, como o dia sem expediente), e férias também tiram o
-    // dia. Atestado não é descanso semanal: o dia conta, só não pode receber a folga.
-    const nDisp = datas.filter((_, i) => aberto[i] && fora(f, i)?.tipo !== 'ferias').length;
+    // Feriado sem escala não substitui a folga da semana: conta como um dia dela, só não recebe a folga. Folga geral é
+    // o próprio descanso da semana (sai da conta), e férias também tiram o dia. Atestado não é descanso semanal.
+    const nDisp = datas.filter((_, i) => (aberto[i] || feriadoSemEscala[i]) && fora(f, i)?.tipo !== 'ferias').length;
     const jaFolgou = datas.filter((_, i) => fixo[i] && disponivel(f, i) && cumprido(f, i).status === 'folga' && !cumprido(f, i).compensatoria).length;
     const devidas = nDisp - p.diasTrabalhoSemana - jaFolgou;
     // Atestado cobrindo quase a semana toda: só há folga a dar se sobrar dia pra ela.
