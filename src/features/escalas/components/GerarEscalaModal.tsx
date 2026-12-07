@@ -309,6 +309,11 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
       footer={
         <>
           <Button onClick={onClose}>Fechar</Button>
+          {!resultado && (
+            <Button variant="action" onClick={() => gerar()} disabled={ativos.length === 0 || !!bloqueio || faltaEscolher} title={faltaEscolher ? 'Falta escolher os dias de um setor em Equipe por dia' : undefined}>
+              Gerar prévia
+            </Button>
+          )}
           {resultado && (
             <Button disabled={metas.size === 0 && ajustes.length === 0 && marcadas.size === 0} onClick={redefinir}>
               Redefinir
@@ -330,11 +335,6 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           <input type="month" value={mes} onChange={(e) => (setMes(e.target.value), setResultado(null), setMetas(new Map()), setReforco(new Map()), setDecisoes(new Map()), limparAjustes())} className={campoClasse} />
-          {!resultado && (
-            <Button variant="action" onClick={() => gerar()} disabled={ativos.length === 0 || !!bloqueio || faltaEscolher}>
-              Gerar prévia
-            </Button>
-          )}
           <p className="text-xs text-[var(--color-text-soft)]">
             Considera dias sem expediente, feriados, férias/atestados, setores, folgas travadas e o horário de cada dia. A semana pertence ao mês da quinta-feira dela.
           </p>
