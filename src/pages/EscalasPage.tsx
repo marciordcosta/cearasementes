@@ -82,7 +82,7 @@ import { SetoresPanel } from '@/features/escalas/components/SetoresPanel';
 import { TrocaModal } from '@/features/escalas/components/TrocaModal';
 import { bloqueioDeSorteio, gerarEscalaMes, mesIniciado, semanasDoMes, type ResultadoGeracao } from '@/features/escalas/gerador';
 import { definirRascunho, emRascunho, RASCUNHO_DISPONIVEL } from '@/features/escalas/modo';
-import { ajustesDaFolga, ajustesDaSubstituicao, ajustesDaTroca, comTrocasPendentes, dataCurta, excessoDeFolgas, folgaTrocavel, folgasDosPedidos, impacto, pedidosDoDia, planejarFolga, problemaDaTroca, simular, MOTIVO_BANCO_ZERADO } from '@/features/escalas/solicitacoes';
+import { ajustesDaFolga, ajustesDaSubstituicao, ajustesDaTroca, comTrocasPendentes, dataCurta, excessoDeFolgas, folgaNoLugarDeFalta, folgaTrocavel, folgasDosPedidos, obsDaFolgaQueSaiu, impacto, pedidosDoDia, planejarFolga, problemaDaTroca, simular, MOTIVO_BANCO_ZERADO } from '@/features/escalas/solicitacoes';
 import type { FeriadoSalvo, ContextoEscala, DiaEscala, EscalaParametros, Excecao, Funcionario, Intervalo, Setor, Solicitacao } from '@/features/escalas/types';
 import { ehAdministrador } from '@/features/auth/allowedEmails';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -451,7 +451,16 @@ export function EscalasPage() {
       async () => {
         // Sob uma folga pelo banco o ajuste fica guardado: volta a valer se a folga for desfeita.
         const doBanco = ctx.folgasCompensatorias.has(chave);
-        if (ajuste && ajuste.tipo !== 'extra' && ajuste.tipo !== 'falta' && !doBanco) await apagarExcecao(ajuste.id);
+        if (folgaNoLugarDeFalta(dia)) {
+          // Desfaz a troca inteira: aqui volta a falta, e o outro dia volta a ser a folga.
+          await salvarExcecao({ funcionarioId: funcionario.id, data: dia.data, tipo: 'falta', horarioInicio: null, horarioFim: null, observacao: 'Falta' });
+          const outro = excecoes.find((e) => e.funcionarioId === funcionario.id && e.tipo === 'trabalho' && e.observacao === obsDaFolgaQueSaiu(dia.data));
+          if (outro) {
+            const semEle = diaDoFuncionario(funcionario, deISO(outro.data), { ...ctx, excecoes: ctx.excecoes.filter((e) => e.id !== outro.id) });
+            if (semEle.status === 'folga') await apagarExcecao(outro.id);
+            else await salvarExcecao({ funcionarioId: funcionario.id, data: outro.data, tipo: 'folga', horarioInicio: null, horarioFim: null, observacao: '' });
+          }
+        } else if (ajuste && ajuste.tipo !== 'extra' && ajuste.tipo !== 'falta' && !doBanco) await apagarExcecao(ajuste.id);
         if (ponto) await apagarPonto(ponto.id);
         if (ctx.intervalos.get(chave)?.periodos.length) await salvarIntervalo({ funcionarioId: funcionario.id, data: dia.data, periodos: [] });
       },

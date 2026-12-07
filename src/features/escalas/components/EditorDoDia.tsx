@@ -4,7 +4,7 @@ import type { PontoInput } from '../api';
 import { horarioNaData, deISO, formatarHoras, paraISO } from '../calculations';
 import { situacaoDoIntervalo } from '../intervalo';
 import { apurarDia, formatarSaldo, type Apuracao } from '../ponto';
-import { PREFIXO_SUBSTITUICAO } from '../solicitacoes';
+import { folgaNoLugarDeFalta, PREFIXO_SUBSTITUICAO } from '../solicitacoes';
 import type { ContextoEscala, DiaEscala, Funcionario, SaidaAvulsa } from '../types';
 import { BotaoIcone } from './BotaoIcone';
 
@@ -202,6 +202,10 @@ export function EditorDoDia(p: EditorDoDiaProps) {
   const semAtestado = dia.afastamento === 'ferias' ? 'Dia de férias' : dia.data > hoje && dia.status !== 'afastamento' ? 'Não dá pra lançar atestado a partir de um dia futuro' : undefined;
 
   function redefinir() {
+    if (folgaNoLugarDeFalta(dia)) {
+      if (window.confirm(`Desfazer a troca de ${funcionario.nome}? Este dia volta a ser falta e o outro volta a ser folga.`)) p.onRedefinir();
+      return;
+    }
     const troca = p.vindoDeTroca
       ? '\n\nAtenção: este dia tem uma troca de folga. O dia do colega NÃO volta junto.'
       : dia.excecao?.observacao.startsWith(PREFIXO_SUBSTITUICAO)
