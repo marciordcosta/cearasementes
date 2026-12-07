@@ -42,6 +42,11 @@ export interface Setor {
   ordem: number;
   /** Dias da semana (0 = domingo) em que o sorteio pode dar folga ao setor. Vazio = qualquer dia aberto. */
   diasFolga: number[];
+  /** Horário próprio do setor; null = o das Regras. */
+  horarioInicio: string | null;
+  horarioFim: string | null;
+  /** Calcula banco de horas, desconto e folga compensatória. Desligado: as horas só ficam registradas. */
+  calculaPonto: boolean;
 }
 
 export interface Funcionario {
@@ -53,12 +58,12 @@ export interface Funcionario {
   folgas: number[];
   /** Folga travada: o gerador automático (próxima etapa) nunca mexe nas folgas dele. */
   folgaTravada: boolean;
-  /** null = usa o horário geral das regras. */
+  /** Vem do setor (ver `comSetor`); null = o horário geral das regras. */
   horarioInicio: string | null;
   horarioFim: string | null;
   ativo: boolean;
   ordem: number;
-  /** Horário padrão: o ponto gera hora extra, desconto e folga compensatória. Desligado: só registra as horas. */
+  /** Vem do setor. Ligado: o ponto gera hora extra, desconto e folga compensatória. */
   calculaPonto: boolean;
   /** Só na tela de um funcionário, para os colegas: mostra "Escala" no lugar dos horários. Não é gravado. */
   semHorario?: boolean;

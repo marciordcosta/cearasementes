@@ -27,10 +27,6 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
   const [setorId, setSetorId] = useState('');
   const [folgaTravada, setFolgaTravada] = useState(false);
   const [folgas, setFolgas] = useState<number[]>([]);
-  const [horarioProprio, setHorarioProprio] = useState(false);
-  const [inicio, setInicio] = useState(parametros.horarioInicio);
-  const [fim, setFim] = useState(parametros.horarioFim);
-  const [calculaPonto, setCalculaPonto] = useState(true);
   const [valorSalario, setValorSalario] = useState('');
   const [telefone, setTelefone] = useState('');
 
@@ -41,10 +37,6 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
     setSetorId(funcionario?.setorId ?? '');
     setFolgaTravada(funcionario?.folgaTravada ?? false);
     setFolgas(funcionario?.folgaTravada ? funcionario.folgas : []);
-    setHorarioProprio(!!(funcionario?.horarioInicio || funcionario?.horarioFim));
-    setInicio(funcionario?.horarioInicio ?? parametros.horarioInicio);
-    setFim(funcionario?.horarioFim ?? parametros.horarioFim);
-    setCalculaPonto(funcionario?.calculaPonto ?? true);
     setTelefone(funcionario?.telefone ?? '');
     setValorSalario(salario === null ? '' : String(salario));
   }, [open, funcionario, parametros, salario]);
@@ -63,7 +55,8 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
     if (!nome.trim()) return;
     onSalvar(
       {
-      calculaPonto,
+      // Horário e cálculo do ponto vêm do setor.
+      calculaPonto: true,
       telefone: telefone.trim(),
       nome: nome.trim(),
       cargo: cargo.trim(),
@@ -71,8 +64,8 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
       folgaTravada,
       // Sem folga travada, os dias de folga são sorteados pelo gerador — nada fixo no cadastro.
       folgas: folgaTravada ? [...escolhidas].sort((a, b) => a - b) : [],
-      horarioInicio: horarioProprio ? inicio : null,
-      horarioFim: horarioProprio ? fim : null,
+      horarioInicio: null,
+      horarioFim: null,
       },
       valorSalario.trim() === '' ? null : Math.max(0, Number(valorSalario) || 0),
     );
@@ -122,7 +115,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
         </div>
         <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
           <input type="checkbox" checked={folgaTravada} onChange={(e) => setFolgaTravada(e.target.checked)} className="accent-[var(--color-navy)]" />
-          Folga fixa (travada) — senão o sistema sorteia as folgas todo mês
+          Folga fixa
         </label>
         {folgaTravada && (
           <div>
@@ -153,30 +146,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
             )}
           </div>
         )}
-        <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
-          <input type="checkbox" checked={horarioProprio} onChange={(e) => setHorarioProprio(e.target.checked)} className="accent-[var(--color-navy)]" />
-          Horário próprio (senão usa {parametros.horarioInicio}–{parametros.horarioFim} das regras)
-        </label>
-        {horarioProprio && (
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={rotuloClasse}>Início</label>
-              <input type="time" value={inicio} onChange={(e) => setInicio(e.target.value)} className={campoClasse} />
-            </div>
-            <div>
-              <label className={rotuloClasse}>Fim</label>
-              <input type="time" value={fim} onChange={(e) => setFim(e.target.value)} className={campoClasse} />
-            </div>
-          </div>
-        )}
-        <div className="space-y-3 border-t border-[var(--color-line)] pt-3">
-          <label className="flex items-start gap-2 text-sm text-[var(--color-text)]">
-            <input type="checkbox" checked={calculaPonto} onChange={(e) => setCalculaPonto(e.target.checked)} className="mt-1 accent-[var(--color-navy)]" />
-            <span>
-              Horário padrão
-              <span className="block text-xs text-[var(--color-text-soft)]">Calcula banco de horas, desconto e folga compensatória. Desmarcado: as horas só ficam registradas.</span>
-            </span>
-          </label>
+        <div className="border-t border-[var(--color-line)] pt-3">
           <div>
             <label className={rotuloClasse}>Salário mensal (R$) — só o administrador vê</label>
             <input type="number" min="0" step="0.01" value={valorSalario} onChange={(e) => setValorSalario(e.target.value)} placeholder="Não informado" className={`num ${campoClasse}`} />

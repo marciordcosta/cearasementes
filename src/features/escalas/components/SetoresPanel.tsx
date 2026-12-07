@@ -2,20 +2,21 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
-import type { Funcionario, Setor } from '../types';
+import type { SetorCampos } from '../apiBanco';
+import type { EscalaParametros, Funcionario, Setor } from '../types';
 
 interface SetoresPanelProps {
   setores: Setor[];
   funcionarios: Funcionario[];
-  diasSemExpediente: number[];
+  parametros: EscalaParametros;
   onAdicionar: (nome: string) => void;
-  onAtualizar: (id: string, campos: { nome?: string; minimo?: number; diasFolga?: number[] }) => void;
+  onAtualizar: (id: string, campos: SetorCampos) => void;
   onApagar: (setor: Setor) => void;
 }
 
 const campoClasse = 'rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]';
 
-export function SetoresPanel({ setores, funcionarios, diasSemExpediente, onAdicionar, onAtualizar, onApagar }: SetoresPanelProps) {
+export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, onAtualizar, onApagar }: SetoresPanelProps) {
   const [novo, setNovo] = useState('');
 
   function adicionar() {
@@ -36,6 +37,8 @@ export function SetoresPanel({ setores, funcionarios, diasSemExpediente, onAdici
               <th className="px-4 py-2.5 text-center font-medium">Funcionários</th>
               <th className="px-4 py-2.5 text-center font-medium">Mínimo/dia</th>
               <th className="px-4 py-2.5 font-medium">Dias de folga</th>
+              <th className="px-4 py-2.5 font-medium">Horário</th>
+              <th className="px-4 py-2.5 text-center font-medium">Banco de horas</th>
               <th className="px-4 py-2.5" />
             </tr>
           </thead>
@@ -67,7 +70,7 @@ export function SetoresPanel({ setores, funcionarios, diasSemExpediente, onAdici
                   </td>
                   <td className="px-4 py-2">
                     <div className="flex gap-1">
-                      {ORDEM_DIAS.filter((d) => !diasSemExpediente.includes(d)).map((d) => {
+                      {ORDEM_DIAS.filter((d) => !parametros.diasSemExpediente.includes(d)).map((d) => {
                         const marcado = !!s.diasFolga?.includes(d);
                         return (
                           <button
@@ -83,6 +86,33 @@ export function SetoresPanel({ setores, funcionarios, diasSemExpediente, onAdici
                       })}
                     </div>
                   </td>
+                  <td className="px-4 py-2">
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        aria-label={`Horário de ${s.nome}`}
+                        value={s.horarioInicio ? 'proprio' : 'padrao'}
+                        onChange={(e) => onAtualizar(s.id, e.target.value === 'proprio' ? { horarioInicio: parametros.horarioInicio, horarioFim: parametros.horarioFim } : { horarioInicio: null, horarioFim: null })}
+                        className={campoClasse}
+                      >
+                        <option value="padrao">Padrão</option>
+                        <option value="proprio">Próprio</option>
+                      </select>
+                      {s.horarioInicio &&
+                        (['horarioInicio', 'horarioFim'] as const).map((campo) => (
+                          <input
+                            key={`${campo}-${s[campo]}`}
+                            type="time"
+                            aria-label={`${campo === 'horarioInicio' ? 'Início' : 'Fim'} de ${s.nome}`}
+                            defaultValue={s[campo] ?? ''}
+                            onBlur={(e) => e.target.value && e.target.value !== s[campo] && onAtualizar(s.id, { [campo]: e.target.value })}
+                            className={`num ${campoClasse} !px-1 text-center [&::-webkit-calendar-picker-indicator]:hidden`}
+                          />
+                        ))}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 text-center">
+                    <input type="checkbox" aria-label={`${s.nome} calcula banco de horas`} checked={s.calculaPonto ?? true} onChange={(e) => onAtualizar(s.id, { calculaPonto: e.target.checked })} className="accent-[var(--color-navy)]" />
+                  </td>
                   <td className="px-4 py-2 text-right">
                     <button type="button" onClick={() => onApagar(s)} title="Excluir setor" className="text-[var(--color-text-soft)] hover:text-bad">
                       🗑
@@ -93,7 +123,7 @@ export function SetoresPanel({ setores, funcionarios, diasSemExpediente, onAdici
             })}
             {setores.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
+                <td colSpan={7} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
                   Nenhum setor cadastrado ainda.
                 </td>
               </tr>
@@ -101,7 +131,7 @@ export function SetoresPanel({ setores, funcionarios, diasSemExpediente, onAdici
           </tbody>
         </table>
       </Card>
-      <p className="text-xs text-[var(--color-text-soft)]">O sorteio só põe folga nos dias marcados. Nenhum dia marcado = qualquer dia aberto. Vale a partir da próxima escala gerada.</p>
+      <p className="text-xs text-[var(--color-text-soft)]">O sorteio só põe folga nos dias marcados. Nenhum dia marcado = qualquer dia aberto. Os dias valem a partir da próxima escala gerada. Banco de horas desmarcado: as horas só ficam registradas.</p>
       <div className="flex gap-2">
         <input
           value={novo}

@@ -1,5 +1,5 @@
 import { feriadoDaData } from './feriados';
-import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario } from './types';
+import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario, Setor } from './types';
 
 export const PARAMETROS_PADRAO: EscalaParametros = {
   horasSemanais: 40,
@@ -147,6 +147,12 @@ export function simularJornada(p: EscalaParametros): JornadaSimulada {
     porFolga,
     media: total - (folgas ? (folgas * soma(horas)) / horas.length : 0),
   };
+}
+
+/** Horário e cálculo do ponto são definidos no setor; sem setor, vale o das regras, calculando. */
+export function comSetor(f: Funcionario, setores: Setor[]): Funcionario {
+  const s = setores.find((x) => x.id === f.setorId);
+  return { ...f, horarioInicio: s?.horarioInicio ?? null, horarioFim: s?.horarioFim ?? null, calculaPonto: s?.calculaPonto ?? true };
 }
 
 /** Horário do dia: horário próprio do funcionário (se tiver) → horário específico do dia da semana (ex.: sábado) → horário geral. */

@@ -58,7 +58,7 @@ import {
   type FuncionarioInput,
 } from '@/features/escalas/api';
 import { carregarExemplo, descartarRascunho } from '@/features/escalas/apiLocal';
-import { chaveMesDaSemana, deISO, diaDoFuncionario, PARAMETROS_PADRAO, paraISO, segundaDaSemana, somarDias } from '@/features/escalas/calculations';
+import { comSetor, chaveMesDaSemana, deISO, diaDoFuncionario, PARAMETROS_PADRAO, paraISO, segundaDaSemana, somarDias } from '@/features/escalas/calculations';
 import { AgendaFuncionario } from '@/features/escalas/components/AgendaFuncionario';
 import { AfastamentoModal } from '@/features/escalas/components/AfastamentoModal';
 import { AvisosEquipe } from '@/features/escalas/components/AvisosEquipe';
@@ -129,10 +129,10 @@ export function EscalasPage() {
 
   const chave = ['escalas', rascunho ? 'rascunho' : 'banco'];
   const consultaFuncionarios = useQuery({ queryKey: [...chave, 'funcionarios'], queryFn: fetchFuncionarios });
-  const funcionarios = consultaFuncionarios.data ?? [];
   const { data: parametros = PARAMETROS_PADRAO } = useQuery({ queryKey: [...chave, 'parametros'], queryFn: fetchEscalaParametros });
   const { data: excecoes = [] } = useQuery({ queryKey: [...chave, 'excecoes'], queryFn: fetchExcecoes });
   const { data: setores = [] } = useQuery({ queryKey: [...chave, 'setores'], queryFn: fetchSetores });
+  const funcionarios = useMemo(() => (consultaFuncionarios.data ?? []).map((f) => comSetor(f, setores)), [consultaFuncionarios.data, setores]);
   const { data: feriados = [] } = useQuery({ queryKey: [...chave, 'feriados'], queryFn: fetchFeriadosSalvos });
   const { data: afastamentos = [] } = useQuery({ queryKey: [...chave, 'afastamentos'], queryFn: fetchAfastamentos });
   const { data: folgasGeradas = [] } = useQuery({ queryKey: [...chave, 'folgas'], queryFn: fetchFolgasGeradas });
@@ -812,7 +812,7 @@ export function EscalasPage() {
             <SetoresPanel
               setores={setores}
               funcionarios={funcionarios}
-              diasSemExpediente={parametros.diasSemExpediente}
+              parametros={parametros}
               onAdicionar={(nome) => executar(() => inserirSetor(nome, setores.reduce((max, s) => Math.max(max, s.ordem), -1) + 1), 'Falha ao criar o setor.', `Criou o setor ${nome}`)}
               onAtualizar={(id, campos) => executar(() => atualizarSetor(id, campos), 'Falha ao atualizar o setor.', `Alterou o setor ${setores.find((s) => s.id === id)?.nome ?? ''}`)}
               onApagar={setSetorParaApagar}

@@ -4,8 +4,8 @@ import type { Funcionario, Setor } from './types';
 
 export function dadosDeExemplo() {
   const setores: Setor[] = [
-    { id: 'ex-vendas', nome: 'Vendas', minimo: 2, ordem: 0, diasFolga: [] },
-    { id: 'ex-estoque', nome: 'Estoque', minimo: 1, ordem: 1, diasFolga: [] },
+    { id: 'ex-vendas', nome: 'Vendas', minimo: 2, ordem: 0, diasFolga: [], horarioInicio: null, horarioFim: null, calculaPonto: true },
+    { id: 'ex-estoque', nome: 'Estoque', minimo: 1, ordem: 1, diasFolga: [], horarioInicio: null, horarioFim: null, calculaPonto: true },
   ];
   const pessoa = (id: string, nome: string, cargo: string, setorId: string, ordem: number): Funcionario => ({
     id,
