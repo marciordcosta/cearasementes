@@ -85,10 +85,20 @@ export async function salvarEscalaParametros(p: EscalaParametros): Promise<void>
   if (error) throw error;
 }
 
+/** Lê pela função que esconde dos usuários os dados pessoais dos colegas (SQL 0109); sem ela no banco, lê a tabela. */
+async function lerDaEquipe<T>(funcao: string, tabela: 'escala_funcionarios' | 'escala_afastamentos', ordem: string[]): Promise<T[]> {
+  type Consulta = { order: (coluna: string) => Consulta; range: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: import('@supabase/supabase-js').PostgrestError | null }> };
+  const ler = (inicio: () => unknown) => fetchAllRows<T>((from, to) => ordem.reduce((c, coluna) => c.order(coluna), inicio() as Consulta).range(from, to));
+  try {
+    return await ler(() => supabase.rpc(funcao as never));
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'PGRST202') throw e;
+    return ler(() => supabase.from(tabela).select('*'));
+  }
+}
+
 export async function fetchFuncionarios(): Promise<Funcionario[]> {
-  const rows = await fetchAllRows<FuncionarioRow>((from, to) =>
-    supabase.from('escala_funcionarios').select('*').order('ordem').order('nome').range(from, to),
-  );
+  const rows = await lerDaEquipe<FuncionarioRow>('equipe_funcionarios', 'escala_funcionarios', ['ordem', 'nome']);
   return rows.map(funcionarioFromRow);
 }
 
@@ -224,7 +234,8 @@ export async function apagarFeriado(id: string): Promise<void> {
 // ---------------------------------------------------------------- Afastamentos (férias, atestados)
 
 export async function fetchAfastamentos(): Promise<Afastamento[]> {
-  const rows = await fetchAllRows<AfastamentoRow>((from, to) => supabase.from('escala_afastamentos').select('*').order('data_inicio', { ascending: false }).range(from, to));
+  const rows = await lerDaEquipe<AfastamentoRow>('equipe_afastamentos', 'escala_afastamentos', ['id']);
+  rows.sort((a, b) => b.data_inicio.localeCompare(a.data_inicio));
   return rows.map((r) => ({ id: r.id, funcionarioId: r.funcionario_id, tipo: r.tipo, dataInicio: r.data_inicio, dataFim: r.data_fim, observacao: r.observacao, anexo: r.anexo_caminho ? { nome: r.anexo_nome, caminho: r.anexo_caminho } : null }));
 }
 
