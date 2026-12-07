@@ -111,36 +111,57 @@ function ResumoDaJornada({ form, funcionarios, setores, feriados }: { form: Esca
   );
 }
 
+type HorarioDoDia = { inicio: string; fim: string; pausaMinutos: number };
+
+const CHAVE_TRAVAR_INICIO = 'escalas.travarInicio';
+
+function horarioDoDia(form: EscalaParametros, d: number): HorarioDoDia {
+  const h = form.horariosDia[d];
+  // Dia fechado aparece em branco; só mostra o que estiver sendo preenchido.
+  if (form.diasSemExpediente.includes(d)) return { inicio: h && (!h.inicio || !h.fim) ? h.inicio : '', fim: h && (!h.inicio || !h.fim) ? h.fim : '', pausaMinutos: h?.pausaMinutos ?? form.pausaMinutos };
+  return { inicio: h?.inicio ?? form.horarioInicio, fim: h?.fim ?? form.horarioFim, pausaMinutos: h?.pausaMinutos ?? form.pausaMinutos };
+}
+
+/** O primeiro dia aberto da semana (segunda) dita o início dos outros quando ele está travado. */
+const diaQueManda = (form: EscalaParametros) => ORDEM_DIAS.find((d) => !form.diasSemExpediente.includes(d));
+
+/** Aplica a mudança de um dia e remonta o horário geral e as exceções. */
+function comMudanca(form: EscalaParametros, travado: boolean, dia?: number, campos: Partial<HorarioDoDia> = {}): EscalaParametros {
+  const semana = new Map(ORDEM_DIAS.map((d) => [d, { ...horarioDoDia(form, d), ...(d === dia ? campos : {}) }]));
+  const manda = ORDEM_DIAS.find((d) => semana.get(d)!.inicio && semana.get(d)!.fim);
+  if (travado && manda !== undefined) {
+    const { inicio } = semana.get(manda)!;
+    for (const h of semana.values()) if (h.inicio || h.fim) h.inicio = inicio;
+  }
+  const fechados = ORDEM_DIAS.filter((d) => !semana.get(d)!.inicio || !semana.get(d)!.fim);
+  const abertos = ORDEM_DIAS.filter((d) => !fechados.includes(d));
+  const chave = (d: number) => JSON.stringify(semana.get(d));
+  const vezes = (d: number) => abertos.filter((x) => chave(x) === chave(d)).length;
+  const comum = abertos.length ? abertos.reduce((melhor, d) => (vezes(d) > vezes(melhor) ? d : melhor)) : null;
+  const geral = comum === null ? { inicio: form.horarioInicio, fim: form.horarioFim, pausaMinutos: form.pausaMinutos } : semana.get(comum)!;
+  const proprios = ORDEM_DIAS.filter((d) => (fechados.includes(d) ? !!(semana.get(d)!.inicio || semana.get(d)!.fim) : comum !== null && chave(d) !== chave(comum)));
+  return {
+    ...form,
+    diasSemExpediente: fechados,
+    horarioInicio: geral.inicio,
+    horarioFim: geral.fim,
+    pausaMinutos: geral.pausaMinutos,
+    horariosDia: Object.fromEntries(proprios.map((d) => [d, semana.get(d)!])),
+  };
+}
+
 /**
  * Um dia da semana por linha. Dia sem horário é dia sem expediente. Por trás continua um horário geral (o da maioria
  * dos dias abertos, usado também por quem tem horário próprio incompleto) e as exceções.
  */
-function HorariosDaSemana({ form, setForm }: { form: EscalaParametros; setForm: (p: EscalaParametros) => void }) {
+function HorariosDaSemana({ form, setForm, travado }: { form: EscalaParametros; setForm: (p: EscalaParametros) => void; travado: boolean }) {
   const aberto = (d: number) => !form.diasSemExpediente.includes(d);
-  const doDia = (d: number) => {
-    const h = form.horariosDia[d];
-    // Dia fechado aparece em branco; só mostra o que estiver sendo preenchido.
-    if (!aberto(d)) return { inicio: h && (!h.inicio || !h.fim) ? h.inicio : '', fim: h && (!h.inicio || !h.fim) ? h.fim : '', pausaMinutos: h?.pausaMinutos ?? form.pausaMinutos };
-    return { inicio: h?.inicio ?? form.horarioInicio, fim: h?.fim ?? form.horarioFim, pausaMinutos: h?.pausaMinutos ?? form.pausaMinutos };
-  };
+  const manda = diaQueManda(form);
 
-  function mudar(dia: number, campos: Partial<ReturnType<typeof doDia>>) {
-    const semana = new Map(ORDEM_DIAS.map((d) => [d, { ...doDia(d), ...(d === dia ? campos : {}) }]));
-    const fechados = ORDEM_DIAS.filter((d) => !semana.get(d)!.inicio || !semana.get(d)!.fim);
-    const abertos = ORDEM_DIAS.filter((d) => !fechados.includes(d));
-    const chave = (d: number) => JSON.stringify(semana.get(d));
-    const vezes = (d: number) => abertos.filter((x) => chave(x) === chave(d)).length;
-    const comum = abertos.length ? abertos.reduce((melhor, d) => (vezes(d) > vezes(melhor) ? d : melhor)) : null;
-    const geral = comum === null ? { inicio: form.horarioInicio, fim: form.horarioFim, pausaMinutos: form.pausaMinutos } : semana.get(comum)!;
-    const proprios = ORDEM_DIAS.filter((d) => (fechados.includes(d) ? !!(semana.get(d)!.inicio || semana.get(d)!.fim) : comum !== null && chave(d) !== chave(comum)));
-    setForm({
-      ...form,
-      diasSemExpediente: fechados,
-      horarioInicio: geral.inicio,
-      horarioFim: geral.fim,
-      pausaMinutos: geral.pausaMinutos,
-      horariosDia: Object.fromEntries(proprios.map((d) => [d, semana.get(d)!])),
-    });
+  function mudar(dia: number, campos: Partial<HorarioDoDia>) {
+    // Com o início travado, apagar o campo não fecha o dia (senão a semana toda pularia pro dia seguinte); pra fechar, o ✕.
+    if (travado && dia === manda && campos.inicio === '' && campos.fim === undefined) return;
+    setForm(comMudanca(form, travado, dia, campos));
   }
 
   const cabeca = 'px-1 pb-1 text-xs font-semibold text-[var(--color-text-soft)]';
@@ -160,7 +181,8 @@ function HorariosDaSemana({ form, setForm }: { form: EscalaParametros; setForm: 
         </thead>
         <tbody>
           {ORDEM_DIAS.map((d) => {
-            const h = doDia(d);
+            const h = horarioDoDia(form, d);
+            const segue = travado && manda !== undefined && d !== manda;
             const nome = NOMES_DIA[d];
             return (
               <tr key={d} data-dia={d} className="border-t border-[var(--color-line)]">
@@ -169,7 +191,7 @@ function HorariosDaSemana({ form, setForm }: { form: EscalaParametros; setForm: 
                   <span className="sm:hidden">{NOMES_DIA_CURTO[d]}</span>
                 </th>
                 <td className="px-1 py-1">
-                  <input type="time" aria-label={`Início de ${nome}`} value={h.inicio} onChange={(e) => mudar(d, { inicio: e.target.value })} className={horario} />
+                  <input type="time" aria-label={`Início de ${nome}`} value={h.inicio} disabled={segue} onChange={(e) => mudar(d, { inicio: e.target.value })} className={`${horario} disabled:cursor-not-allowed disabled:opacity-50`} />
                 </td>
                 <td className="px-1 py-1">
                   <input type="time" aria-label={`Fim de ${nome}`} value={h.fim} onChange={(e) => mudar(d, { fim: e.target.value })} className={horario} />
@@ -257,6 +279,13 @@ function ValorDaHora({ form, setForm }: { form: EscalaParametros; setForm: (p: E
 export function ParametrosPanel({ parametros, funcionarios, setores, feriados, onSalvar }: ParametrosPanelProps) {
   const [form, setForm] = useState(parametros);
   useEffect(() => setForm(parametros), [parametros]);
+  const [travarInicio, setTravarInicio] = useState(() => localStorage.getItem(CHAVE_TRAVAR_INICIO) === 'sim');
+
+  function mudarTrava(travar: boolean) {
+    localStorage.setItem(CHAVE_TRAVAR_INICIO, travar ? 'sim' : 'nao');
+    setTravarInicio(travar);
+    if (travar) setForm(comMudanca(form, true));
+  }
 
   const alterado = JSON.stringify(form) !== JSON.stringify(parametros);
 
@@ -267,13 +296,19 @@ export function ParametrosPanel({ parametros, funcionarios, setores, feriados, o
       <div className="min-w-0 space-y-3">
         <Card className="space-y-3 p-4">
           <p className="text-sm font-bold text-[var(--color-text)]">Jornada</p>
-        <div className="max-w-[260px]">
-          <label className={rotuloClasse}>Horas trabalhadas por semana</label>
-          <input type="number" step="0.5" min="0" value={form.horasSemanais} onChange={(e) => setForm({ ...form, horasSemanais: parseFloat(e.target.value) || 0 })} className={`num ${campoClasse}`} />
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+          <div className="w-full max-w-[260px]">
+            <label className={rotuloClasse}>Horas trabalhadas por semana</label>
+            <input type="number" step="0.5" min="0" value={form.horasSemanais} onChange={(e) => setForm({ ...form, horasSemanais: parseFloat(e.target.value) || 0 })} className={`num ${campoClasse}`} />
+          </div>
+          <label className="flex items-center gap-2 py-1.5 text-sm text-[var(--color-text)]">
+            <input type="checkbox" checked={travarInicio} onChange={(e) => mudarTrava(e.target.checked)} />
+            Travar horário inicial
+          </label>
         </div>
         <div className="max-w-[560px] space-y-1 border-t border-[var(--color-line)] pt-3">
           <p className={rotuloClasse}>Horário de cada dia</p>
-          <HorariosDaSemana form={form} setForm={setForm} />
+          <HorariosDaSemana form={form} setForm={setForm} travado={travarInicio} />
         </div>
         </Card>
         <Card className="space-y-3 p-4">
