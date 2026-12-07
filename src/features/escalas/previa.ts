@@ -1,8 +1,8 @@
 /** Prévia do sorteio: aplica os ajustes feitos à mão antes de gravar e confere o resultado. */
 import type { ExcecaoInput } from './api';
-import { deISO, diaDoFuncionario, diasDaSemana, horasDaEscala, paraISO, resumirSemana, somarDias } from './calculations';
+import { deISO, diaDoFuncionario, paraISO, resumirSemana, somarDias } from './calculations';
 import type { ResultadoGeracao } from './gerador';
-import type { ContextoEscala, Excecao, Funcionario, Setor } from './types';
+import type { ContextoEscala, Excecao, Funcionario } from './types';
 
 export interface Previa {
   /** Como a escala fica se for aplicada agora. */
@@ -48,29 +48,17 @@ export function montarPrevia(r: ResultadoGeracao, ajustes: ExcecaoInput[], funci
   return { ctx: contexto(), folgas, excecoes: novas };
 }
 
-export interface MediaDoSetor {
-  setor: string;
-  pessoas: { id: string; nome: string; media: number; diasAfastado: number }[];
-  /** Maior média semanal − menor. */
-  diferenca: number;
-}
-
 export interface Conferencia {
   /** Erros de regra. */
   erros: string[];
   avisos: string[];
-  medias: MediaDoSetor[];
 }
-
-/** Diferença de média semanal entre colegas do mesmo setor a partir da qual a prévia chama atenção. */
-export const DIFERENCA_DE_HORAS = 1;
 
 const diaMes = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
-export function conferirPrevia(r: ResultadoGeracao, ctx: ContextoEscala, funcionarios: Funcionario[], setores: Setor[]): Conferencia {
+export function conferirPrevia(r: ResultadoGeracao, ctx: ContextoEscala, funcionarios: Funcionario[]): Conferencia {
   const erros: string[] = [];
   const avisos: string[] = [];
-  const datas = r.semanas.flatMap(diasDaSemana);
 
   for (const f of funcionarios) {
     for (const segunda of r.semanas) {
@@ -78,17 +66,5 @@ export function conferirPrevia(r: ResultadoGeracao, ctx: ContextoEscala, funcion
     }
   }
 
-  const medias = setores.flatMap((setor) => {
-    const pessoas = funcionarios
-      .filter((f) => f.setorId === setor.id)
-      .map((f) => {
-        const dias = datas.map((d) => diaDoFuncionario(f, d, ctx));
-        return { id: f.id, nome: f.nome, media: dias.reduce((s, x) => s + horasDaEscala(x), 0) / r.semanas.length, diasAfastado: dias.filter((x) => x.status === 'afastamento').length };
-      });
-    if (pessoas.length < 2) return [];
-    const valores = pessoas.map((p) => p.media);
-    return [{ setor: setor.nome, pessoas, diferenca: Math.max(...valores) - Math.min(...valores) }];
-  });
-
-  return { erros, avisos, medias };
+  return { erros, avisos };
 }

@@ -8,8 +8,7 @@ import { dividirEquipe } from '../reforco';
 import { feriadoDaData } from '../feriados';
 import { FeriadosDaGeracao } from './FeriadosDaGeracao';
 import { EquipePorDia } from './EquipePorDia';
-import { conferirPrevia, DIFERENCA_DE_HORAS, montarPrevia } from '../previa';
-import { formatarSaldo } from '../ponto';
+import { conferirPrevia, montarPrevia } from '../previa';
 import { diasComFolga, folgasPorDia } from '../saldos';
 import { impacto } from '../solicitacoes';
 import { agruparPorSetor } from '../compartilhar';
@@ -149,8 +148,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
   // Contexto só da prévia: o sorteio mais os ajustes feitos à mão, como se já estivesse aplicado.
   const previa = resultado ? montarPrevia(resultado, ajustes, ativos, ctx, iniciado) : null;
   const ctxPrevia = previa?.ctx ?? null;
-  const conferencia = resultado && ctxPrevia ? conferirPrevia(resultado, ctxPrevia, ativos, setores) : null;
-  const desiguais = conferencia?.medias.filter((m) => m.diferenca > DIFERENCA_DE_HORAS + 0.001) ?? [];
+  const conferencia = resultado && ctxPrevia ? conferirPrevia(resultado, ctxPrevia, ativos) : null;
   // Pedidos que o sorteio não conseguiu atender.
   const doSorteio = ajustes.length === 0 ? (resultado?.avisos ?? []) : [];
   const erros = [...doSorteio, ...(conferencia?.erros ?? [])];
@@ -219,10 +217,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
 
   async function aplicar() {
     if (!resultado || !previa) return;
-    if (erros.length + desiguais.length > 0) {
-      const partes = [erros.length ? `${erros.length} advertência(s)` : '', desiguais.length ? `diferença de horas em ${desiguais.map((m) => m.setor).join(', ')}` : ''].filter(Boolean);
-      if (!window.confirm(`Ainda há ${partes.join(' e ')}. Gerar a escala mesmo assim?`)) return;
-    }
+    if (erros.length > 0 && !window.confirm(`Ainda há ${erros.length} advertência(s). Gerar a escala mesmo assim?`)) return;
     setSalvando(true);
     try {
       await onAplicar({ ...resultado, folgas: previa.folgas }, previa.excecoes, [...decisoes.values()]);
@@ -362,8 +357,8 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
 
         {resultado && ctxPrevia && (
           <>
-            <p data-resumo className={`rounded-md border p-2.5 text-xs font-semibold ${erros.length || desiguais.length ? 'border-warn/40 bg-warn-soft text-warn' : 'border-good/30 bg-good-soft text-good'}`}>
-              {erros.length || desiguais.length ? `${erros.length} advertência(s)${desiguais.length ? ` · horas desiguais em ${desiguais.length} setor(es)` : ''}. Ajuste os dias ou sorteie de novo.` : '✓ Sem advertências.'}
+            <p data-resumo className={`rounded-md border p-2.5 text-xs font-semibold ${erros.length ? 'border-warn/40 bg-warn-soft text-warn' : 'border-good/30 bg-good-soft text-good'}`}>
+              {erros.length ? `${erros.length} advertência(s). Ajuste os dias ou sorteie de novo.` : '✓ Sem advertências.'}
               <span className="font-normal"> Clique numa folga pra mudar de dia; nada vale antes de gerar a escala.</span>
               {ajustes.length > 0 && <span className="font-normal"> {ajustes.length} ajuste(s) nesta prévia.</span>}
             </p>
@@ -570,50 +565,6 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
             <p className="text-xs text-[var(--color-text-soft)]">
               Quadro claro = trabalha · azul = folga, feriado e dia sem expediente · tracejado = folga marcada pra mudar · At atestado · Fé férias · contorno escuro = ajustado. Período: {formatarDataCurta(paraISO(datas[0]))} a {formatarDataCurta(paraISO(datas[datas.length - 1]))}.
             </p>
-
-            {conferencia && conferencia.medias.length > 0 && (
-              <div data-medias className="space-y-2">
-                <p className="text-sm font-bold text-[var(--color-text)]">
-                  Média semanal de horas
-                </p>
-                <div className="flex flex-wrap items-start gap-2">
-                  {conferencia.medias.map((m) => {
-                    const desigual = m.diferenca > DIFERENCA_DE_HORAS + 0.001;
-                    return (
-                      <div key={m.setor} data-media={m.setor} className="w-full overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] sm:w-[280px]">
-                        <table className="num w-full text-xs text-[var(--color-text)]">
-                          <thead>
-                            <tr className="bg-[var(--color-navy)] text-white">
-                              <th className="px-3 py-1.5 text-left font-bold">{m.setor}</th>
-                              <th className="px-1 py-1.5 text-right font-medium">Média</th>
-                              <th className="w-20 px-3 py-1.5 text-right font-medium">p/ {formatarHoras(ctx.parametros.horasSemanais)}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {m.pessoas.map((p) => {
-                              const minutos = Math.round((p.media - ctx.parametros.horasSemanais) * 60);
-                              return (
-                                <tr key={p.id} className="border-b border-[var(--color-line)]">
-                                  <td className="px-3 py-1.5 font-semibold">
-                                    {p.nome}
-                                    {p.diasAfastado > 0 && <span className="font-normal text-[var(--color-text-soft)]"> ({p.diasAfastado} dia(s) afastado)</span>}
-                                  </td>
-                                  <td className="whitespace-nowrap px-1 py-1.5 text-right">{formatarHoras(p.media)}</td>
-                                  <td className={`whitespace-nowrap px-3 py-1.5 text-right font-bold ${minutos > 0 ? 'text-[#2563eb]' : minutos < 0 ? 'text-bad' : ''}`}>{formatarSaldo(minutos / 60)}</td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                        <p className={`px-3 py-1.5 text-xs font-semibold ${desigual ? 'bg-warn-soft text-warn' : 'text-[var(--color-text-soft)]'}`}>
-                          {desigual ? '⚠ ' : ''}Diferença entre colegas: {m.diferenca < 0.001 ? '0h' : formatarHoras(m.diferenca)}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
 
             {erros.length > 0 && (
               <div data-erros className="max-h-56 overflow-auto rounded-md border border-bad/40 bg-bad-soft p-3 text-xs text-[#8F2E2E]">
