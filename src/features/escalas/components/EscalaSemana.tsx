@@ -14,6 +14,8 @@ import { IntervaloIcones } from './IntervaloIcones';
 import { Avatar, estiloDoDia, ROTULO_AFASTAMENTO, textoPendente, type DiaPendente } from './visual';
 
 interface EscalaSemanaProps {
+  /** Clique no nome. */
+  onAbrirFuncionario?: (funcionario: Funcionario) => void;
   funcionarios: Funcionario[];
   setores: Setor[];
   ctx: ContextoEscala;
@@ -102,7 +104,7 @@ function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendent
   );
 }
 
-export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pendentes, onClicarDia, onSalvarIntervalo, meuId }: EscalaSemanaProps) {
+export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pendentes, onClicarDia, onSalvarIntervalo, meuId, onAbrirFuncionario }: EscalaSemanaProps) {
   const datas = diasDaSemana(segunda);
   const hoje = paraISO(new Date());
   const resumos = new Map(funcionarios.map((f) => [f.id, resumirSemana(f, segunda, ctx)]));
@@ -142,7 +144,13 @@ export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pende
                           <Avatar funcionario={f} />
                           <div className="min-w-0 flex-1">
                             <div className="truncate font-semibold text-[var(--color-text)]">
-                              {f.nome}
+                              {onAbrirFuncionario ? (
+                                <button type="button" title="Ver a escala" onClick={() => onAbrirFuncionario(f)} className="font-semibold cursor-pointer hover:text-[var(--color-accent)] hover:underline">
+                                  {f.nome}
+                                </button>
+                              ) : (
+                                f.nome
+                              )}
                               {admin && f.folgaTravada && <span title="Folga travada"> 🔒</span>}
                             </div>
                             <div className="num flex items-center gap-1.5 truncate text-xs text-[var(--color-text-soft)]">

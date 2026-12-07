@@ -9,6 +9,8 @@ import { GradeEmLinha, QUADRO_BASE, QUADRO_DE_TRABALHO } from './GradeEmLinha';
 import { COR_AFASTAMENTO, textoPendente, type DiaPendente } from './visual';
 
 interface EscalaMesProps {
+  /** Clique no nome. */
+  onAbrirFuncionario?: (funcionario: Funcionario) => void;
   funcionarios: Funcionario[];
   setores: Setor[];
   ctx: ContextoEscala;
@@ -30,7 +32,7 @@ function marca(dia: DiaEscala, hoje: string): [string, string] {
   return ['–', 'text-[var(--color-text-soft)]'];
 }
 
-export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, pendentes, onClicarDia }: EscalaMesProps) {
+export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, pendentes, onClicarDia, onAbrirFuncionario }: EscalaMesProps) {
   const hoje = paraISO(new Date());
   // Semanas completas (segunda a domingo): os dias dos meses vizinhos aparecem apagados e não entram no total.
   const primeiro = segundaDaSemana(new Date(ano, mes0, 1));
@@ -48,6 +50,14 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
         semanas={semanas}
         funcionarios={ordenados}
         apagado={foraDoMes}
+        nome={
+          onAbrirFuncionario &&
+          ((f) => (
+            <button type="button" title="Ver a escala" onClick={() => onAbrirFuncionario(f)} className="font-semibold cursor-pointer hover:text-[var(--color-accent)] hover:underline">
+              {f.nome}
+            </button>
+          ))
+        }
         coluna={admin ? { titulo: 'Horas', valor: (f) => formatarHoras(datas.reduce((s, d) => (foraDoMes(d) ? s : s + diaDoFuncionario(f, d, ctx).horas), 0)) } : undefined}
         quadro={(f, d) => {
           const dia = diaDoFuncionario(f, d, ctx);

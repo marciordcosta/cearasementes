@@ -11,6 +11,8 @@ import { IntervaloIcones } from './IntervaloIcones';
 import { Avatar, estiloDoDia, textoPendente, type DiaPendente } from './visual';
 
 interface EscalaDiaProps {
+  /** Clique no nome. */
+  onAbrirFuncionario?: (funcionario: Funcionario) => void;
   funcionarios: Funcionario[];
   setores: Setor[];
   ctx: ContextoEscala;
@@ -24,7 +26,7 @@ interface EscalaDiaProps {
 }
 
 /** Quem trabalha e quem não trabalha num dia — a visão boa pro celular. */
-export function EscalaDia({ funcionarios, setores, ctx, data, admin, pendentes, onClicarDia, onSalvarIntervalo, meuId }: EscalaDiaProps) {
+export function EscalaDia({ funcionarios, setores, ctx, data, admin, pendentes, onClicarDia, onSalvarIntervalo, meuId, onAbrirFuncionario }: EscalaDiaProps) {
   const hoje = paraISO(new Date());
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -45,7 +47,12 @@ export function EscalaDia({ funcionarios, setores, ctx, data, admin, pendentes, 
                   <button type="button" onClick={() => onClicarDia(f, dia)} disabled={f.semHorario} className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left disabled:cursor-default">
                     <Avatar funcionario={f} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-[var(--color-text)]">{f.nome}</span>
+                      <span className="block truncate text-sm font-semibold text-[var(--color-text)]">
+                        {/* A linha toda abre o dia; o nome abre a escala da pessoa. */}
+                        <span title={onAbrirFuncionario && 'Ver a escala'} onClick={onAbrirFuncionario && ((e) => (e.stopPropagation(), onAbrirFuncionario(f)))} className={onAbrirFuncionario ? 'cursor-pointer hover:text-[var(--color-accent)] hover:underline' : ''}>
+                          {f.nome}
+                        </span>
+                      </span>
                       <span className={`block truncate text-xs ${pendentes.has(`${f.id}|${dia.data}`) ? 'font-bold text-warn' : 'text-[var(--color-text-soft)]'}`}>
                         {pendentes.has(`${f.id}|${dia.data}`) ? `${textoPendente(pendentes.get(`${f.id}|${dia.data}`)!, dia.trabalha)} (aguardando aprovação)` : f.cargo}
                       </span>

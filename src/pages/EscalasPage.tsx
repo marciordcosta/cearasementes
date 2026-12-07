@@ -152,6 +152,8 @@ export function EscalasPage() {
   const [ref, setRef] = useState(() => new Date());
   const [filtroSetor, setFiltroSetor] = useState('');
   const [filtroFuncionario, setFiltroFuncionario] = useState('');
+  /** Visão em que a pessoa estava antes de abrir a escala de alguém, pra voltar pra ela. */
+  const [visaoDaEquipe, setVisaoDaEquipe] = useState<typeof visao | null>(null);
   const [mostrarConfiguracao, setMostrarConfiguracao] = useState(false);
   const [abaConfig, setAbaConfig] = useState<Aba>('regras');
   const [afastando, setAfastando] = useState<{ funcionario: Funcionario; tipo: 'ferias' | 'atestado'; dia?: string } | null>(null);
@@ -539,6 +541,16 @@ export function EscalasPage() {
   /** Mês que o PDF do funcionário leva: o da visão Mês, senão o da semana na tela (o da quinta-feira). */
   const mesNaTela = visao === 'mes' ? ref : somarDias(segunda, 3);
 
+  /** Clique no nome: abre a escala completa da pessoa no mês. Não vale na visão de um funcionário. */
+  const abrirFuncionario = usuario
+    ? undefined
+    : (f: Funcionario) => {
+        setFiltroFuncionario(f.id);
+        setVisaoDaEquipe(visao);
+        if (visao !== 'mes') setRef(new Date(Number(anoVisto), Number(mes1Visto) - 1, 1));
+        setVisao('mes');
+      };
+
   // Quem já tem registro trabalhista ou de dinheiro não se exclui, só se inativa.
   const temHistorico =
     !!funcionarioParaApagar &&
@@ -696,26 +708,11 @@ export function EscalasPage() {
                 </option>
               ))}
             </select>
-            <select
-              aria-label="Funcionário"
-              value={escolhido?.id ?? ''}
-              onChange={(e) => {
-                setFiltroFuncionario(e.target.value);
-                // Escolheu uma pessoa: abre a escala completa dela no mês.
-                if (e.target.value) {
-                  if (visao !== 'mes') setRef(new Date(Number(anoVisto), Number(mes1Visto) - 1, 1));
-                  setVisao('mes');
-                }
-              }}
-              className={`${campoClasse} w-56`}
-            >
-              <option value="">Todos os funcionários</option>
-              {doSetor.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.nome}
-                </option>
-              ))}
-            </select>
+            {escolhido && (
+              <Button className="!bg-[var(--color-surface)]" onClick={() => (setFiltroFuncionario(''), visaoDaEquipe && setVisao(visaoDaEquipe), setVisaoDaEquipe(null))}>
+                ‹ Voltar pra equipe
+              </Button>
+            )}
             {admin && <input type="month" value={mesVisto} onChange={(e) => irParaMes(e.target.value)} title="Ir pra um mês (histórico)" className={campoClasse} />}
           </div>
         </div>
@@ -729,7 +726,7 @@ export function EscalasPage() {
             Nenhum funcionário ativo. Cadastre na engrenagem (Parametrização){rascunho ? ' ou clique em "Equipe de exemplo" pra experimentar' : ''}.
           </Card>
         ) : visao === 'semana' ? (
-          <EscalaSemana meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} segunda={segunda} pendentes={diasPendentes} onClicarDia={abrirDia} />
+          <EscalaSemana onAbrirFuncionario={abrirFuncionario} meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} segunda={segunda} pendentes={diasPendentes} onClicarDia={abrirDia} />
         ) : visao === 'mes' && usuario ? (
           <>
             <AgendaFuncionario
@@ -760,9 +757,9 @@ export function EscalasPage() {
             onClicarDia={abrirDia}
           />
         ) : visao === 'mes' ? (
-          <EscalaMes funcionarios={visiveis} setores={setores} ctx={ctx} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} />
+          <EscalaMes onAbrirFuncionario={abrirFuncionario} funcionarios={visiveis} setores={setores} ctx={ctx} admin={admin} ano={ref.getFullYear()} mes0={ref.getMonth()} pendentes={diasPendentes} onClicarDia={abrirDia} />
         ) : (
-          <EscalaDia meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} data={ref} pendentes={diasPendentes} onClicarDia={abrirDia} />
+          <EscalaDia onAbrirFuncionario={abrirFuncionario} meuId={meuId} onSalvarIntervalo={onSalvarIntervalo} funcionarios={visiveis} setores={setores} ctx={ctxVisto} admin={admin} data={ref} pendentes={diasPendentes} onClicarDia={abrirDia} />
         )}
 
         {semEscala && (
