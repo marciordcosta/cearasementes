@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { Card } from '@/components/ui/Card';
 import { NOMES_DIA_CURTO, paraISO } from '../calculations';
-import type { Funcionario } from '../types';
+import type { DiaEscala, Funcionario } from '../types';
 
 /** Linha grossa que separa as semanas (e os nomes e o total delas). */
 const DIVISA = 'border-l-[3px] border-l-[#8c9bb2]';
@@ -10,6 +10,8 @@ const TOPO = 'bg-[var(--color-navy)] text-white';
 export const COLUNA_DE_HOJE = '!border-x-2 !border-x-good';
 /** Quadro de dia trabalhado: cinza clarinho sobre a linha branca. */
 export const QUADRO_DE_TRABALHO = 'bg-[color-mix(in_srgb,#64748b_11%,var(--color-surface))]';
+/** Dia fechado, feriado ou mês sem escala não entra na contagem de quem trabalha. */
+export const contaNoDia = (dia: DiaEscala) => (dia.status === 'fechado' || dia.status === 'feriado' || dia.status === 'sem_escala' ? (dia.trabalha || null) : dia.trabalha);
 export const QUADRO_DE_FERIADO = 'bg-[#facc15]';
 export const QUADRO_BASE = 'relative mx-auto flex h-6 w-6 items-center justify-center rounded font-semibold hover:ring-2 hover:ring-[var(--color-accent)]';
 
@@ -23,10 +25,12 @@ interface GradeEmLinhaProps {
   quadro: (f: Funcionario, d: Date) => ReactNode;
   /** Coluna no fim (total, média…). */
   coluna?: { titulo: string; valor: (f: Funcionario) => ReactNode };
+  /** Linha com quantos trabalham no dia, no fim de cada setor. `trabalha` null: dia que não se conta. */
+  contagem?: { nome: (setorId: string | null) => string; trabalha: (f: Funcionario, d: Date) => boolean | null };
 }
 
 /** Grade do mês: uma linha por pessoa, as semanas lado a lado. Usada na visão Mês e na prévia da geração. */
-export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, coluna }: GradeEmLinhaProps) {
+export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, coluna, contagem }: GradeEmLinhaProps) {
   const hoje = paraISO(new Date());
   return (
     <Card className="overflow-x-auto p-0">
@@ -52,10 +56,16 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
         <tbody>
           {funcionarios.map((f, n) => {
             // Linha grossa embaixo do último de cada setor (a lista já vem agrupada).
-            const fimDoSetor = n < funcionarios.length - 1 && funcionarios[n + 1].setorId !== f.setorId;
-            const celula = `bg-[var(--color-surface)] ${n === funcionarios.length - 1 ? '' : fimDoSetor ? 'border-b-[3px] border-b-[#8c9bb2]' : 'border-b border-b-[var(--color-line)]'}`;
+            const ultimo = n === funcionarios.length - 1;
+            const fimDoSetor = ultimo || funcionarios[n + 1].setorId !== f.setorId;
+            const divisaDoSetor = ultimo ? '' : 'border-b-[3px] border-b-[#8c9bb2]';
+            const linha = 'border-b border-b-[var(--color-line)]';
+            const celula = `bg-[var(--color-surface)] ${fimDoSetor && !contagem ? divisaDoSetor : ultimo && !contagem ? '' : linha}`;
+            const membros = fimDoSetor && contagem ? funcionarios.filter((x) => x.setorId === f.setorId) : [];
+            const rodape = `bg-[var(--color-page)] font-bold text-[var(--color-text)] ${divisaDoSetor}`;
             return (
-              <tr key={f.id}>
+              <Fragment key={f.id}>
+              <tr>
                 <td className={`sticky left-0 z-10 whitespace-nowrap px-3 py-1 font-semibold text-[var(--color-text)] ${celula}`}>{nome ? nome(f) : f.nome}</td>
                 {semanas.map((semana) => (
                   <Fragment key={paraISO(semana[0])}>
@@ -68,6 +78,25 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
                 ))}
                 {coluna && <td className={`num whitespace-nowrap px-3 py-1 text-right font-semibold text-[var(--color-text)] ${celula} ${DIVISA}`}>{coluna.valor(f)}</td>}
               </tr>
+              {contagem && fimDoSetor && (
+                <tr data-contagem>
+                  <td className={`sticky left-0 z-10 whitespace-nowrap px-3 py-1 ${rodape}`}>{contagem.nome(f.setorId)}</td>
+                  {semanas.map((semana) => (
+                    <Fragment key={paraISO(semana[0])}>
+                      {semana.map((d, j) => {
+                        const dias = membros.map((x) => contagem.trabalha(x, d));
+                        return (
+                          <td key={paraISO(d)} title="Pessoas trabalhando" className={`num px-0.5 py-1 text-center ${rodape} ${j === 0 ? DIVISA : ''} ${paraISO(d) === hoje ? COLUNA_DE_HOJE : ''}`}>
+                            <span className={apagado(d) ? 'opacity-40' : ''}>{dias.every((x) => x === null) ? '' : dias.filter(Boolean).length}</span>
+                          </td>
+                        );
+                      })}
+                    </Fragment>
+                  ))}
+                  {coluna && <td className={`${rodape} ${DIVISA}`} />}
+                </tr>
+              )}
+              </Fragment>
             );
           })}
         </tbody>

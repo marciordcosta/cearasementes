@@ -13,7 +13,7 @@ import { diasComFolga, folgasPorDia } from '../saldos';
 import { impacto } from '../solicitacoes';
 import { agruparPorSetor } from '../compartilhar';
 import type { ContextoEscala, DiaEscala, FeriadoDoMes, FeriadoSalvo, Funcionario, Setor } from '../types';
-import { GradeEmLinha, QUADRO_BASE, QUADRO_DE_FERIADO, QUADRO_DE_TRABALHO } from './GradeEmLinha';
+import { GradeEmLinha, contaNoDia, QUADRO_BASE, QUADRO_DE_FERIADO, QUADRO_DE_TRABALHO } from './GradeEmLinha';
 import { COR_AFASTAMENTO, ROTULO_AFASTAMENTO } from './visual';
 
 interface GerarEscalaModalProps {
@@ -529,6 +529,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                   {f.folgaTravada && <span title="Folga travada"> 🔒</span>}
                 </>
               )}
+              contagem={{ nome: (id) => setores.find((s) => s.id === id)?.nome ?? 'Sem setor', trabalha: (f, d) => contaNoDia(diaDoFuncionario(f, d, ctxPrevia)) }}
               coluna={{
                 titulo: 'Média semanal',
                 valor: (f) => {

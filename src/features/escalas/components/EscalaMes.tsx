@@ -5,7 +5,7 @@ import { agruparPorSetor, rotuloDoDia } from '../compartilhar';
 import type { ContextoEscala, DiaEscala, Funcionario, Setor } from '../types';
 import { folgaDeTroca } from '../solicitacoes';
 import { ResumoFolgas } from './ResumoFolgas';
-import { GradeEmLinha, QUADRO_BASE, QUADRO_DE_FERIADO, QUADRO_DE_TRABALHO } from './GradeEmLinha';
+import { GradeEmLinha, contaNoDia, QUADRO_BASE, QUADRO_DE_FERIADO, QUADRO_DE_TRABALHO } from './GradeEmLinha';
 import { COR_AFASTAMENTO, textoPendente, type DiaPendente } from './visual';
 
 interface EscalaMesProps {
@@ -59,6 +59,7 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
             </button>
           ))
         }
+        contagem={admin ? { nome: (id) => setores.find((s) => s.id === id)?.nome ?? 'Sem setor', trabalha: (f, d) => contaNoDia(diaDoFuncionario(f, d, ctx)) } : undefined}
         coluna={admin ? { titulo: 'Horas', valor: (f) => formatarHoras(datas.reduce((s, d) => (foraDoMes(d) ? s : s + diaDoFuncionario(f, d, ctx).horas), 0)) } : undefined}
         quadro={(f, d) => {
           const dia = diaDoFuncionario(f, d, ctx);
