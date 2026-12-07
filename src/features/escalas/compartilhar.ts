@@ -174,13 +174,38 @@ export function baixarImagem(periodo: Periodo, funcionarios: Funcionario[], seto
   link.click();
 }
 
-export async function baixarPdf(periodo: Periodo, funcionarios: Funcionario[], setores: Setor[], ctx: ContextoEscala): Promise<void> {
+async function montarPdf(periodo: Periodo, funcionarios: Funcionario[], setores: Setor[], ctx: ContextoEscala) {
   const canvas = desenhar(periodo, funcionarios, setores, ctx);
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const escala = Math.min(281 / canvas.width, 194 / canvas.height);
   pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 8, 8, canvas.width * escala, canvas.height * escala);
-  pdf.save(nomeArquivo(periodo, 'pdf'));
+  return pdf;
+}
+
+export async function baixarPdf(periodo: Periodo, funcionarios: Funcionario[], setores: Setor[], ctx: ContextoEscala): Promise<void> {
+  (await montarPdf(periodo, funcionarios, setores, ctx)).save(nomeArquivo(periodo, 'pdf'));
+}
+
+/** Texto que acompanha o PDF no WhatsApp: o período e o link (que pede login). */
+export const textoDoEnvio = (p: Periodo) =>
+  `Escala ${p.tipo === 'semana' ? `de ${curta(p.segunda)} a ${curta(diasDaSemana(p.segunda)[6])}` : `de ${nomeDoMes(p.ano, p.mes0)}`}. Veja a sua no sistema: ${window.location.origin}`;
+
+/** Abre o compartilhamento do aparelho com o PDF; onde ele não aceita arquivo, baixa o PDF pra anexar à mão. */
+export async function enviarPdf(periodo: Periodo, funcionarios: Funcionario[], setores: Setor[], ctx: ContextoEscala): Promise<'enviado' | 'baixado'> {
+  const pdf = await montarPdf(periodo, funcionarios, setores, ctx);
+  const arquivo = new File([pdf.output('blob')], nomeArquivo(periodo, 'pdf'), { type: 'application/pdf' });
+  if (navigator.canShare?.({ files: [arquivo] })) {
+    try {
+      await navigator.share({ files: [arquivo], text: textoDoEnvio(periodo) });
+      return 'enviado';
+    } catch (e) {
+      // Fechar a janela de compartilhar não é falha.
+      if ((e as Error).name === 'AbortError') return 'enviado';
+    }
+  }
+  pdf.save(arquivo.name);
+  return 'baixado';
 }
 
 /** Cores de cada dia na agenda: fundo e texto. */

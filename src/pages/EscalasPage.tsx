@@ -58,6 +58,7 @@ import {
   type FuncionarioInput,
 } from '@/features/escalas/api';
 import { aceitarTroca } from '@/features/escalas/apiBanco';
+import { AvisarWhatsApp, type Aviso } from '@/features/escalas/components/AvisarWhatsApp';
 import { salarioNoMes } from '@/features/escalas/acerto';
 import { carregarExemplo, descartarRascunho } from '@/features/escalas/apiLocal';
 import { comSetor, chaveMesDaSemana, deISO, diaDoFuncionario, PARAMETROS_PADRAO, paraISO, segundaDaSemana, somarDias } from '@/features/escalas/calculations';
@@ -303,6 +304,16 @@ export function EscalasPage() {
     await queryClient.invalidateQueries({ queryKey: chaveDosIntervalos });
   }
 
+  /** Mudança feita pelo administrador, de hoje em diante: oferece avisar quem foi afetado. */
+  const [avisosDeMudanca, setAvisosDeMudanca] = useState<Aviso[]>([]);
+  function oferecerAviso(datas: string[], ...avisos: Aviso[]) {
+    if (admin && datas.some((d) => d >= paraISO(new Date()))) setAvisosDeMudanca(avisos);
+  }
+  const avisosDaTroca = (a: Funcionario, b: Funcionario, dataA: string, dataB: string): Aviso[] => [
+    { funcionario: a, texto: `troca de folga com ${b.nome}: você folga ${dataCurta(dataB)} e trabalha ${dataCurta(dataA)}.` },
+    { funcionario: b, texto: `troca de folga com ${a.nome}: você folga ${dataCurta(dataA)} e trabalha ${dataCurta(dataB)}.` },
+  ];
+
   async function gravarAjustes(ajustes: ExcecaoInput[]) {
     for (const a of ajustes) await salvarExcecao(a);
   }
@@ -330,7 +341,7 @@ export function EscalasPage() {
   async function onSalvarDia(input: ExcecaoInput) {
     if (!podeMudar(input.funcionarioId, input.data)) return;
     const rotulo = input.tipo === 'falta' ? 'Registrou falta' : input.tipo === 'extra' ? 'Marcou dia extra' : input.tipo === 'folga' ? 'Marcou folga' : 'Ajustou o dia (trabalha)';
-    await executar(
+    const ok = await executar(
       async () => {
         await salvarExcecao(input);
         setDiaEditando(null);
@@ -338,6 +349,9 @@ export function EscalasPage() {
       'Falha ao salvar o ajuste do dia.',
       `${rotulo}: ${nomeDe(input.funcionarioId)}, ${dataCurta(input.data)}`,
     );
+    const funcionario = funcionarios.find((f) => f.id === input.funcionarioId);
+    if (ok && funcionario && input.tipo !== 'falta')
+      oferecerAviso([input.data], { funcionario, texto: `${input.tipo === 'folga' ? 'você terá folga' : input.tipo === 'extra' ? 'você tem um dia extra' : 'você vai trabalhar'} em ${dataCurta(input.data)}.` });
   }
 
   function onExtra() {
@@ -398,6 +412,7 @@ export function EscalasPage() {
     );
     if (ok) {
       setTrocando(null);
+      oferecerAviso([t.dataA, t.dataB], ...avisosDaTroca(f, t.colega, t.dataA, t.dataB));
       if (!admin) setAviso(`Pedido de troca enviado. A escala só muda quando ${t.colega.nome} aprovar.`);
     }
   }
@@ -455,7 +470,7 @@ export function EscalasPage() {
       ...atuais.filter((e) => !ajustes.some((a) => a.funcionarioId === e.funcionarioId && a.data === e.data)),
       ...ajustes.map((a) => ({ ...a, id: `salvando-${a.funcionarioId}-${a.data}` })),
     ]);
-    await executar(
+    const ok = await executar(
       async () => {
         await gravarAjustes(ajustes);
         // O horário, o abono e a observação eram da falta, que deixou de existir.
@@ -466,6 +481,11 @@ export function EscalasPage() {
         ? `Trocou a falta de ${funcionario.nome} (${dataCurta(novaFolga)}) por folga; passa a trabalhar ${dataCurta(folgaAntiga)}`
         : `Passou a folga de ${funcionario.nome} de ${dataCurta(folgaAntiga)} para ${dataCurta(novaFolga)}`,
     );
+    if (ok)
+      oferecerAviso([novaFolga, folgaAntiga], {
+        funcionario,
+        texto: eraFalta ? `a falta de ${dataCurta(novaFolga)} virou folga e você passa a trabalhar ${dataCurta(folgaAntiga)}.` : `sua folga mudou: você folga ${dataCurta(novaFolga)} e trabalha ${dataCurta(folgaAntiga)}.`,
+      });
   }
 
   /** Volta o dia ao padrão: apaga horário, ajuste/falta e cronômetro. A observação do funcionário fica. */
@@ -511,14 +531,17 @@ export function EscalasPage() {
       'Falha ao dar a folga.',
       `Deu folga pelo banco de horas${motivo === MOTIVO_BANCO_ZERADO ? ' (saldo zerado)' : ''}: ${f.nome}, ${dataCurta(data)}`,
     );
-    if (ok) setDescontando(null);
+    if (ok) {
+      setDescontando(null);
+      oferecerAviso([data], { funcionario: f, texto: `você terá folga em ${dataCurta(data)} pelo banco de horas.` });
+    }
   }
 
   async function onAprovar(s: Solicitacao, reposicao: string | null) {
     const f = funcionarios.find((x) => x.id === s.funcionarioId);
     if (!f) return;
     const colega = funcionarios.find((x) => x.id === s.colegaId);
-    await executar(
+    const ok = await executar(
       async () => {
         if (s.tipo === 'troca') {
           const problema = colega && s.dataB ? problemaDaTroca(f, colega, s.dataA, s.dataB, ctx) : 'Troca incompleta.';
@@ -539,6 +562,9 @@ export function EscalasPage() {
       'Falha ao aprovar o pedido.',
       `Aprovou ${s.tipo === 'troca' ? `troca de folga entre ${f.nome} e ${nomeDe(s.colegaId)}` : `folga de ${f.nome} em ${dataCurta(s.dataA)}`}`,
     );
+    if (!ok) return;
+    if (s.tipo === 'troca') oferecerAviso([s.dataA, s.dataB!], ...avisosDaTroca(f, colega!, s.dataA, s.dataB!));
+    else oferecerAviso([s.dataA], { funcionario: f, texto: `seu pedido de folga em ${dataCurta(s.dataA)} foi aprovado.${reposicao && !s.compensatoria ? ` Você trabalha ${dataCurta(reposicao)}.` : ''}` });
   }
 
   async function onRecusar(s: Solicitacao, resposta: string) {
@@ -938,6 +964,8 @@ export function EscalasPage() {
         onSalvar={onSalvarFuncionario}
         onClose={fecharModalFuncionario}
       />
+
+      {avisosDeMudanca.length > 0 && <AvisarWhatsApp key={avisosDeMudanca.map((a) => a.funcionario.id + a.texto).join()} avisos={avisosDeMudanca} onFechar={() => setAvisosDeMudanca([])} />}
 
       {movendo && (
         <div data-movendo className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-lg border border-[#1d4ed8] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text)] shadow-lg">
