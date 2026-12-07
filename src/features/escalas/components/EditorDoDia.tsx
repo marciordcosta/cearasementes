@@ -203,9 +203,9 @@ export function EditorDoDia(p: EditorDoDiaProps) {
   const cronometrado = !!ctx.intervalos.get(`${funcionario.id}|${dia.data}`)?.periodos.length;
   // Falta, atestado e extra não se redefinem: cada um tem o seu botão de voltar.
   const temOQueRedefinir = !!horario.salvo || (!!dia.excecao && dia.excecao.tipo !== 'falta' && dia.excecao.tipo !== 'extra' && !dia.compensatoria) || cronometrado;
-  // Numa folga o botão muda o dia dela; num dia de trabalho ou numa falta, traz uma folga pra ele. Sem horário digitado por salvar (a janela fecha).
+  // Numa folga o botão muda o dia dela; numa falta, traz uma folga pra ela; em dia de trabalho fica travado. Sem horário digitado por salvar (a janela fecha).
   const ehFolga = dia.status === 'folga' && !dia.compensatoria;
-  const semFolga = dia.extra ? 'Dia extra: desfaça o extra antes' : !dia.trabalha && !ehFolga && !faltou ? 'Só vale em dia de trabalho, falta ou folga' : p.pendente ? 'Há um pedido aguardando aprovação nesse dia' : horario.ponto ? 'Salve as alterações antes' : undefined;
+  const semFolga = dia.extra ? 'Dia extra: desfaça o extra antes' : !ehFolga && !faltou ? 'A folga se muda clicando no próprio dia de folga' : p.pendente ? 'Há um pedido aguardando aprovação nesse dia' : horario.ponto ? 'Salve as alterações antes' : undefined;
 
   // Atestado só se lança em dia que já chegou; um já lançado segue editável pelos dias seguintes.
   const semAtestado = dia.afastamento === 'ferias' ? 'Dia de férias' : dia.data > hoje && dia.status !== 'afastamento' ? 'Não dá pra lançar atestado a partir de um dia futuro' : undefined;
