@@ -83,7 +83,7 @@ import { TrocaModal } from '@/features/escalas/components/TrocaModal';
 import { bloqueioDeSorteio, gerarEscalaMes, mesIniciado, semanasDoMes, type ResultadoGeracao } from '@/features/escalas/gerador';
 import { definirRascunho, emRascunho, RASCUNHO_DISPONIVEL } from '@/features/escalas/modo';
 import { ajustesDaFolga, ajustesDaSubstituicao, ajustesDaTroca, comTrocasPendentes, dataCurta, excessoDeFolgas, folgaTrocavel, folgasDosPedidos, impacto, pedidosDoDia, planejarFolga, problemaDaTroca, simular, MOTIVO_BANCO_ZERADO } from '@/features/escalas/solicitacoes';
-import type { FeriadoSalvo, ContextoEscala, DiaEscala, EscalaParametros, Funcionario, Intervalo, Setor, Solicitacao } from '@/features/escalas/types';
+import type { FeriadoSalvo, ContextoEscala, DiaEscala, EscalaParametros, Excecao, Funcionario, Intervalo, Setor, Solicitacao } from '@/features/escalas/types';
 import { ehAdministrador } from '@/features/auth/allowedEmails';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { definirVerComo, DOMINIO_USUARIOS, useUsuarios, useVerComo } from '@/features/usuarios/store';
@@ -419,6 +419,13 @@ export function EscalasPage() {
 
     const registro = ctx.pontos.get(`${funcionario.id}|${origem.data}`);
     setMovendo(null);
+    // A tela muda na hora; a gravação segue por trás e, se falhar, a releitura desfaz.
+    const chaveDosAjustes = [...chave, 'excecoes'];
+    await queryClient.cancelQueries({ queryKey: chaveDosAjustes });
+    queryClient.setQueryData<Excecao[]>(chaveDosAjustes, (atuais = []) => [
+      ...atuais.filter((e) => !ajustes.some((a) => a.funcionarioId === e.funcionarioId && a.data === e.data)),
+      ...ajustes.map((a) => ({ ...a, id: `salvando-${a.funcionarioId}-${a.data}` })),
+    ]);
     await executar(
       async () => {
         await gravarAjustes(ajustes);
