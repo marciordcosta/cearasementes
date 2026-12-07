@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
+import { formatarHoras, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS } from '../calculations';
 import type { SetorCampos } from '../apiBanco';
 import type { EscalaParametros, Funcionario, Setor } from '../types';
 
@@ -112,6 +112,19 @@ export function SetoresPanel({ setores, funcionarios, parametros, onAdicionar, o
                             className={`num ${campoClasse} w-20 !px-1 text-center [&::-webkit-calendar-picker-indicator]:hidden ${s.horarioInicio ? '' : 'invisible'}`}
                           />
                       ))}
+                      {/* O horário próprio é igual em todos os dias, com o intervalo geral das Regras. */}
+                      {(() => {
+                        const dias = Math.min(parametros.diasTrabalhoSemana, 7 - parametros.diasSemExpediente.length);
+                        const semana = s.horarioInicio && s.horarioFim ? dias * horasLiquidas(s.horarioInicio, s.horarioFim, parametros.pausaMinutos) : 0;
+                        return (
+                          <span
+                            title={`${dias} dias, com ${parametros.pausaMinutos} min de intervalo`}
+                            className={`num w-28 whitespace-nowrap text-xs font-bold ${semana > parametros.horasSemanais + 0.001 ? 'text-bad' : 'text-good'} ${s.horarioInicio ? '' : 'invisible'}`}
+                          >
+                            {formatarHoras(semana)}/semana
+                          </span>
+                        );
+                      })()}
                     </div>
                   </td>
                   <td className="px-4 py-2 text-center">
