@@ -1,5 +1,5 @@
 /**
- * Cronômetro do intervalo (almoço). É só registro: não mexe no banco de horas — quando precisar, o administrador
+ * Cronômetro do intervalo (almoço). É só orientação de quem está no intervalo: não trava nada nem mexe no banco de horas — quando precisar, o administrador
  * lança o tempo do intervalo no horário do dia. Passado o tempo ele fica negativo como aviso; esquecido aberto,
  * encerra sozinho no fim do expediente.
  */
@@ -31,9 +31,6 @@ export interface SituacaoIntervalo {
  * Só nesse caso quem não administra vê o intervalo.
  */
 export const intervaloAlterado = (f: Funcionario, data: string, pausaMinutos: number, ctx: ContextoEscala) => pausaMinutos !== horarioNaData(f, ctx, deISO(data)).pausa;
-
-/** Mínimo de intervalo: antes disso não dá pra parar o cronômetro, nem lançar menos no horário do dia. */
-export const minimoDoIntervalo = (limiteMin: number, ctx: ContextoEscala) => Math.min(ctx.parametros.intervaloMinimoMinutos, limiteMin);
 
 export function situacaoDoIntervalo(f: Funcionario, data: string, ctx: ContextoEscala, agora = new Date()): SituacaoIntervalo {
   const registro = ctx.intervalos.get(`${f.id}|${data}`) ?? null;

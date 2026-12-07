@@ -15,8 +15,6 @@ export interface EscalaParametros {
   maxHorasDia: number;
   /** Máximo de dias trabalhados em sequência, sem folga (0 desliga). */
   maxDiasSeguidos: number;
-  /** Mínimo de intervalo: o cronômetro só para depois disso e não se lança menos no dia. */
-  intervaloMinimoMinutos: number;
   /** Divisor do salário mensal pra achar o valor da hora. */
   divisorHoras: number;
   /** Adicional (%) da hora extra comum e de domingo/feriado. */

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CircleCheck, Clock, MessageCircle, Square, Trash2, X } from 'lucide-react';
 import { diaDoFuncionario, paraISO } from '../calculations';
-import { linkWhatsApp, mensagemDoIntervalo, minimoDoIntervalo, periodosEmTexto, relogio, SEGUNDOS_PARA_AVISAR, SEGUNDOS_PARA_CANCELAR, situacaoDoIntervalo } from '../intervalo';
+import { linkWhatsApp, mensagemDoIntervalo, periodosEmTexto, relogio, SEGUNDOS_PARA_AVISAR, SEGUNDOS_PARA_CANCELAR, situacaoDoIntervalo } from '../intervalo';
 import type { ContextoEscala, Funcionario, Intervalo } from '../types';
 import { useAgora } from '../useAgora';
 
@@ -53,8 +53,6 @@ export function IntervaloIcones({ funcionario, admin, ctx, onSalvar }: Intervalo
   const parar = () => enviar(periodos.map((p) => (p.fim ? p : { ...p, fim: new Date().toISOString() })), 'Encerrou o intervalo');
   const cancelar = () => enviar(periodos.filter((p) => p.fim), 'Cancelou o intervalo');
   const prazo = SEGUNDOS_PARA_CANCELAR - s.periodoSeg;
-  // Parar só libera depois do mínimo usado.
-  const faltaParaParar = Math.max(0, minimoDoIntervalo(s.limiteMin, ctx) * 60 - s.usadoSeg);
   // Contagem sempre vermelha; no último minuto (e depois de estourar) pisca.
   const acabando = s.rodando && s.restanteSeg <= 60;
   const whatsapp = admin && s.rodando && s.restanteSeg <= SEGUNDOS_PARA_AVISAR ? linkWhatsApp(funcionario.telefone, mensagemDoIntervalo(funcionario.nome, s.limiteMin, s.restanteSeg)) : null;
@@ -80,7 +78,7 @@ export function IntervaloIcones({ funcionario, admin, ctx, onSalvar }: Intervalo
         </Botao>
       )}
       {s.rodando && (
-        <Botao titulo={faltaParaParar > 0 ? `Encerrar libera em ${relogio(faltaParaParar)}` : 'Encerrar intervalo'} desligado={salvando || faltaParaParar > 0} cor="text-[#f50000]" onClick={parar}>
+        <Botao titulo="Encerrar intervalo" desligado={salvando} cor="text-[#f50000]" onClick={parar}>
           <Square size={11} fill="currentColor" />
         </Botao>
       )}

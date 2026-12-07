@@ -326,13 +326,7 @@ export function ParametrosPanel({ parametros, funcionarios, setores, feriados, o
         </div>
         </Card>
         <Card className="space-y-3 p-4">
-          <p className="text-sm font-bold text-[var(--color-text)]">Ponto e intervalo</p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div>
-            <label className={rotuloClasse}>Mínimo de intervalo (min)</label>
-            <input type="number" min="0" step="5" value={form.intervaloMinimoMinutos} onChange={(e) => setForm({ ...form, intervaloMinimoMinutos: parseInt(e.target.value) || 0 })} className={`num ${campoClasse}`} />
-          </div>
-        </div>
+          <p className="text-sm font-bold text-[var(--color-text)]">Ponto</p>
         <p className="text-xs text-[var(--color-text-soft)]">
           Tolerância da lei (CLT art. 58 §1º): até 5 min por marcação e 10 no dia não descontam nem viram extra. Passou, conta tudo.
         </p>

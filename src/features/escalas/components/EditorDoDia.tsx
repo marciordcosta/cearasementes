@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ArrowLeftRight, CalendarDays, Check, CirclePlus, RotateCcw, Stethoscope, Undo2, UserX } from 'lucide-react';
 import type { PontoInput } from '../api';
 import { horarioNaData, deISO, formatarHoras, paraISO } from '../calculations';
-import { minimoDoIntervalo, situacaoDoIntervalo } from '../intervalo';
+import { situacaoDoIntervalo } from '../intervalo';
 import { apurarDia, formatarSaldo, type Apuracao } from '../ponto';
 import { PREFIXO_SUBSTITUICAO } from '../solicitacoes';
 import type { ContextoEscala, DiaEscala, Funcionario, SaidaAvulsa } from '../types';
@@ -117,10 +117,7 @@ function useHorarioRealizado(props: EditorDoDiaProps) {
   const mudar = (i: number, campo: keyof SaidaAvulsa, v: string) => setSaidas(saidas.map((s, j) => (j === i ? { ...s, [campo]: v } : s)));
   const saidaInvalida = saidas.some((s) => !s.inicio || !s.fim || s.fim <= s.inicio);
   const cronometro = situacaoDoIntervalo(funcionario, dia.data, ctx);
-  // Dia com intervalo não aceita menos que o mínimo.
-  const minimo = minimoDoIntervalo(padrao.pausa, ctx);
   const marcado = Math.floor(cronometro.usadoSeg / 60);
-  const pausaCurta = !falta && pausa < minimo;
   const noturno = !!entrada && !!saida && (entrada < '05:00' || saida > '22:00' || saida < entrada);
   // Só dá pra lançar horário de hoje pra trás.
   const disponivel = dia.data <= paraISO(new Date()) && dia.status !== 'afastamento';
@@ -131,17 +128,10 @@ function useHorarioRealizado(props: EditorDoDiaProps) {
       <div className="flex min-h-4 items-center justify-between gap-2">
         <p className={tituloClasse}>Horário realizado</p>
         <div data-aviso-intervalo className="whitespace-nowrap text-xs">
-          {pausaCurta ? (
-            <p className="text-bad">O intervalo mínimo é de {minimo} min.</p>
-          ) : (
-            cronometro.periodos.length > 0 &&
-            !cronometro.rodando &&
-            marcado >= minimo &&
-            marcado !== pausa && (
-              <button type="button" onClick={() => setPausa(marcado)} className="font-semibold text-[var(--color-accent)] hover:underline">
-                Usar o tempo do cronômetro ({marcado} min)
-              </button>
-            )
+          {cronometro.periodos.length > 0 && !cronometro.rodando && marcado !== pausa && (
+            <button type="button" onClick={() => setPausa(marcado)} className="font-semibold text-[var(--color-accent)] hover:underline">
+              Usar o tempo do cronômetro ({marcado} min)
+            </button>
           )}
         </div>
       </div>
@@ -156,7 +146,7 @@ function useHorarioRealizado(props: EditorDoDiaProps) {
         </div>
         <div>
           <label className={rotuloClasse}>Intervalo (min)</label>
-          <input type="number" min={minimo} step="1" value={pausa} onChange={(e) => setPausa(parseInt(e.target.value) || 0)} className={`num ${campoClasse}`} />
+          <input type="number" min="0" step="1" value={pausa} onChange={(e) => setPausa(parseInt(e.target.value) || 0)} className={`num ${campoClasse}`} />
         </div>
       </div>
     </div>
@@ -200,7 +190,7 @@ function useHorarioRealizado(props: EditorDoDiaProps) {
   );
 
   const mudou = !!disponivel && campos_ !== original;
-  return { horarios, detalhes, salvo, ponto: mudou ? input : null, invalido: mudou && (saidaInvalida || pausaCurta || (!falta && (dia.trabalha ? !entrada : !entrada !== !saida))) };
+  return { horarios, detalhes, salvo, ponto: mudou ? input : null, invalido: mudou && (saidaInvalida || (!falta && (dia.trabalha ? !entrada : !entrada !== !saida))) };
 }
 
 /** Parte do administrador na janela do dia: horário realizado e os botões do rodapé. */
