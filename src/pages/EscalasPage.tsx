@@ -796,7 +796,7 @@ export function EscalasPage() {
             ]}
           />
           {abaConfig === 'regras' && (
-            <ParametrosPanel parametros={parametros} funcionarios={funcionarios} setores={setores} feriados={feriados} onSalvar={(p: EscalaParametros) => executar(() => salvarEscalaParametros(p), 'Falha ao salvar as regras da escala.', 'Alterou as regras da escala')} />
+            <ParametrosPanel parametros={parametros} funcionarios={funcionarios} setores={setores} onSalvar={(p: EscalaParametros) => executar(() => salvarEscalaParametros(p), 'Falha ao salvar as regras da escala.', 'Alterou as regras da escala')} />
           )}
           {abaConfig === 'calendario' && (
             <FeriadosPanel

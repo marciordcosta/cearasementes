@@ -3,55 +3,30 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { formatarHoras, horasLiquidas, NOMES_DIA, NOMES_DIA_CURTO, ORDEM_DIAS, simularJornada } from '../calculations';
 import { formatarSaldo } from '../ponto';
-import { MESES_SIMULADOS, simularEquipe } from '../simulacao';
-import type { EscalaParametros, FeriadoSalvo, Funcionario, MudancaHora, Setor } from '../types';
+import { simularEquipe } from '../simulacao';
+import type { EscalaParametros, Funcionario, MudancaHora, Setor } from '../types';
 
 interface ParametrosPanelProps {
   parametros: EscalaParametros;
   funcionarios: Funcionario[];
   setores: Setor[];
-  feriados: FeriadoSalvo[];
   onSalvar: (p: EscalaParametros) => void;
 }
 
 const campoClasse = 'w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)]';
 /** Resumo ao lado das regras: o que elas dão de jornada, já com o que ainda não foi salvo. */
-function ResumoDaJornada({ form, funcionarios, setores, feriados }: { form: EscalaParametros; funcionarios: Funcionario[]; setores: Setor[]; feriados: FeriadoSalvo[] }) {
+function ResumoDaJornada({ form, funcionarios, setores }: { form: EscalaParametros; funcionarios: Funcionario[]; setores: Setor[] }) {
   const j = simularJornada(form);
-  // Ensaio com a equipe: só refaz quando o que influencia o sorteio muda.
-  const chave = JSON.stringify([form.diasTrabalhoSemana, form.horarioInicio, form.horarioFim, form.pausaMinutos, form.horariosDia, form.diasSemExpediente, form.horasSemanais, funcionarios, setores, feriados]);
+  // Ensaio com a equipe: só refaz quando o que influencia o sorteio muda. Sem feriados, pra mostrar a semana normal.
+  const chave = JSON.stringify([form.diasTrabalhoSemana, form.horarioInicio, form.horarioFim, form.pausaMinutos, form.horariosDia, form.diasSemExpediente, form.horasSemanais, funcionarios, setores]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const equipe = useMemo(() => simularEquipe(form, funcionarios, setores, feriados), [chave]);
-  const media = j.porSabados?.[1] ?? j.media;
+  const equipe = useMemo(() => simularEquipe(form, funcionarios, setores, []), [chave]);
   const entre = ([a, b]: [number, number], texto: (v: number) => string = String) => (texto(a) === texto(b) ? texto(a) : `${texto(a)} a ${texto(b)}`);
-  // Dias com o mesmo horário aparecem juntos.
-  const grupos: { dias: number[]; horario: string; horas: number }[] = [];
-  for (const d of j.dias) {
-    const horario = `${d.inicio}–${d.fim}${d.pausa ? ` · pausa ${d.pausa} min` : ''}`;
-    const grupo = grupos.find((g) => g.horario === horario);
-    if (grupo) grupo.dias.push(d.dia);
-    else grupos.push({ dias: [d.dia], horario, horas: d.horas });
-  }
   const nomes = (dias: number[]) => dias.map((d) => NOMES_DIA_CURTO[d]).join(', ');
   const titulo = 'mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-soft)]';
 
   return (
     <Card data-simulacao className="overflow-hidden divide-y divide-[var(--color-line)] text-sm text-[var(--color-text)]">
-      <div className="p-4">
-        <p className={titulo}>Jornada diária</p>
-        <div className="space-y-2">
-          {grupos.map((g) => (
-            <div key={g.horario} className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-semibold">{nomes(g.dias)}</p>
-                <p className="num text-xs text-[var(--color-text-soft)]">{g.horario}</p>
-              </div>
-              <strong className="num shrink-0">{formatarHoras(g.horas)}</strong>
-            </div>
-          ))}
-          {form.diasSemExpediente.length > 0 && <p className="text-xs text-[var(--color-text-soft)]">{nomes(form.diasSemExpediente)}: sem expediente</p>}
-        </div>
-      </div>
       <div className="p-4">
         <p className={titulo}>Jornada semanal · {Math.min(form.diasTrabalhoSemana, j.dias.length)} dias</p>
         {j.porFolga.length > 1 ? (
@@ -72,39 +47,27 @@ function ResumoDaJornada({ form, funcionarios, setores, feriados }: { form: Esca
           <p className="num text-lg font-bold">{j.menor === j.maior ? formatarHoras(j.menor) : `${formatarHoras(j.menor)} a ${formatarHoras(j.maior)}`}</p>
         )}
       </div>
-      <div className={`p-4 ${media > form.horasSemanais + 0.001 ? 'bg-bad-soft' : 'bg-good-soft'}`}>
-        <p className={titulo}>{j.porSabados ? 'Carga média semanal · 1 sábado de folga no mês' : 'Carga média semanal'}</p>
-        <p className={`num text-2xl font-bold leading-tight ${media > form.horasSemanais + 0.001 ? 'text-bad' : 'text-good'}`}>{formatarHoras(media)}</p>
-        <p className="num text-xs font-semibold">
-          {formatarSaldo(media - form.horasSemanais)} para {formatarHoras(form.horasSemanais)}
-        </p>
-        {j.porSabados && (
-          <p className="num text-xs">
-            Sem sábado: {formatarHoras(j.porSabados[0])} · com 2: {formatarHoras(j.porSabados[2])}
-          </p>
-        )}
-        <p className="num text-xs">
-          Semana mais carregada: {formatarHoras(j.maior)}
-          {j.maior > form.horasSemanais + 0.001 ? ` · ${formatarHoras(j.maior - form.horasSemanais)} vão pro banco` : ''}
-        </p>
-      </div>
-      {equipe && !form.diasSemExpediente.includes(6) && (
-        <div data-setores className="p-4">
-          <p className={titulo}>Sábados de folga por setor</p>
-          <div className="min-w-0 space-y-3">
-            {equipe.setores.map((s) => (
-              <div key={s.nome}>
+      {equipe && (
+        <div data-setores>
+          <p className={`${titulo} !mb-0 px-4 pt-4`}>Média semanal por setor</p>
+          {equipe.setores.map((s) => {
+            const acima = s.media[1] > form.horasSemanais + 0.001;
+            return (
+              <div key={s.nome} className="px-4 py-3">
                 <p className="font-semibold">
-                  {s.nome} <span className="text-xs font-normal text-[var(--color-text-soft)]">· {s.pessoas} pessoa(s) · mínimo {s.minimo}</span>
+                  {s.nome} <span className="text-xs font-normal text-[var(--color-text-soft)]">· {s.pessoas} pessoa(s)</span>
                 </p>
-                <p className="num text-xs">
-                  Por pessoa: {entre(s.sabadosNoMes)} no mês · {entre(s.sabadosNoPeriodo)} em {MESES_SIMULADOS} meses
+                <p className={`num text-xl font-bold leading-tight ${acima ? 'text-bad' : 'text-good'}`}>{entre(s.media, formatarHoras)}</p>
+                <p className="num text-xs font-semibold">
+                  {entre([s.media[0] - form.horasSemanais, s.media[1] - form.horasSemanais], formatarSaldo)} para {formatarHoras(form.horasSemanais)}
                 </p>
-                <p className="num text-xs text-[var(--color-text-soft)]">Média semanal: {entre(s.media, formatarHoras)}</p>
-                {s.mesesSemSabado.length > 0 && <p className="mt-1 rounded bg-warn-soft px-1.5 py-1 text-xs text-warn">Alguém fica sem sábado de folga em: {s.mesesSemSabado.join(', ')}.</p>}
+                {!form.diasSemExpediente.includes(6) && (
+                  <p className="num text-xs text-[var(--color-text-soft)]">{s.sabadoFixo ? 'Folga fixa no sábado' : `Sábados de folga: ${entre(s.sabadosNoMes)} no mês por pessoa`}</p>
+                )}
+                {!s.sabadoFixo && s.mesesSemSabado.length > 0 && <p className="mt-1 rounded bg-warn-soft px-1.5 py-1 text-xs text-warn">Alguém fica sem sábado de folga em: {s.mesesSemSabado.join(', ')}.</p>}
               </div>
-            ))}
-          </div>
+            );
+          })}
         </div>
       )}
     </Card>
@@ -281,7 +244,7 @@ function ValorDaHora({ form, setForm }: { form: EscalaParametros; setForm: (p: E
   );
 }
 
-export function ParametrosPanel({ parametros, funcionarios, setores, feriados, onSalvar }: ParametrosPanelProps) {
+export function ParametrosPanel({ parametros, funcionarios, setores, onSalvar }: ParametrosPanelProps) {
   const [form, setForm] = useState(parametros);
   useEffect(() => setForm(parametros), [parametros]);
   const [travarInicio, setTravarInicio] = useState(() => localStorage.getItem(CHAVE_TRAVAR_INICIO) === 'sim');
@@ -343,7 +306,7 @@ export function ParametrosPanel({ parametros, funcionarios, setores, feriados, o
       </div>
       {/* No celular o resumo vem antes das regras; ao lado, acompanha a rolagem. */}
       <div className="order-first lg:sticky lg:top-0 lg:order-none lg:max-h-[68vh] lg:overflow-y-auto">
-        <ResumoDaJornada form={form} funcionarios={funcionarios} setores={setores} feriados={feriados} />
+        <ResumoDaJornada form={form} funcionarios={funcionarios} setores={setores} />
       </div>
       </div>
     </div>

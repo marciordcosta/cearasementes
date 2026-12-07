@@ -1,5 +1,6 @@
 /** Ensaio do sorteio com a equipe e as regras: quantos sábados de folga e que média de horas cada setor tende a ter. */
 import { chaveMesDaSemana, diaDoFuncionario, diasDaSemana, paraISO } from './calculations';
+import { feriadoDaData } from './feriados';
 import { gerarEscalaMes, podeFolgar } from './gerador';
 import type { ContextoEscala, EscalaParametros, Funcionario, Setor } from './types';
 
@@ -9,13 +10,15 @@ export interface SetorSimulado {
   nome: string;
   minimo: number;
   pessoas: number;
+  /** O setor só folga no sábado: a semana dele é sempre a mesma. */
+  sabadoFixo: boolean;
   /** Sábados de folga em um mês: o menor e o maior que alguém teve. */
   sabadosNoMes: [number, number];
   /** Sábados de folga no período todo: quem teve menos e quem teve mais. */
   sabadosNoPeriodo: [number, number];
   /** Meses (`mm/aaaa`) em que alguém ficou sem sábado de folga. */
   mesesSemSabado: string[];
-  /** Média de horas por semana no período: a menor e a maior entre as pessoas. */
+  /** Média de horas numa semana sem feriado: a menor e a maior entre as pessoas. */
   media: [number, number];
 }
 
@@ -58,17 +61,20 @@ export function simularEquipe(p: EscalaParametros, funcionarios: Funcionario[], 
       folgasGeradas: new Set([...ctx.folgasGeradas, ...r.folgas.map((f) => `${f.funcionarioId}|${f.data}`)]),
       mesesGerados: new Set([...ctx.mesesGerados, chaveMesDaSemana(r.semanas[0])]),
     };
-    semanas += r.semanas.length;
+    // Semana com feriado fechado fica fora da média: ela puxaria o número pra baixo.
+    const normais = r.semanas.filter((s) => !diasDaSemana(s).some((d) => feriadoDaData(paraISO(d), feriados)?.tratamento === 'fechado'));
+    semanas += normais.length;
     meses.push(`${String(r.mes0 + 1).padStart(2, '0')}/${r.ano}`);
     const datas = r.semanas.flatMap(diasDaSemana);
     for (const f of equipe) {
       const dias = datas.map((d) => diaDoFuncionario(f, d, ctx));
-      horas.set(f.id, (horas.get(f.id) ?? 0) + dias.reduce((s, d) => s + d.horas, 0));
+      horas.set(f.id, (horas.get(f.id) ?? 0) + normais.flatMap(diasDaSemana).reduce((s, d) => s + diaDoFuncionario(f, d, ctx).horas, 0));
       sabados.get(f.id)?.push(datas.filter((d, i) => d.getDay() === 6 && dias[i].status === 'folga' && ctx.folgasGeradas.has(`${f.id}|${paraISO(d)}`)).length);
     }
   }
   const media = (f: Funcionario) => horas.get(f.id)! / semanas;
   const grupo = (nome: string, minimo: number, doGrupo: (f: Funcionario) => boolean) => ({ nome, minimo, pessoas: equipe.filter(doGrupo).length, membros: livres.filter(doGrupo) });
+  const soSabado = (dias: number[] | undefined) => dias?.length === 1 && dias[0] === 6;
   const grupos = [...setores.map((s) => grupo(s.nome, s.minimo, (f) => f.setorId === s.id)), grupo('Sem setor', 0, (f) => !setores.some((s) => s.id === f.setorId))];
   return {
     setores: grupos
@@ -77,6 +83,7 @@ export function simularEquipe(p: EscalaParametros, funcionarios: Funcionario[], 
         nome: g.nome,
         minimo: g.minimo,
         pessoas: g.pessoas,
+        sabadoFixo: soSabado(setores.find((s) => s.nome === g.nome)?.diasFolga),
         sabadosNoMes: faixa(g.membros.flatMap((f) => sabados.get(f.id)!)),
         sabadosNoPeriodo: faixa(g.membros.map((f) => sabados.get(f.id)!.reduce((a, b) => a + b, 0))),
         mesesSemSabado: podeFolgar(setores.find((s) => s.nome === g.nome)?.diasFolga, 6) ? meses.filter((_, i) => g.membros.some((f) => sabados.get(f.id)![i] === 0)) : [],

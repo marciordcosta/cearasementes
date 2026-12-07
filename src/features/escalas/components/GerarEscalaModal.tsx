@@ -113,7 +113,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
     setResultado(null);
     limparAjustes();
   }
-  /** Dias com mais gente escolhidos em cada setor. */
+  /** Dias com menos gente escolhidos em cada setor. */
   const [reforco, setReforco] = useState<Reforco>(new Map());
   const equipe = open ? dividirEquipe(semanasDoMes(ano, mes1 - 1), ativos, setores, ctx, reforco) : [];
   const faltaEscolher = equipe.some((s) => s.escolhidos.length < s.quantos);

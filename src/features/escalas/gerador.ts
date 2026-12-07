@@ -14,7 +14,7 @@ const PESO_FORA_DO_SETOR = 1_000_000;
 
 export const podeFolgar = (diasFolga: number[] | undefined, dia: number) => !diasFolga?.length || diasFolga.includes(dia);
 
-/** Por setor, os dias da semana (0 = domingo) em que o administrador quer ficar com mais gente quando a divisão não é exata. */
+/** Por setor, os dias da semana (0 = domingo) em que o administrador quer ficar com menos gente quando a divisão não é exata. */
 export type Reforco = Map<string, number[]>;
 
 /** O que o sorteio precisa saber de uma semana: dias abertos, já cumpridos e quem conta em cada um. */
@@ -54,11 +54,11 @@ function lerSemana(segunda: Date, ctx: ContextoEscala, congeladoAte: string | nu
   return { datas, isos, aberto, semFolga, fixo, cumprido, fora, disponivel, compensatoria, folgaFixa, presente, folgasDevidas };
 }
 
-/** Reparte as folgas do setor deixando os dias o mais iguais possível; o que sobra fica nos dias de reforço. */
+/** Reparte as folgas do setor deixando os dias o mais iguais possível; a folga que sobra vai pros dias escolhidos. */
 function equilibrar(s: ReturnType<typeof lerSemana>, membros: Funcionario[], reforco: number[], diasFolga: number[] | undefined): number[] {
   const alvo = s.datas.map((_, i) => membros.filter((f) => s.presente(f, i)).length);
-  // Sem escolha (ou faltando), vale a ordem a partir da segunda.
-  const preferencia = (i: number) => ORDEM_DIAS.indexOf(s.datas[i].getDay()) + (reforco.includes(s.datas[i].getDay()) ? 0 : 7);
+  // Sem escolha (ou faltando), a folga que sobra vai pro fim da semana.
+  const preferencia = (i: number) => ORDEM_DIAS.indexOf(s.datas[i].getDay()) + (reforco.includes(s.datas[i].getDay()) ? 7 : 0);
   let folgas = membros.filter((f) => !f.folgaTravada).reduce((t, f) => t + s.folgasDevidas(f), 0);
   for (; folgas > 0; folgas--) {
     const dias = s.datas.map((_, i) => i).filter((i) => s.aberto[i] && !s.semFolga[i] && !s.fixo[i] && alvo[i] > 0);
@@ -166,8 +166,8 @@ export function historicoAnterior(ano: number, mes0: number, ctx: ContextoEscala
  * quantidade parecida. Cada um deve ter pelo menos uma folga no sábado por mês; quando o setor não comporta
  * sábados iguais pra todos, quem teve menos até aqui tem a vez.
  * A folga só cai nos dias marcados no setor (pedido aprovado e quantidade pedida pelo administrador valem sobre isso).
- * Critério principal: cada setor com a mesma quantidade de gente em todos os dias (quando a divisão não é exata, a
- * sobra fica nos dias de reforço). O mínimo do setor só gera aviso. Depois: variar o dia da folga de uma semana pra
+ * Critério principal: cada setor com a mesma quantidade de gente em todos os dias (quando a divisão não é exata, o
+ * administrador escolhe os dias que ficam com menos). O mínimo do setor só gera aviso. Depois: variar o dia da folga de uma semana pra
  * outra, folgas coladas, e equilibrar as horas do mês entre todos.
  * Faz várias tentativas aleatórias e fica com a de menor custo.
  */

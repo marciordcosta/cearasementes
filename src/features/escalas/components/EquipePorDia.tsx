@@ -20,7 +20,10 @@ export function EquipePorDia({ setores, onEscolher }: EquipePorDiaProps) {
   if (setores.length === 0) return null;
   return (
     <div data-equipe className="space-y-2">
-      <p className="text-sm font-bold text-[var(--color-text)]">Equipe por dia</p>
+      <p className="text-sm font-bold text-[var(--color-text)]">
+        Equipe por dia
+        {setores.some((s) => s.quantos > 0) && <span className="text-xs font-normal text-[var(--color-text-soft)]"> · marque o dia que fica com menos gente</span>}
+      </p>
       <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
         {setores.map((s) => {
           const faltam = s.quantos - s.escolhidos.length;
@@ -48,7 +51,7 @@ export function EquipePorDia({ setores, onEscolher }: EquipePorDiaProps) {
                       disabled={s.quantos === 0}
                       onClick={() => alternar(d.dia)}
                       title={abaixo ? `Abaixo do mínimo (${s.setor.minimo})` : undefined}
-                      className={`w-14 rounded-md border py-1 text-center ${marcado ? 'border-good bg-good text-white' : 'border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-text)]'} ${s.quantos === 0 ? 'cursor-default' : 'hover:border-good'}`}
+                      className={`w-14 rounded-md border py-1 text-center ${marcado ? 'border-warn bg-warn text-white' : 'border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-text)]'} ${s.quantos === 0 ? 'cursor-default' : 'hover:border-warn'}`}
                     >
                       <span className="block text-[11px] font-semibold">{NOMES_DIA_CURTO[d.dia]}</span>
                       <span className={`num block text-sm font-bold ${abaixo ? 'rounded bg-bad-soft text-bad' : ''}`}>{d.pessoas}</span>
