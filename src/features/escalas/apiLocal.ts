@@ -7,7 +7,7 @@ import * as banco from './apiBanco';
 import type { ExcecaoInput, FuncionarioInput, PontoInput, SolicitacaoInput } from './apiBanco';
 import { PARAMETROS_PADRAO } from './calculations';
 import { dadosDeExemplo } from './exemplo';
-import type { Adiantamento, Afastamento, Anexo, Quitacao, EscalaParametros, Excecao, FeriadoSalvo, Funcionario, Intervalo, Justificativa, Registro, RegistroPonto, Salario, Setor, Solicitacao, StatusSolicitacao, TipoAfastamento, TratamentoFeriado } from './types';
+import type { Adiantamento, Afastamento, Anexo, Quitacao, EscalaParametros, Excecao, FeriadoSalvo, Funcionario, Intervalo, Justificativa, Registro, RegistroPonto, Salario, Setor, Solicitacao, StatusSolicitacao, TipoAfastamento } from './types';
 
 export interface Rascunho {
   parametros: EscalaParametros;
@@ -192,10 +192,10 @@ export const apagarSetor = (id: string) =>
   });
 
 export const fetchFeriadosSalvos = async () => (await ler()).feriados;
-export const salvarFeriado = (i: { data: string; nome: string; tratamento: TratamentoFeriado; local: boolean }) =>
+export const salvarFeriado = (i: banco.FeriadoInput) =>
   alterar((r) => {
     const atual = r.feriados.find((f) => f.data === i.data);
-    r.feriados = [...r.feriados.filter((f) => f !== atual), { ...i, id: atual?.id ?? novoId() }];
+    r.feriados = [...r.feriados.filter((f) => f !== atual), { ...atual, ...i, id: atual?.id ?? novoId() }];
   });
 export const apagarFeriado = (id: string) => alterar((r) => void (r.feriados = r.feriados.filter((f) => f.id !== id)));
 

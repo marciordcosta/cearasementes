@@ -2,7 +2,7 @@
  * Controle de horas: compara o horário lançado pelo administrador com o previsto na escala.
  * É apoio gerencial — não é registro eletrônico de ponto nem folha de pagamento.
  */
-import { deISO, diaDoFuncionario, empresaFechada, formatarHoras, horarioDoFuncionario, horasLiquidas, minutosDe, paraISO, pausaDoDia, segundaDaSemana, somarDias } from './calculations';
+import { horarioNaData, deISO, diaDoFuncionario, empresaFechada, formatarHoras, horasLiquidas, minutosDe, paraISO, segundaDaSemana, somarDias } from './calculations';
 import { feriadoDaData } from './feriados';
 import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario, RegistroPonto, Solicitacao } from './types';
 
@@ -100,19 +100,19 @@ export function apurarDia(f: Funcionario, data: string, ctx: ContextoEscala): Ap
 
 /** O dia isolado: o horário lançado contra o previsto. */
 function apurarJornada(f: Funcionario, data: string, ctx: ContextoEscala): Apuracao {
-  const p = ctx.parametros;
   const d = deISO(data);
   const dia = diaDoFuncionario(f, d, ctx);
   const registro = ctx.pontos.get(`${f.id}|${data}`) ?? null;
   const emDobro = feriadoEm100(data, ctx);
-  const adicionalCheio = d.getDay() === 0 || emDobro || feriadoDaData(data, ctx.feriados)?.tratamento === 'fechado';
+  const feriado = feriadoDaData(data, ctx.feriados);
+  const adicionalCheio = d.getDay() === 0 || emDobro || (feriado?.tratamento === 'fechado' && !feriado.coletiva);
   // Escala criada em dia fechado não é jornada prevista: tudo o que for lançado nela é hora extra.
   const fechada = empresaFechada(d, ctx);
   const base: Apuracao = { dia, registro, previstas: fechada || dia.extra || emDobro ? 0 : dia.horas, trabalhadas: null, extra: 0, debito: 0, abonado: 0, tolerado: 0, adicionalCheio, semana: 0 };
 
   if (dia.status === 'falta') {
-    const h = horarioDoFuncionario(f, p, d.getDay());
-    const previstas = horasLiquidas(h.inicio, h.fim, pausaDoDia(f, p, d.getDay()));
+    const h = horarioNaData(f, ctx, d);
+    const previstas = horasLiquidas(h.inicio, h.fim, h.pausa);
     const perdidas = f.calculaPonto ? previstas : 0;
     return { ...base, previstas, trabalhadas: 0, debito: registro?.abonado ? 0 : perdidas, abonado: registro?.abonado ? perdidas : 0 };
   }
@@ -125,7 +125,7 @@ function apurarJornada(f: Funcionario, data: string, ctx: ContextoEscala): Apura
   if (!f.calculaPonto) return { ...base, trabalhadas };
 
   const prevista = dia.trabalha && !fechada && !dia.extra && !emDobro;
-  const pausaPrevista = pausaDoDia(f, p, d.getDay());
+  const pausaPrevista = horarioNaData(f, ctx, d).pausa;
   if (prevista && dentroDaTolerancia(registro, dia, pausaPrevista)) return { ...base, trabalhadas, tolerado: horasEmAtraso(registro, dia, pausaPrevista) };
   // O atraso e o que passou do horário aparecem cada um no seu lado; a diferença entre eles é o saldo do dia.
   const diferenca = trabalhadas - (prevista ? dia.horas : 0);

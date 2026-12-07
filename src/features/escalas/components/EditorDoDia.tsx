@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowLeftRight, CalendarDays, Check, CirclePlus, RotateCcw, Stethoscope, Undo2, UserX } from 'lucide-react';
 import type { PontoInput } from '../api';
-import { deISO, formatarHoras, horarioDoFuncionario, paraISO, pausaDoDia } from '../calculations';
+import { horarioNaData, deISO, formatarHoras, paraISO } from '../calculations';
 import { minimoDoIntervalo, situacaoDoIntervalo } from '../intervalo';
 import { apurarDia, formatarSaldo, type Apuracao } from '../ponto';
 import { PREFIXO_SUBSTITUICAO } from '../solicitacoes';
@@ -91,13 +91,12 @@ function Resultado({ a, calcula }: { a: Apuracao; calcula: boolean }) {
 function useHorarioRealizado(props: EditorDoDiaProps) {
   const { funcionario, dia, ctx } = props;
   const salvo = ctx.pontos.get(`${funcionario.id}|${dia.data}`);
-  const diaSemana = deISO(dia.data).getDay();
-  const padrao = horarioDoFuncionario(funcionario, ctx.parametros, diaSemana);
+  const padrao = horarioNaData(funcionario, ctx, deISO(dia.data));
   const falta = dia.status === 'falta';
   // Dia sem jornada (folga, fechado) começa em branco: salvar só uma observação não pode lançar um dia inteiro de extra.
   const [entrada, setEntrada] = useState(salvo ? (salvo.entrada ?? '') : dia.trabalha ? (dia.inicio ?? padrao.inicio) : '');
   const [saida, setSaida] = useState(salvo ? (salvo.saida ?? '') : dia.trabalha ? (dia.fim ?? padrao.fim) : '');
-  const [pausa, setPausa] = useState(salvo?.pausaMinutos ?? pausaDoDia(funcionario, ctx.parametros, diaSemana));
+  const [pausa, setPausa] = useState(salvo?.pausaMinutos ?? padrao.pausa);
   const [saidas, setSaidas] = useState<SaidaAvulsa[]>(salvo?.saidas ?? []);
   const [abonado, setAbonado] = useState(salvo?.abonado ?? false);
   const [observacao, setObservacao] = useState(salvo?.observacao ?? '');
@@ -119,7 +118,7 @@ function useHorarioRealizado(props: EditorDoDiaProps) {
   const saidaInvalida = saidas.some((s) => !s.inicio || !s.fim || s.fim <= s.inicio);
   const cronometro = situacaoDoIntervalo(funcionario, dia.data, ctx);
   // Dia com intervalo não aceita menos que o mínimo.
-  const minimo = minimoDoIntervalo(pausaDoDia(funcionario, ctx.parametros, diaSemana), ctx);
+  const minimo = minimoDoIntervalo(padrao.pausa, ctx);
   const marcado = Math.floor(cronometro.usadoSeg / 60);
   const pausaCurta = !falta && pausa < minimo;
   const noturno = !!entrada && !!saida && (entrada < '05:00' || saida > '22:00' || saida < entrada);

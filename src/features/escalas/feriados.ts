@@ -63,6 +63,7 @@ export function feriadosNacionais(ano: number): Base[] {
 /** Feriado de uma data (nacional/facultativo calculado, ou cadastrado), já com o tratamento escolhido. */
 export function feriadoDaData(data: string, salvos: FeriadoSalvo[]): FeriadoDoMes | null {
   const salvo = salvos.find((s) => s.data === data);
+  const horario = { coletiva: salvo?.coletiva, horarioInicio: salvo?.horarioInicio, horarioFim: salvo?.horarioFim, pausaMinutos: salvo?.pausaMinutos };
   const base = feriadosNacionais(Number(data.slice(0, 4))).find((b) => b.data === data);
   if (!salvo && !base) return null;
   if (base) {
@@ -72,9 +73,10 @@ export function feriadoDaData(data: string, salvos: FeriadoSalvo[]): FeriadoDoMe
       origem: base.origem,
       tratamento: salvo ? salvo.tratamento : base.origem === 'nacional' ? 'fechado' : 'trabalha',
       idSalvo: salvo?.id ?? null,
+      ...horario,
     };
   }
-  return { data, nome: salvo!.nome, origem: 'local', tratamento: salvo!.tratamento, idSalvo: salvo!.id };
+  return { data, nome: salvo!.nome, origem: 'local', tratamento: salvo!.tratamento, idSalvo: salvo!.id, ...horario };
 }
 
 /** Todos os feriados de um mês (mes0 = 0 a 11), nacionais + locais, em ordem de data. */

@@ -4,3 +4,9 @@ alter table escala_setores add column if not exists dias_folga int[] not null de
 alter table escala_setores add column if not exists horario_inicio text;
 alter table escala_setores add column if not exists horario_fim text;
 alter table escala_setores add column if not exists calcula_ponto boolean not null default true;
+-- Horário próprio de um feriado trabalhado.
+alter table escala_feriados add column if not exists horario_inicio text;
+alter table escala_feriados add column if not exists horario_fim text;
+alter table escala_feriados add column if not exists pausa_minutos int;
+-- Folga coletiva marcada na agenda de feriados.
+alter table escala_feriados add column if not exists coletiva boolean not null default false;

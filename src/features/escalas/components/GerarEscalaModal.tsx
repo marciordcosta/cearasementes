@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { ExcecaoInput } from '../api';
-import { diaDoFuncionario, formatarHoras, horarioDoFuncionario, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, pausaDoDia, segundaDaSemana } from '../calculations';
+import { horarioNaData, deISO, diaDoFuncionario, formatarHoras, horarioDoFuncionario, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, pausaDoDia, segundaDaSemana } from '../calculations';
 import { bloqueioDeSorteio, formatarDataCurta, gerarEscalaMes, historicoAnterior, mesIniciado, semanasDoMes, type Metas, type Reforco, type ResultadoGeracao } from '../gerador';
 import { dividirEquipe } from '../reforco';
 import { feriadoDaData } from '../feriados';
@@ -52,7 +52,7 @@ function mesSugerido(mesesGerados: Set<string>): string {
 
 /** Horário de um dia ainda na prévia. Folga não se cria aqui: ela só muda de dia pelo "Mudar". */
 function AjusteNaPrevia({ funcionario, dia, ctx, onSalvar, onVoltarSemana, onFechar }: { funcionario: Funcionario; dia: DiaEscala; ctx: ContextoEscala; onSalvar: (a: ExcecaoInput) => void; onVoltarSemana: (() => void) | null; onFechar: () => void }) {
-  const padrao = horarioDoFuncionario(funcionario, ctx.parametros, dia.diaSemana);
+  const padrao = horarioNaData(funcionario, ctx, deISO(dia.data));
   const [inicio, setInicio] = useState(dia.inicio ?? padrao.inicio);
   const [fim, setFim] = useState(dia.fim ?? padrao.fim);
   const personalizado = inicio !== padrao.inicio || fim !== padrao.fim;
@@ -102,13 +102,13 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
   const [decisoes, setDecisoes] = useState<Map<string, FeriadoSalvo>>(new Map());
   const ctx = useMemo(() => ({ ...salvo, feriados: [...salvo.feriados.filter((f) => !decisoes.has(f.data)), ...decisoes.values()] }), [salvo, decisoes]);
   const periodo = semanasDoMes(ano, mes1 - 1).flatMap((s) => Array.from({ length: 7 }, (_, i) => new Date(s.getFullYear(), s.getMonth(), s.getDate() + i)));
-  const feriados = periodo.flatMap((d) => (ctx.parametros.diasSemExpediente.includes(d.getDay()) ? [] : (feriadoDaData(paraISO(d), ctx.feriados) ?? [])));
+  const feriados = periodo.flatMap((d) => (ctx.parametros.diasSemExpediente.includes(d.getDay()) ? [] : (feriadoDaData(paraISO(d), ctx.feriados) ?? []))).filter((f) => !f.coletiva);
   function decidir(f: FeriadoDoMes, folga: boolean) {
     if (ajustes.length > 0 && !window.confirm('Mudar o feriado descarta os ajustes feitos nesta prévia. Continuar?')) return;
     const original = feriadoDaData(f.data, salvo.feriados)!;
     const novas = new Map(decisoes);
     if ((original.tratamento === 'fechado') === folga) novas.delete(f.data);
-    else novas.set(f.data, { id: original.idSalvo ?? `previa-${f.data}`, data: f.data, nome: f.nome, tratamento: folga ? 'fechado' : f.origem === 'facultativo' ? 'trabalha' : 'compensatoria', local: f.origem === 'local' });
+    else novas.set(f.data, { id: original.idSalvo ?? `previa-${f.data}`, data: f.data, nome: f.nome, tratamento: folga ? 'fechado' : f.origem === 'facultativo' ? 'trabalha' : 'compensatoria', local: f.origem === 'local', horarioInicio: original.horarioInicio, horarioFim: original.horarioFim, pausaMinutos: original.pausaMinutos });
     setDecisoes(novas);
     setResultado(null);
     limparAjustes();

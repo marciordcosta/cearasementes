@@ -92,6 +92,14 @@ export interface FeriadoSalvo {
   nome: string;
   tratamento: TratamentoFeriado;
   local: boolean;
+  /** Folga coletiva dada pela empresa (tratamento 'fechado'): é o descanso da semana e não é feriado. */
+  coletiva?: boolean;
+  /** Quando foi marcada: folga sorteada antes disso na semana já aconteceu e continua. */
+  criadoEm?: string;
+  /** Horário só desse dia, pra quando se trabalha no feriado; sem ele vale o horário de sempre. */
+  horarioInicio?: string | null;
+  horarioFim?: string | null;
+  pausaMinutos?: number | null;
 }
 
 export interface FeriadoDoMes {
@@ -101,6 +109,10 @@ export interface FeriadoDoMes {
   tratamento: TratamentoFeriado;
   /** Só existe quando já há uma linha salva no banco (cadastro local ou tratamento alterado). */
   idSalvo: string | null;
+  coletiva?: boolean;
+  horarioInicio?: string | null;
+  horarioFim?: string | null;
+  pausaMinutos?: number | null;
 }
 
 export type TipoAfastamento = 'ferias' | 'atestado' | 'outro';

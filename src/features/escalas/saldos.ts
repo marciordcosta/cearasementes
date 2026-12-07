@@ -1,4 +1,4 @@
-import { chaveMesDaSemana, diaDoFuncionario, empresaFechada, ORDEM_DIAS, paraISO } from './calculations';
+import { chaveMesDaSemana, diaDoFuncionario, empresaFechada, ORDEM_DIAS, paraISO, trocadaPorColetiva } from './calculations';
 import type { ContextoEscala, Funcionario } from './types';
 
 /** Dias da semana (segunda → domingo) em que a empresa abre: os que podem receber folga. */
@@ -19,7 +19,7 @@ export function folgasEscaladas(f: Funcionario, datas: Date[], ctx: ContextoEsca
   const n = [0, 0, 0, 0, 0, 0, 0];
   for (const d of datas) {
     if (!ctx.mesesGerados.has(chaveMesDaSemana(d)) || empresaFechada(d, ctx)) continue;
-    const folgou = f.folgaTravada ? f.folgas.includes(d.getDay()) : ctx.folgasGeradas.has(`${f.id}|${paraISO(d)}`);
+    const folgou = f.folgaTravada ? f.folgas.includes(d.getDay()) : ctx.folgasGeradas.has(`${f.id}|${paraISO(d)}`) && !trocadaPorColetiva(d, ctx);
     if (folgou) n[d.getDay()]++;
   }
   return n;

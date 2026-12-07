@@ -174,6 +174,23 @@ export function pausaDoDia(f: Funcionario, p: EscalaParametros, diaSemana: numbe
   return p.horariosDia[diaSemana]?.pausaMinutos ?? p.pausaMinutos;
 }
 
+/** Folga coletiva na semana: ela é o descanso, então a folga sorteada de lá vira dia de trabalho. */
+export function trocadaPorColetiva(data: Date, ctx: ContextoEscala): boolean {
+  const segunda = segundaDaSemana(data);
+  const de = paraISO(segunda);
+  const ate = paraISO(somarDias(segunda, 6));
+  const dia = paraISO(data);
+  return ctx.feriados.some((f) => f.coletiva && f.data >= de && f.data <= ate && dia >= (f.criadoEm ? paraISO(new Date(f.criadoEm)) : ''));
+}
+
+/** Horário e intervalo previstos na data: o do feriado (quando tem um próprio), senão o de sempre. */
+export function horarioNaData(f: Funcionario, ctx: ContextoEscala, data: Date): { inicio: string; fim: string; pausa: number } {
+  const feriado = feriadoDaData(paraISO(data), ctx.feriados);
+  if (feriado?.horarioInicio && feriado.horarioFim) return { inicio: feriado.horarioInicio, fim: feriado.horarioFim, pausa: feriado.pausaMinutos ?? 0 };
+  const dia = data.getDay();
+  return { ...horarioDoFuncionario(f, ctx.parametros, dia), pausa: pausaDoDia(f, ctx.parametros, dia) };
+}
+
 /** A empresa não abre nesse dia (dia sem expediente ou feriado fechado); só trabalha quem o administrador escalar. */
 export function empresaFechada(data: Date, ctx: ContextoEscala): boolean {
   return ctx.parametros.diasSemExpediente.includes(data.getDay()) || feriadoDaData(paraISO(data), ctx.feriados)?.tratamento === 'fechado';
@@ -216,12 +233,12 @@ export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala
       if (f.folgas.includes(diaSemana)) return semTrabalho('folga');
     } else if (!ctx.mesesGerados.has(chaveMesDaSemana(data))) {
       return semTrabalho('sem_escala');
-    } else if (ctx.folgasGeradas.has(`${f.id}|${iso}`)) {
+    } else if (ctx.folgasGeradas.has(`${f.id}|${iso}`) && !trocadaPorColetiva(data, ctx)) {
       return semTrabalho('folga');
     }
   }
 
-  const padrao = horarioDoFuncionario(f, p, diaSemana);
+  const padrao = horarioNaData(f, ctx, data);
   const inicio = excecao?.horarioInicio ?? padrao.inicio;
   const fim = excecao?.horarioFim ?? padrao.fim;
   return {
@@ -230,7 +247,7 @@ export function diaDoFuncionario(f: Funcionario, data: Date, ctx: ContextoEscala
     trabalha: true,
     inicio,
     fim,
-    horas: horasLiquidas(inicio, fim, pausaDoDia(f, p, diaSemana)),
+    horas: horasLiquidas(inicio, fim, padrao.pausa),
     extra: excecao?.tipo === 'extra',
   };
 }

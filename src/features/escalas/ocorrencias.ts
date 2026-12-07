@@ -1,7 +1,7 @@
 /** O que compõe as horas de um dia, e o que veio dos meses anteriores no saldo. */
 import { acertoDoMes, horasDoSaldo, temSaldo } from './acerto';
 import { parcelasDoFuncionario } from './adiantamento';
-import { paraISO, pausaDoDia } from './calculations';
+import { deISO, horarioNaData, paraISO } from './calculations';
 import { apurarDia, folgasDoBanco, perdeDsr, type Apuracao } from './ponto';
 import type { ContextoEscala, Funcionario, Quitacao, Solicitacao } from './types';
 
@@ -10,7 +10,7 @@ export function ocorrencias(f: Funcionario, a: Apuracao, ctx: ContextoEscala) {
   const { dia, registro: r } = a;
   if (!r?.entrada || !r.saida || !dia.inicio || !dia.fim) return [];
   const min = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
-  const pausa = pausaDoDia(f, ctx.parametros, dia.diaSemana);
+  const pausa = horarioNaData(f, ctx, deISO(dia.data)).pausa;
   return [
     { texto: `${dia.inicio} às ${r.entrada}`, rotulo: 'Atraso na entrada', minutos: min(r.entrada) - min(dia.inicio) },
     { texto: `${r.saida} às ${dia.fim}`, rotulo: 'Saída antecipada', minutos: min(dia.fim) - min(r.saida) },

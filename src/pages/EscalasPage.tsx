@@ -804,6 +804,7 @@ export function EscalasPage() {
           {abaConfig === 'calendario' && (
             <FeriadosPanel
               salvos={feriados}
+              parametros={parametros}
               onSalvar={(input) => executar(() => salvarFeriado(input), 'Falha ao salvar o feriado.', `Definiu o feriado ${input.nome} (${dataCurta(input.data)}): ${input.tratamento}`)}
               onApagar={(id) => executar(() => apagarFeriado(id), 'Falha ao excluir o feriado.', 'Excluiu um feriado')}
             />

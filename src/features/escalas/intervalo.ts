@@ -3,7 +3,7 @@
  * lança o tempo do intervalo no horário do dia. Passado o tempo ele fica negativo como aviso; esquecido aberto,
  * encerra sozinho no fim do expediente.
  */
-import { deISO, diaDoFuncionario, pausaDoDia } from './calculations';
+import { horarioNaData, deISO, diaDoFuncionario } from './calculations';
 import type { ContextoEscala, Funcionario, Intervalo } from './types';
 
 /** Depois disso o período não pode mais ser cancelado, só parado. */
@@ -30,14 +30,14 @@ export interface SituacaoIntervalo {
  * O intervalo lançado difere do padrão do dia, ou seja, o administrador mexeu.
  * Só nesse caso quem não administra vê o intervalo.
  */
-export const intervaloAlterado = (f: Funcionario, data: string, pausaMinutos: number, ctx: ContextoEscala) => pausaMinutos !== pausaDoDia(f, ctx.parametros, deISO(data).getDay());
+export const intervaloAlterado = (f: Funcionario, data: string, pausaMinutos: number, ctx: ContextoEscala) => pausaMinutos !== horarioNaData(f, ctx, deISO(data)).pausa;
 
 /** Mínimo de intervalo: antes disso não dá pra parar o cronômetro, nem lançar menos no horário do dia. */
 export const minimoDoIntervalo = (limiteMin: number, ctx: ContextoEscala) => Math.min(ctx.parametros.intervaloMinimoMinutos, limiteMin);
 
 export function situacaoDoIntervalo(f: Funcionario, data: string, ctx: ContextoEscala, agora = new Date()): SituacaoIntervalo {
   const registro = ctx.intervalos.get(`${f.id}|${data}`) ?? null;
-  const limiteMin = pausaDoDia(f, ctx.parametros, deISO(data).getDay());
+  const limiteMin = horarioNaData(f, ctx, deISO(data)).pausa;
   const fimDoExpediente = Date.parse(`${data}T${diaDoFuncionario(f, deISO(data), ctx).fim ?? '23:59'}:00`);
   let marcado = 0;
   let rodando = false;

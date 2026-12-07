@@ -490,7 +490,7 @@ export interface Database {
         Relationships: [];
       };
       escala_feriados: {
-        Row: { id: string; data: string; nome: string; tratamento: 'fechado' | 'trabalha' | 'compensatoria'; local: boolean; criado_em: string };
+        Row: { id: string; data: string; nome: string; tratamento: 'fechado' | 'trabalha' | 'compensatoria'; local: boolean; horario_inicio: string | null; horario_fim: string | null; pausa_minutos: number | null; coletiva: boolean; criado_em: string };
         Insert: Partial<Database['public']['Tables']['escala_feriados']['Row']> & { data: string; nome: string };
         Update: Partial<Database['public']['Tables']['escala_feriados']['Row']>;
         Relationships: [];

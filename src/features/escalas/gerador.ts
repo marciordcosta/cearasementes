@@ -1,4 +1,4 @@
-import { horasDaEscala, deISO, diaDoFuncionario, diasDaSemana, horarioDoFuncionario, horasLiquidas, pausaDoDia, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, somarDias, semanasDoMes } from './calculations';
+import { horarioNaData, horasDaEscala, deISO, diaDoFuncionario, diasDaSemana, horasLiquidas, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, somarDias, semanasDoMes } from './calculations';
 import { feriadoDaData } from './feriados';
 import type { ContextoEscala, Funcionario, Setor } from './types';
 
@@ -189,7 +189,6 @@ export function gerarEscalaMes(ano: number, mes0: number, funcionarios: Funciona
 }
 
 function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: Map<string, Setor>, ctx: ContextoEscala, congeladoAte: string | null, anterior: Map<string, HistoricoFolgas>, metas: Metas, reforco: Reforco): Tentativa {
-  const p = ctx.parametros;
   const folgas: FolgaGerada[] = [];
   const avisos: string[] = [];
   let custo = 0;
@@ -249,8 +248,8 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
       const usoF = uso.get(f.id)!;
       const horasDia = datas.map((d, i) => {
         if (fixo[i]) return horasDaEscala(cumprido(f, i));
-        const h = horarioDoFuncionario(f, p, d.getDay());
-        return horasLiquidas(h.inicio, h.fim, pausaDoDia(f, p, d.getDay()));
+        const h = horarioNaData(f, ctx, d);
+        return horasLiquidas(h.inicio, h.fim, h.pausa);
       });
       const base = folgaDoDia(f);
       const temSabado = aberto[SABADO] && !semFolga[SABADO] && disp[SABADO] && podeFolgar(setor?.diasFolga, 6);
@@ -328,8 +327,8 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
         const folgouGerada = dias?.has(d.getDay()) && !off[i];
         if (fixo[i]) total += horasDaEscala(cumprido(f, i));
         else if (!off[i] && !folgouGerada) {
-          const h = horarioDoFuncionario(f, p, d.getDay());
-          total += horasLiquidas(h.inicio, h.fim, pausaDoDia(f, p, d.getDay()));
+          const h = horarioNaData(f, ctx, d);
+          total += horasLiquidas(h.inicio, h.fim, h.pausa);
         }
       });
       horas.set(f.id, (horas.get(f.id) ?? 0) + total);

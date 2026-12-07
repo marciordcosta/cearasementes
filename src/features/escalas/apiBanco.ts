@@ -2,7 +2,7 @@ import { fetchAllRows } from '@/lib/fetchAll';
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/types/database';
 import { PARAMETROS_PADRAO } from './calculations';
-import type { Adiantamento, Afastamento, Anexo, Quitacao, EscalaParametros, Excecao, FeriadoSalvo, Funcionario, Intervalo, Justificativa, Registro, RegistroPonto, Salario, Setor, Solicitacao, StatusSolicitacao, TipoAfastamento, TratamentoFeriado } from './types';
+import type { Adiantamento, Afastamento, Anexo, Quitacao, EscalaParametros, Excecao, FeriadoSalvo, Funcionario, Intervalo, Justificativa, Registro, RegistroPonto, Salario, Setor, Solicitacao, StatusSolicitacao, TipoAfastamento } from './types';
 
 type ParametrosRow = Database['public']['Tables']['escala_parametros']['Row'];
 type FuncionarioRow = Database['public']['Tables']['escala_funcionarios']['Row'];
@@ -214,11 +214,15 @@ export async function apagarSetor(id: string): Promise<void> {
 
 export async function fetchFeriadosSalvos(): Promise<FeriadoSalvo[]> {
   const rows = await fetchAllRows<FeriadoRow>((from, to) => supabase.from('escala_feriados').select('*').order('data').range(from, to));
-  return rows.map((r) => ({ id: r.id, data: r.data, nome: r.nome, tratamento: r.tratamento, local: r.local }));
+  return rows.map((r) => ({ id: r.id, data: r.data, nome: r.nome, tratamento: r.tratamento, local: r.local, coletiva: r.coletiva ?? false, criadoEm: r.criado_em, horarioInicio: r.horario_inicio ?? null, horarioFim: r.horario_fim ?? null, pausaMinutos: r.pausa_minutos ?? null }));
 }
 
-export async function salvarFeriado(input: { data: string; nome: string; tratamento: TratamentoFeriado; local: boolean }): Promise<void> {
-  const { error } = await supabase.from('escala_feriados').upsert(input, { onConflict: 'data' });
+export type FeriadoInput = Omit<FeriadoSalvo, 'id'>;
+
+export async function salvarFeriado({ horarioInicio, horarioFim, pausaMinutos, criadoEm, ...input }: FeriadoInput): Promise<void> {
+  // Campo não informado fica como está no banco.
+  const horario = { ...(horarioInicio !== undefined && { horario_inicio: horarioInicio }), ...(horarioFim !== undefined && { horario_fim: horarioFim }), ...(pausaMinutos !== undefined && { pausa_minutos: pausaMinutos }), ...(criadoEm !== undefined && { criado_em: criadoEm }) };
+  const { error } = await supabase.from('escala_feriados').upsert({ ...input, ...horario }, { onConflict: 'data' });
   if (error) throw error;
 }
 
