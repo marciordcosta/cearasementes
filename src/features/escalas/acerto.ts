@@ -92,13 +92,17 @@ export function acertoDoMes(f: Funcionario, mes: string, ctx: ContextoEscala, so
  * pelo banco ou quitação, pra uma folga marcada lá na frente já aparecer descontada.
  */
 export function bancoDeHoras(f: Funcionario, data: string, ctx: ContextoEscala, solicitacoes: Solicitacao[], quitacoes: Quitacao[]) {
+  return horasDoSaldo(acertoDoMes(f, mesDoBanco(f, data, solicitacoes, quitacoes), ctx, solicitacoes, quitacoes).depois);
+}
+
+/** Até que mês o saldo do banco é apurado: o da data, o de hoje ou o do último lançamento, o que for mais à frente. */
+export function mesDoBanco(f: Funcionario, data: string, solicitacoes: Solicitacao[], quitacoes: Quitacao[]) {
   const meses = [
     data,
     ...solicitacoes.filter((s) => s.funcionarioId === f.id && s.status === 'aprovada' && s.horas !== null).map((s) => s.dataA),
     ...quitacoes.filter((q) => q.funcionarioId === f.id).map((q) => q.mes),
   ];
-  const ate = meses.reduce((maior, d) => (d.slice(0, 7) > maior ? d.slice(0, 7) : maior), paraISO(new Date()).slice(0, 7));
-  return horasDoSaldo(acertoDoMes(f, ate, ctx, solicitacoes, quitacoes).depois);
+  return meses.reduce((maior, d) => (d.slice(0, 7) > maior ? d.slice(0, 7) : maior), paraISO(new Date()).slice(0, 7));
 }
 
 /** Prazo pra compensar o banco de horas por acordo individual (CLT art. 59 §5º). */

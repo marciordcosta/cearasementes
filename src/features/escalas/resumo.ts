@@ -1,5 +1,5 @@
 /** Resumo completo do mês de um funcionário: a mesma estrutura vai pra janela e pro PDF. */
-import { acertoDoMes, horasDoSaldo, precos, temSaldo, type Acerto } from './acerto';
+import { acertoDoMes, horasDoSaldo, mesDoBanco, precos, temSaldo, type Acerto } from './acerto';
 import { parcelasDoFuncionario } from './adiantamento';
 import { formatarHoras } from './calculations';
 import { marcacoes, movimentosAnteriores, sobras } from './ocorrencias';
@@ -86,6 +86,14 @@ function extratoDoMes(f: Funcionario, mes: string, ctx: ContextoEscala, solicita
     itens: itens.length ? itens : [{ texto: 'Nada lançado no mês.' }],
     totais: f.calculaPonto ? [{ texto: 'Saldo de horas', valor: emHoras(saldo), tom: doSinal(saldo) }] : undefined,
   };
+}
+
+/** Os lançamentos que formam o saldo de horas mostrado na janela do dia. */
+export function origemDoSaldo(f: Funcionario, data: string, ctx: ContextoEscala, solicitacoes: Solicitacao[], quitacoes: Quitacao[]): Item[] {
+  const mes = mesDoBanco(f, data, solicitacoes, quitacoes);
+  const { itens } = extratoDoMes(f, mes, ctx, solicitacoes, quitacoes, acertoDoMes(f, mes, ctx, solicitacoes, quitacoes));
+  // Falta (em diárias), o que foi abonado e o que não tem tempo não mexem nas horas.
+  return itens.filter((i) => i.valor && !i.riscado && !i.valor.includes('diária'));
 }
 
 /** `salario` nulo = sem valores em dinheiro (quem não administra, ou salário não cadastrado). */
