@@ -33,6 +33,8 @@ export function EscalaDia({ funcionarios, setores, ctx, data, admin, pendentes, 
       {agruparPorSetor(funcionarios, setores).map(({ setor, membros }) => {
         const linhas = membros.map((f) => ({ f, dia: diaDoFuncionario(f, data, ctx) })).sort((a, b) => Number(b.dia.trabalha) - Number(a.dia.trabalha));
         const n = linhas.filter((l) => l.dia.trabalha).length;
+        // O espaço do cronômetro só alarga no setor que tem intervalo rodando, pra sobrar lugar pros nomes.
+        const rodando = membros.some((f) => (meuId === undefined || meuId === f.id) && ctx.intervalos.get(`${f.id}|${hoje}`)?.periodos.some((p) => !p.fim));
         return (
           <Card key={setor?.id ?? 'sem-setor'} className="p-0">
             <div data-cabecalho-setor className="flex items-center justify-between rounded-t-[11px] bg-[var(--color-navy)] px-3 py-2 text-white">
@@ -80,7 +82,7 @@ export function EscalaDia({ funcionarios, setores, ctx, data, admin, pendentes, 
                   </button>
                   {dia.data === hoje && (
                     // O espaço fica reservado em todas as linhas, pra as etiquetas alinharem.
-                    <span data-vaga className="flex w-40 shrink-0 justify-end pr-2">
+                    <span data-vaga className={`flex shrink-0 justify-end pr-2 ${rodando ? 'w-36' : 'w-10'}`}>
                       {(meuId === undefined || meuId === f.id) && <IntervaloIcones funcionario={f} admin={admin} ctx={ctx} onSalvar={onSalvarIntervalo} />}
                     </span>
                   )}
