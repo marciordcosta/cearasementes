@@ -177,7 +177,7 @@ function useHorarioRealizado(props: EditorDoDiaProps) {
           Abonar {falta ? 'a falta' : 'atraso/saída'} (não desconta)
         </label>
       )}
-      <input value={observacao} onChange={(e) => setObservacao(e.target.value)} placeholder="Observação do administrador (opcional)" className={campoClasse} />
+      <input value={observacao} onChange={(e) => setObservacao(e.target.value)} placeholder={abonado ? 'Motivo do abono (obrigatório)' : 'Observação do administrador (opcional)'} className={`${campoClasse} ${abonado && !observacao.trim() ? '!border-bad' : ''}`} />
       {!falta && (dia.trabalha || entrada || saida) && <Resultado a={previa} calcula={funcionario.calculaPonto} />}
       {props.banco}
       {/* Linha sempre reservada: os avisos aparecem e somem sem a janela pular. */}
@@ -190,7 +190,7 @@ function useHorarioRealizado(props: EditorDoDiaProps) {
   );
 
   const mudou = !!disponivel && campos_ !== original;
-  return { horarios, detalhes, salvo, ponto: mudou ? input : null, invalido: mudou && (saidaInvalida || (!falta && (dia.trabalha ? !entrada : !entrada !== !saida))) };
+  return { horarios, detalhes, salvo, ponto: mudou ? input : null, invalido: mudou && ((abonado && !observacao.trim()) || saidaInvalida || (!falta && (dia.trabalha ? !entrada : !entrada !== !saida))) };
 }
 
 /** Parte do administrador na janela do dia: horário realizado e os botões do rodapé. */

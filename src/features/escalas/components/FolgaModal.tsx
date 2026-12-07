@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { deISO, diaDoFuncionario, paraISO } from '../calculations';
+import { deISO, diaDoFuncionario, paraISO, segundaDaSemana } from '../calculations';
 import { ajustesDaSubstituicao, dataCurta, impacto, simular } from '../solicitacoes';
 import type { ContextoEscala, DiaEscala, Funcionario, Solicitacao } from '../types';
 import { CalendarioDoMes, diasDoMes } from './CalendarioDoMes';
@@ -43,8 +43,8 @@ export function FolgaModal({ alvo, funcionarios, ctx, pendentes, solicitacoes, n
   const eraFalta = dia.status === 'falta';
   const disponivel = (d: Date, iso: string) => {
     const x = diaDoFuncionario(funcionario, d, ctx);
-    // Falta só se cobre com folga que ainda vem: uma passada já foi aproveitada.
-    if (eraFalta && iso < paraISO(new Date())) return false;
+    // Falta só se cobre com folga da mesma semana que ainda vem: uma passada já foi aproveitada.
+    if (eraFalta && (iso < paraISO(new Date()) || paraISO(segundaDaSemana(d)) !== paraISO(segundaDaSemana(base)))) return false;
     return (mudando ? x.trabalha : x.status === 'folga' && !x.compensatoria) && !pendentes.has(`${funcionario.id}|${iso}`);
   };
   const doSetor = funcionario.setorId === null ? [] : funcionarios.filter((f) => f.ativo && f.setorId === funcionario.setorId);
@@ -127,7 +127,7 @@ export function FolgaModal({ alvo, funcionarios, ctx, pendentes, solicitacoes, n
         <AvisoPendentes pedidos={aguardando} nomeDe={nomeDe} onResolver={onResolver} />
         <p className="rounded-md border border-[var(--color-line)] p-2 text-xs text-[var(--color-text)]">
           {semOpcao ? (
-            mudando ? 'Não há dia de trabalho neste mês pra receber a folga.' : eraFalta ? 'Não há folga de hoje em diante neste mês pra substituir.' : 'Não há folga neste mês pra substituir.'
+            mudando ? 'Não há dia de trabalho neste mês pra receber a folga.' : eraFalta ? 'Não há folga de hoje em diante na semana da falta.' : 'Não há folga neste mês pra substituir.'
           ) : escolhida ? (
             <>
               Como fica: <strong>{funcionario.nome}</strong> folga {dataCurta(novaFolga)} e trabalha {dataCurta(vaiTrabalhar)}.

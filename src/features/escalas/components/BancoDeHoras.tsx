@@ -83,7 +83,7 @@ interface DescontarProps extends Dados {
   onClose: () => void;
 }
 
-/** Confirma a folga descontada do banco: o saldo que sobra (ou falta) continua, ou é zerado. */
+/** Confirma a folga descontada do banco. O que sobra a favor continua; o que ficar devendo pode ser perdoado. */
 export function DescontarDoBancoModal({ funcionario, dia, ctx, solicitacoes, quitacoes, onConfirmar, onClose }: DescontarProps) {
   const [ciente, setCiente] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -112,13 +112,13 @@ export function DescontarDoBancoModal({ funcionario, dia, ctx, solicitacoes, qui
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
-          {zero(fica) ? (
+          {zero(fica) || fica > 0 ? (
             <Button variant="primary" disabled={parado} onClick={manter}>
               Dar a folga
             </Button>
           ) : (
             <>
-              {/* Zerar: sai do banco exatamente o que há nele, a favor ou contra. */}
+              {/* Zerar: sai do banco só o que há nele e a dívida é perdoada. Saldo a favor nunca se apaga. */}
               <Button variant="danger" disabled={parado} onClick={() => confirmar(saldo, MOTIVO_BANCO_ZERADO)}>
                 Não, zerar
               </Button>
@@ -148,7 +148,7 @@ export function DescontarDoBancoModal({ funcionario, dia, ctx, solicitacoes, qui
             <span className={cor(fica)}>{escrever(fica)}</span>
           </p>
         </div>
-        {!zero(fica) && (
+        {!zero(fica) && fica < 0 && (
           <p className="font-semibold">
             Deseja manter o saldo de <span className={cor(fica)}>{escrever(fica)}</span>?
           </p>
