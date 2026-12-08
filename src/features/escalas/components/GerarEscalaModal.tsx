@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, useEffect } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { ExcecaoInput } from '../api';
@@ -9,6 +9,7 @@ import { feriadoDaData } from '../feriados';
 import { FeriadosDaGeracao } from './FeriadosDaGeracao';
 import { EquipePorDia } from './EquipePorDia';
 import { conferirPrevia, montarPrevia } from '../previa';
+import { guardarPrevia, lerPrevia } from '../previaSalva';
 import { diasComFolga, folgasPorDia } from '../saldos';
 import { impacto, avisoDeSenior, niveisDoDia } from '../solicitacoes';
 import { agruparPorSetor } from '../compartilhar';
@@ -123,6 +124,23 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
   const equipe = open ? dividirEquipe(semanasDoMes(ano, mes1 - 1), ativos, setores, ctx, reforco) : [];
   const faltaEscolher = equipe.some((s) => s.escolhidos.length < s.quantos);
 
+  /** Mês cuja prévia guardada já está na tela: só depois disso o que está na tela é gravado. */
+  const [carregado, setCarregado] = useState('');
+  useEffect(() => {
+    if (!open || carregado === mes) return;
+    const salva = lerPrevia(mes);
+    setResultado(salva?.resultado ?? null);
+    setAjustes(salva?.ajustes ?? []);
+    setMarcadas(salva?.marcadas ?? new Map());
+    setMetas(salva?.metas ?? new Map());
+    setReforco(salva?.reforco ?? new Map());
+    setDecisoes(salva?.decisoes ?? new Map());
+    setCarregado(mes);
+  }, [open, mes, carregado]);
+  useEffect(() => {
+    if (carregado === mes) guardarPrevia(mes, { resultado, ajustes, marcadas, metas, reforco, decisoes });
+  }, [mes, carregado, resultado, ajustes, marcadas, metas, reforco, decisoes]);
+
   function limparAjustes() {
     setAjustes([]);
     setSelecionado(null);
@@ -226,6 +244,8 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
       await onAplicar({ ...resultado, folgas: previa.folgas }, previa.excecoes, [...decisoes.values()]);
       setDecisoes(new Map());
       setResultado(null);
+      setReforco(new Map());
+      setMetas(new Map());
       limparAjustes();
     } finally {
       setSalvando(false);
@@ -362,7 +382,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
           <>
             <p data-resumo className={`rounded-md border p-2.5 text-xs font-semibold ${erros.length ? 'border-warn/40 bg-warn-soft text-warn' : 'border-good/30 bg-good-soft text-good'}`}>
               {erros.length ? `${erros.length} advertência(s). Ajuste os dias ou sorteie de novo.` : '✓ Sem advertências.'}
-              <span className="font-normal"> Clique numa folga pra mudar de dia; nada vale antes de gerar a escala.</span>
+              <span className="font-normal"> Clique numa folga pra mudar de dia; nada vale antes de gerar a escala (a prévia fica salva neste computador).</span>
               {ajustes.length > 0 && <span className="font-normal"> {ajustes.length} ajuste(s) nesta prévia.</span>}
             </p>
 
