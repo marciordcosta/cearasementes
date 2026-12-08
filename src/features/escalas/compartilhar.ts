@@ -112,7 +112,8 @@ function marcaNoMes(d: DiaEscala): { letra: string; fundo: string | null; cor: s
 /** O mês no formato da tela: uma linha por pessoa, semanas separadas por uma linha grossa. */
 function desenharMes(ano: number, mes0: number, funcionarios: Funcionario[], setores: Setor[], ctx: ContextoEscala): HTMLCanvasElement {
   const semanas = semanasNaGrade(ano, mes0);
-  const pessoas = agruparPorSetor(funcionarios, setores).flatMap((g) => g.membros);
+  const grupos = agruparPorSetor(funcionarios, setores);
+  const pessoas = grupos.flatMap((g) => g.membros);
   const [nomeW, diaW, linhaH, topo, margem] = [190, 30, 30, 106, 24];
   const semanaW = diaW * 7;
   const largura = margem * 2 + nomeW + semanaW * semanas.length;
@@ -153,6 +154,12 @@ function desenharMes(ano: number, mes0: number, funcionarios: Funcionario[], set
   });
 
   semanas.forEach((_, s) => caixa(margem + nomeW + semanaW * s - 1, 54, 3, base - 54, '#8c9bb2'));
+  // Linha grossa entre um setor e outro, como na tela.
+  let ate = 0;
+  for (const g of grupos.slice(0, -1)) {
+    ate += g.membros.length;
+    caixa(margem, topo + linhaH * ate - 2, largura - margem * 2, 3, '#8c9bb2');
+  }
   caixa(margem, base + 14, 14, 14, '#2563eb', 3);
   texto('folga', margem + 20, base + 25, '#67718a', '12px Arial');
   texto('X falta   ·   At atestado   ·   Fé férias   ·   – feriado', margem + 68, base + 25, '#67718a', '12px Arial');
