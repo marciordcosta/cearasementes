@@ -1,4 +1,4 @@
-import { Bell, BellOff } from 'lucide-react';
+import { Bell, BellOff, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAlertaDeIntervalo, useSomDoIntervalo } from '@/features/escalas/alertaIntervalo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -841,13 +841,13 @@ export function EscalasPage() {
           <Button className="!bg-[var(--color-surface)]" onClick={() => setRef(new Date())}>Hoje</Button>
           {/* As setas abraçam o período; a largura mínima evita que a da direita fique pulando. */}
           <div className="flex items-center gap-1">
-            <Button className="!bg-[var(--color-surface)]" onClick={() => navegar(-1)} title="Anterior">
-              ‹
-            </Button>
+            <button type="button" onClick={() => navegar(-1)} title="Anterior" aria-label="Anterior" className="cursor-pointer rounded-md p-1 text-[var(--color-text-soft)] hover:text-[var(--color-text)]">
+              <ChevronLeft size={24} />
+            </button>
             <p className="num min-w-[12rem] text-center text-base font-bold text-[var(--color-text)] first-letter:uppercase">{rotuloPeriodo(visao, ref)}</p>
-            <Button className="!bg-[var(--color-surface)]" onClick={() => navegar(1)} title="Próximo">
-              ›
-            </Button>
+            <button type="button" onClick={() => navegar(1)} title="Próximo" aria-label="Próximo" className="cursor-pointer rounded-md p-1 text-[var(--color-text-soft)] hover:text-[var(--color-text)]">
+              <ChevronRight size={24} />
+            </button>
           </div>
           <div className={`ml-auto flex flex-wrap items-center gap-2 ${usuario ? 'hidden' : ''}`}>
             {escolhido && (
