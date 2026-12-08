@@ -159,6 +159,7 @@ export const inserirFuncionario = async (input: FuncionarioInput, ordem: number)
   return id;
 };
 export const atualizarFuncionario = (id: string, input: FuncionarioInput) => alterar((r) => void (r.funcionarios = r.funcionarios.map((f) => (f.id === id ? { ...f, ...input } : f))));
+export const alternarBancoDoFuncionario = (id: string, calcula: boolean) => alterar((r) => void (r.funcionarios = r.funcionarios.map((f) => (f.id === id ? { ...f, calculaPonto: calcula } : f))));
 export const alternarFuncionarioAtivo = (id: string, ativo: boolean) => alterar((r) => void (r.funcionarios = r.funcionarios.map((f) => (f.id === id ? { ...f, ativo } : f))));
 export const apagarFuncionario = (id: string) =>
   alterar((r) => {

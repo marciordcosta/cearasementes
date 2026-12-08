@@ -156,6 +156,11 @@ export async function atualizarFuncionario(id: string, input: FuncionarioInput):
   if (error) throw error;
 }
 
+export async function alternarBancoDoFuncionario(id: string, calcula: boolean): Promise<void> {
+  const { error } = await supabase.from('escala_funcionarios').update({ calcula_ponto: calcula }).eq('id', id);
+  if (error) throw error;
+}
+
 export async function alternarFuncionarioAtivo(id: string, ativo: boolean): Promise<void> {
   const { error } = await supabase.from('escala_funcionarios').update({ ativo }).eq('id', id);
   if (error) throw error;

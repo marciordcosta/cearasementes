@@ -19,6 +19,7 @@ export const salvarEscalaParametros = escolher('salvarEscalaParametros');
 export const fetchFuncionarios = escolher('fetchFuncionarios');
 export const inserirFuncionario = escolher('inserirFuncionario');
 export const atualizarFuncionario = escolher('atualizarFuncionario');
+export const alternarBancoDoFuncionario = escolher('alternarBancoDoFuncionario');
 export const alternarFuncionarioAtivo = escolher('alternarFuncionarioAtivo');
 export const apagarFuncionario = escolher('apagarFuncionario');
 export const fetchExcecoes = escolher('fetchExcecoes');

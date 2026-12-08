@@ -10,11 +10,12 @@ interface FuncionariosTableProps {
   afastamentos: Afastamento[];
   onFerias: (f: Funcionario) => void;
   onToggleAtivo: (id: string, ativo: boolean) => void;
+  onToggleBanco: (id: string, calcula: boolean) => void;
   onEditar: (f: Funcionario) => void;
   onApagar: (f: Funcionario) => void;
 }
 
-export function FuncionariosTable({ funcionarios, parametros, setores, afastamentos, onFerias, onToggleAtivo, onEditar, onApagar }: FuncionariosTableProps) {
+export function FuncionariosTable({ funcionarios, parametros, setores, afastamentos, onFerias, onToggleAtivo, onToggleBanco, onEditar, onApagar }: FuncionariosTableProps) {
   const hoje = paraISO(new Date());
   /** Férias em andamento ou a próxima marcada. */
   const proximas = (id: string) => afastamentos.filter((a) => a.funcionarioId === id && a.tipo === 'ferias' && a.dataFim >= hoje).sort((a, b) => a.dataInicio.localeCompare(b.dataInicio))[0];
@@ -31,6 +32,7 @@ export function FuncionariosTable({ funcionarios, parametros, setores, afastamen
             <th className="px-4 py-2.5 font-medium">Folgas</th>
             <th className="px-4 py-2.5 font-medium">Horário</th>
             <th className="px-4 py-2.5 text-center font-medium">Férias</th>
+            <th className="px-4 py-2.5 text-center font-medium">Banco de horas</th>
             <th className="px-4 py-2.5 text-center font-medium">Ativo</th>
             <th className="px-4 py-2.5" />
           </tr>
@@ -63,6 +65,12 @@ export function FuncionariosTable({ funcionarios, parametros, setores, afastamen
                 </button>
               </td>
               <td className="px-4 py-2 text-center">
+                {(() => {
+                  const setorSemBanco = setores.find((x) => x.id === f.setorId)?.calculaPonto === false;
+                  return <input type="checkbox" aria-label={`${f.nome} calcula banco de horas`} title={setorSemBanco ? 'O setor não calcula banco de horas' : undefined} disabled={setorSemBanco} checked={f.calculaPonto} onChange={(e) => onToggleBanco(f.id, e.target.checked)} className="accent-[var(--color-navy)] disabled:cursor-not-allowed" />;
+                })()}
+              </td>
+              <td className="px-4 py-2 text-center">
                 <input type="checkbox" checked={f.ativo} onChange={(e) => onToggleAtivo(f.id, e.target.checked)} className="accent-[var(--color-navy)]" />
               </td>
               <td className="whitespace-nowrap px-4 py-2 text-right">
@@ -77,7 +85,7 @@ export function FuncionariosTable({ funcionarios, parametros, setores, afastamen
           ))}
           {funcionarios.length === 0 && (
             <tr>
-              <td colSpan={9} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
+              <td colSpan={10} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
                 Nenhum funcionário cadastrado ainda.
               </td>
             </tr>

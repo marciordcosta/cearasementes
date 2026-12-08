@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { TabToggle } from '@/components/ui/TabToggle';
 import {
+  alternarBancoDoFuncionario,
   alternarFuncionarioAtivo,
   apagarAfastamento,
   apagarAnexo,
@@ -1003,6 +1004,7 @@ export function EscalasPage() {
                 afastamentos={afastamentos}
                 onFerias={(f) => setAfastando({ funcionario: f, tipo: 'ferias' })}
                 onToggleAtivo={(id, ativo) => executar(() => alternarFuncionarioAtivo(id, ativo), 'Falha ao atualizar funcionário.', `${ativo ? 'Ativou' : 'Desativou'} ${nomeDe(id)}`)}
+                onToggleBanco={(id, calcula) => executar(() => alternarBancoDoFuncionario(id, calcula), 'Falha ao atualizar funcionário.', `${calcula ? 'Ligou' : 'Desligou'} o banco de horas de ${nomeDe(id)}`)}
                 onEditar={setFuncionarioEditando}
                 onApagar={setFuncionarioParaApagar}
               />
