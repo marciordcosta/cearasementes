@@ -100,7 +100,7 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
               </tr>
               {contagem && fimDoSetor && (
                 <tr data-contagem>
-                  <td className={`sticky left-0 z-10 whitespace-nowrap px-3 py-1 ${rodape}`}>{contagem.nome(f.setorId)}</td>
+                  <td className={`sticky left-0 z-10 whitespace-nowrap px-3 py-1 ${rodape} !text-[var(--color-text-soft)]`}>{contagem.nome(f.setorId)}</td>
                   {semanas.map((semana) => (
                     <Fragment key={paraISO(semana[0])}>
                       {semana.map((d, j) => {
