@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { NOMES_DIA_CURTO } from '../calculations';
 import type { Reforco } from '../gerador';
@@ -20,8 +20,18 @@ function tom(pessoas: number, dias: { pessoas: number }[]) {
 export function EquipePorDia({ setores, reforco, onMudar }: EquipePorDiaProps) {
   /** Dia aberto para edição (`setorId|dia`). */
   const [aberto, setAberto] = useState('');
+  // Clicar fora do cartão aberto esconde as setas.
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => {
+      if (!(e.target as Element).closest(`[data-cartao="${aberto}"]`)) setAberto('');
+    };
+    document.addEventListener('mousedown', fora);
+    return () => document.removeEventListener('mousedown', fora);
+  }, [aberto]);
   if (setores.length === 0) return null;
-  const seta = 'flex h-5 w-full items-center justify-center rounded hover:bg-black/10 disabled:opacity-25';
+  // As setas flutuam acima e abaixo do cartão, sem mudar o tamanho de nada.
+  const seta = 'absolute left-1/2 z-10 flex h-6 w-9 -translate-x-1/2 items-center justify-center rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-text)] shadow-md hover:border-[var(--color-accent)] disabled:text-[var(--color-text-soft)]/40 disabled:hover:border-[var(--color-line)]';
   return (
     <div data-equipe className="space-y-2">
       <p className="text-sm font-bold text-[var(--color-text)]">
@@ -48,15 +58,15 @@ export function EquipePorDia({ setores, reforco, onMudar }: EquipePorDiaProps) {
                 const botaoDeSeta = (passo: 1 | -1) => {
                   const novo = mudarQuantidade(s, d.dia, passo, reforco);
                   return (
-                    <button type="button" aria-label={passo > 0 ? 'Mais um' : 'Menos um'} disabled={!novo} onClick={() => novo && onMudar(s.setor.id, novo)} className={seta}>
+                    <button type="button" aria-label={passo > 0 ? 'Mais um' : 'Menos um'} disabled={!novo} onClick={() => novo && onMudar(s.setor.id, novo)} className={`${seta} ${passo > 0 ? '-top-7' : '-bottom-7'}`}>
                       {passo > 0 ? <ChevronUp size={16} strokeWidth={3} /> : <ChevronDown size={16} strokeWidth={3} />}
                     </button>
                   );
                 };
                 return (
-                  <div key={d.dia} data-dia={d.dia} style={style} className={`w-14 rounded-md border text-center ${editando ? 'border-[var(--color-accent)] ring-2 ring-[var(--color-accent)]' : 'border-[var(--color-line)]'} ${claro ? 'text-[var(--color-text)]' : 'text-white'}`}>
+                  <div key={d.dia} data-dia={d.dia} data-cartao={chave} className="relative">
                     {editando && botaoDeSeta(1)}
-                    <button type="button" aria-expanded={editando} onClick={() => setAberto(editando ? '' : chave)} className="block w-full py-1">
+                    <button type="button" aria-expanded={editando} onClick={() => setAberto(editando ? '' : chave)} style={style} className={`block w-14 rounded-md border py-1 text-center ${editando ? 'border-[var(--color-accent)] ring-2 ring-[var(--color-accent)]' : 'border-[var(--color-line)]'} ${claro ? 'text-[var(--color-text)]' : 'text-white'}`}>
                       <span className="block text-[11px] font-semibold">{NOMES_DIA_CURTO[d.dia]}</span>
                       <span className="num block text-sm font-bold">{d.pessoas}</span>
                     </button>
