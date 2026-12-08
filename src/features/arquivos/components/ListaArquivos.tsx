@@ -139,9 +139,10 @@ export function ListaArquivos({ arquivos, produtos, busca, onChangeBusca, onApag
           </div>
         )}
       </div>
-      <div className="overflow-x-auto" ref={tabelaRef}>
+      {/* A grade rola por dentro, com a altura da tela: a barra lateral fica sempre à vista. */}
+      <div className="max-h-[calc(100vh-13rem)] overflow-auto" ref={tabelaRef}>
         <table className="w-full text-[13px]">
-          <thead>
+          <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-[var(--color-page)] [&_th]:shadow-[0_1px_0_var(--color-line)]">
             <tr className="border-b border-[var(--color-line)] bg-[var(--color-page)] text-left text-[var(--color-text-soft)]">
               {modoSelecao && (
                 <th className="w-10 px-4 py-1.5">
