@@ -2,7 +2,7 @@
  * Controle de horas: compara o horário lançado pelo administrador com o previsto na escala.
  * É apoio gerencial — não é registro eletrônico de ponto nem folha de pagamento.
  */
-import { horarioNaData, deISO, diaDoFuncionario, empresaFechada, formatarHoras, horasLiquidas, minutosDe, paraISO, segundaDaSemana, semanasDoMes, somarDias } from './calculations';
+import { horarioNaData, horasPrevistas, semanaNaMedia, deISO, diaDoFuncionario, empresaFechada, formatarHoras, horasLiquidas, minutosDe, paraISO, segundaDaSemana, semanasDoMes, somarDias } from './calculations';
 import { feriadoDaData } from './feriados';
 import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario, RegistroPonto, Solicitacao } from './types';
 
@@ -69,8 +69,7 @@ function horasEmAtraso(r: RegistroPonto, dia: DiaEscala, pausaPrevista: number):
 
 /** Horas do dia que entram na soma do limite: dia extra, dia fechado e feriado a 100% já são pagos à parte. */
 function horasNoLimite(f: Funcionario, d: Date, ctx: ContextoEscala): number {
-  const dia = diaDoFuncionario(f, d, ctx);
-  return dia.trabalha && !dia.extra && !empresaFechada(d, ctx) && !feriadoEm100(paraISO(d), ctx) ? dia.horas : 0;
+  return empresaFechada(d, ctx) || feriadoEm100(paraISO(d), ctx) ? 0 : horasPrevistas(f, d, ctx);
 }
 
 const sobrasDoMes = new WeakMap<ContextoEscala, WeakMap<Funcionario, Map<string, Map<string, number>>>>();
@@ -90,8 +89,8 @@ function excedenteDoMes(f: Funcionario, data: string, ctx: ContextoEscala): numb
     porMes.set(mes, (dias = new Map()));
     const d = deISO(data);
     const semanas = semanasDoMes(d.getFullYear(), d.getMonth())
-      .map((segunda) => Array.from({ length: 7 }, (_, i) => somarDias(segunda, i)))
-      .filter((semana) => semana.some((x) => !['sem_escala', 'fechado', 'feriado'].includes(diaDoFuncionario(f, x, ctx).status)));
+      .filter((segunda) => semanaNaMedia(f, segunda, ctx))
+      .map((segunda) => Array.from({ length: 7 }, (_, i) => somarDias(segunda, i)));
     const todos = semanas.flat();
     let sobra = todos.reduce((s, x) => s + horasNoLimite(f, x, ctx), 0) - ctx.parametros.horasSemanais * semanas.length;
     for (let i = todos.length - 1; i >= 0 && sobra > 0.001; i--) {
@@ -115,6 +114,7 @@ function excedenteDaSemana(f: Funcionario, data: string, ctx: ContextoEscala): n
   if (!ctx.parametros.bancoSemanal) return excedenteDoMes(f, data, ctx);
   const horasDe = (d: Date) => horasNoLimite(f, d, ctx);
   const hoje = deISO(data);
+  if (!semanaNaMedia(f, segundaDaSemana(hoje), ctx)) return 0;
   const doDia = horasDe(hoje);
   if (doDia === 0) return 0;
   let antes = 0;

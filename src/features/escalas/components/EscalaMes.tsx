@@ -1,6 +1,6 @@
 import { MarcaAdiantamento } from './Adiantamentos';
 import { ArrowLeftRight } from 'lucide-react';
-import { diaDoFuncionario, formatarHoras, paraISO, segundaDaSemana, somarDias, diasDaSemana, horasDaEscala } from '../calculations';
+import { diaDoFuncionario, formatarHoras, paraISO, segundaDaSemana, somarDias, mediaDaEscala } from '../calculations';
 import { semanasDoMes } from '../gerador';
 import { agruparPorSetor, rotuloDoDia } from '../compartilhar';
 import type { ContextoEscala, DiaEscala, Funcionario, Setor, Solicitacao } from '../types';
@@ -95,11 +95,8 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
 
   /** Mesma conta da prévia: as semanas da escala do mês (as da quinta nele), só as que já têm escala. */
   const mediaSemanal = (f: Funcionario) => {
-    const semanasDaEscala = semanasDoMes(ano, mes0)
-      .map((s) => diasDaSemana(s).map((d) => diaDoFuncionario(f, d, ctx)))
-      .filter((dias) => dias.some((d) => d.status !== 'sem_escala' && d.status !== 'fechado' && d.status !== 'feriado'));
-    if (!semanasDaEscala.length) return '—';
-    const media = semanasDaEscala.flat().reduce((s, d) => s + horasDaEscala(d), 0) / semanasDaEscala.length;
+    const media = mediaDaEscala(f, semanasDoMes(ano, mes0), ctx);
+    if (media === null) return '—';
     return <span className={media > ctx.parametros.horasSemanais + 0.001 ? 'text-bad' : ''}>{formatarHoras(media)}</span>;
   };
 

@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState, useEffect } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { ExcecaoInput } from '../api';
-import { horarioNaData, deISO, diaDoFuncionario, formatarHoras, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, segundaDaSemana, horasDaEscala } from '../calculations';
+import { horarioNaData, deISO, diaDoFuncionario, formatarHoras, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO, segundaDaSemana, mediaDaEscala } from '../calculations';
 import { bloqueioDeSorteio, formatarDataCurta, gerarEscalaMes, historicoAnterior, mesIniciado, semanasDoMes, type Metas, type Reforco, type ResultadoGeracao } from '../gerador';
 import { dividirEquipe } from '../reforco';
 import { feriadoDaData } from '../feriados';
@@ -547,7 +547,8 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
               colunas={[{
                 titulo: 'Média semanal',
                 valor: (f) => {
-                  const media = datas.reduce((s, d) => s + horasDaEscala(diaDoFuncionario(f, d, ctxPrevia)), 0) / resultado.semanas.length;
+                  const media = mediaDaEscala(f, resultado.semanas, ctxPrevia);
+                  if (media === null) return '—';
                   return <span className={media > ctx.parametros.horasSemanais + 0.001 ? 'text-bad' : ''}>{formatarHoras(media)}</span>;
                 },
               }]}

@@ -93,6 +93,27 @@ export function semanasDoMes(ano: number, mes0: number): Date[] {
 /** Horas que contam pra jornada da escala: o dia extra é pago ou compensado à parte. */
 export const horasDaEscala = (d: DiaEscala) => (d.extra ? 0 : d.horas);
 
+/** Horas que a escala previa pro dia, sem olhar falta, atestado e folga pelo banco: esses são contados por fora. */
+export function horasPrevistas(f: Funcionario, data: Date, ctx: ContextoEscala): number {
+  const dia = diaDoFuncionario(f, data, { ...ctx, afastamentos: [], folgasCompensatorias: new Set() });
+  if (dia.status !== 'falta') return horasDaEscala(dia);
+  const h = horarioNaData(f, ctx, data);
+  return horasLiquidas(h.inicio, h.fim, h.pausa);
+}
+
+/** Semana que entra na média: tem escala e não pega férias (nelas o sorteio não dá a folga normal) nem é toda de afastamento. */
+export function semanaNaMedia(f: Funcionario, segunda: Date, ctx: ContextoEscala): boolean {
+  const dias = diasDaSemana(segunda).map((d) => diaDoFuncionario(f, d, ctx));
+  return !dias.some((d) => d.afastamento === 'ferias') && dias.some((d) => !['sem_escala', 'fechado', 'feriado', 'afastamento'].includes(d.status));
+}
+
+/** Média semanal da escala nas semanas dadas; null = nenhuma entra. */
+export function mediaDaEscala(f: Funcionario, segundas: Date[], ctx: ContextoEscala): number | null {
+  const semanas = segundas.filter((s) => semanaNaMedia(f, s, ctx));
+  if (!semanas.length) return null;
+  return semanas.flatMap(diasDaSemana).reduce((s, d) => s + horasPrevistas(f, d, ctx), 0) / semanas.length;
+}
+
 export interface JornadaSimulada {
   /** Dias em que a empresa abre, com o horário e as horas líquidas de cada um. */
   dias: { dia: number; inicio: string; fim: string; pausa: number; horas: number }[];
@@ -307,7 +328,7 @@ export function resumirSemana(f: Funcionario, segunda: Date, ctx: ContextoEscala
 
   const extras = trabalhados.filter((d) => d.extra).length;
   // Com o banco semanal, o que a escala passa do limite em cada semana acumula. No mensal só a média do mês conta. O dia extra é à parte.
-  const daEscala = trabalhados.reduce((s, d) => s + horasDaEscala(d), 0);
+  const daEscala = semanaNaMedia(f, segunda, ctx) ? diasDaSemana(segunda).reduce((s, d) => s + horasPrevistas(f, d, ctx), 0) : 0;
   if (p.bancoSemanal && daEscala > p.horasSemanais + 0.001) {
     const passa = formatarHoras(daEscala - p.horasSemanais);
     alertas.push({ tipo: 'aviso', texto: `${formatarHoras(daEscala)} na semana — ${passa} acima de ${formatarHoras(p.horasSemanais)}${f.calculaPonto ? ', vai pro banco de horas' : ''}.` });
