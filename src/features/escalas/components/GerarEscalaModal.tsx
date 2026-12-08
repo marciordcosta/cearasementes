@@ -435,10 +435,8 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                               <td className="whitespace-nowrap px-3 py-1.5 font-semibold">{f.nome}</td>
                               {diasComFolga(ctx).map((d) => (
                                 <td key={d} className="whitespace-nowrap px-1 py-1 text-center" title={`${(antes?.[d] ?? 0) + atual[d]} nos 12 meses anteriores + este`}>
-                                  {f.folgaTravada ? (
-                                    atual[d] || '–'
-                                  ) : equipeCompleta(f, d) ? (
-                                    <input type="number" disabled aria-label={`${f.nome} ${NOMES_DIA_CURTO[d]}`} title="Equipe completa nesse dia" value={atual[d]} className={CAMPO_FIXO} />
+                                  {f.folgaTravada || equipeCompleta(f, d) ? (
+                                    <input type="number" disabled aria-label={`${f.nome} ${NOMES_DIA_CURTO[d]}`} title={f.folgaTravada ? 'Folga fixa' : 'Equipe completa nesse dia'} value={atual[d]} className={CAMPO_FIXO} />
                                   ) : (
                                     <input
                                       type="number"
