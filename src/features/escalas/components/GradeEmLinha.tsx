@@ -55,7 +55,7 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
               </Fragment>
             ))}
             {colunas.map((c) => (
-              <th key={c.titulo} className={`px-3 py-2 text-right font-medium ${TOPO} ${DIVISA}`}>{c.titulo}</th>
+              <th key={c.titulo} className={`px-3 py-2 text-left font-medium ${TOPO} ${DIVISA}`}>{c.titulo}</th>
             ))}
           </tr>
         </thead>
@@ -83,7 +83,7 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
                   </Fragment>
                 ))}
                 {colunas.map((c) => (
-                  <td key={c.titulo} className={`num whitespace-nowrap px-3 py-1 text-right font-semibold text-[var(--color-text)] ${celula} ${DIVISA}`}>{c.valor(f)}</td>
+                  <td key={c.titulo} className={`num whitespace-nowrap px-3 py-1 text-left font-semibold text-[var(--color-text)] ${celula} ${DIVISA}`}>{c.valor(f)}</td>
                 ))}
               </tr>
               {contagem && fimDoSetor && (
