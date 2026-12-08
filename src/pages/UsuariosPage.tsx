@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { KeyRound, Lock, LockOpen, Pencil, Trash2, type LucideIcon } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -158,6 +159,15 @@ function SenhaModal({ usuario, onClose, onPronto }: { usuario: UsuarioSistema; o
   );
 }
 
+/** Botão só com ícone; o nome aparece ao passar o mouse. */
+function Acao({ titulo, Icone, onClick, perigo }: { titulo: string; Icone: LucideIcon; onClick: () => void; perigo?: boolean }) {
+  return (
+    <button type="button" title={titulo} aria-label={titulo} onClick={onClick} className={`flex h-9 w-9 items-center justify-center rounded-md text-[var(--color-text-soft)] transition ${perigo ? 'hover:bg-bad-soft hover:text-bad' : 'hover:bg-[var(--color-line)] hover:text-[var(--color-text)]'}`}>
+      <Icone className="h-4 w-4" strokeWidth={1.75} />
+    </button>
+  );
+}
+
 export function UsuariosPage() {
   const { session } = useAuth();
   const verComo = useVerComo();
@@ -221,27 +231,27 @@ export function UsuariosPage() {
           {usuarios.length === 0 ? (
             <Card className="p-8 text-center text-sm text-[var(--color-text-soft)]">Nenhum usuário criado.</Card>
           ) : (
-            usuarios.map((u) => (
-              <Card key={u.id} className="flex flex-wrap items-center gap-3 p-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-[var(--color-text)]">
-                    {u.usuario}
-                    <span className={`ml-2 rounded px-1.5 py-0.5 text-xs font-semibold ${u.bloqueado ? 'bg-bad-soft text-bad' : 'bg-good-soft text-good'}`}>{u.bloqueado ? 'Bloqueado' : 'Ativo'}</span>
-                  </p>
-                  <p className="text-xs text-[var(--color-text-soft)]">
-                    {nomeDoFuncionario(u.funcionarioId)} · {MODULOS.filter((m) => u.modulos.includes(m.path)).map((m) => m.nome).join(', ')}
-                  </p>
+            <Card className="divide-y divide-[var(--color-line)] p-0">
+              {usuarios.map((u) => (
+                <div key={u.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-[var(--color-text)]">
+                      {u.usuario}
+                      <span className={`ml-2 rounded px-1.5 py-0.5 text-xs font-semibold ${u.bloqueado ? 'bg-bad-soft text-bad' : 'bg-good-soft text-good'}`}>{u.bloqueado ? 'Bloqueado' : 'Ativo'}</span>
+                    </p>
+                    <p className="text-xs text-[var(--color-text-soft)]">
+                      {nomeDoFuncionario(u.funcionarioId)} · {MODULOS.filter((m) => u.modulos.includes(m.path)).map((m) => m.nome).join(', ')}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 gap-0.5">
+                    <Acao titulo="Editar" Icone={Pencil} onClick={() => (setAviso(null), setEditando(u))} />
+                    <Acao titulo="Redefinir senha" Icone={KeyRound} onClick={() => (setAviso(null), setTrocandoSenha(u))} />
+                    <Acao titulo={u.bloqueado ? 'Desbloquear' : 'Bloquear'} Icone={u.bloqueado ? LockOpen : Lock} onClick={() => agir(async () => (rascunho ? salvarUsuario({ ...u, bloqueado: !u.bloqueado }, u.id) : gravarNoBanco('bloquear', { id: u.id, bloqueado: !u.bloqueado })))} />
+                    <Acao titulo="Excluir" Icone={Trash2} perigo onClick={() => setApagando(u)} />
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => (setAviso(null), setEditando(u))}>Editar</Button>
-                  <Button onClick={() => (setAviso(null), setTrocandoSenha(u))}>Redefinir senha</Button>
-                  <Button onClick={() => agir(async () => (rascunho ? salvarUsuario({ ...u, bloqueado: !u.bloqueado }, u.id) : gravarNoBanco('bloquear', { id: u.id, bloqueado: !u.bloqueado })))}>{u.bloqueado ? 'Desbloquear' : 'Bloquear'}</Button>
-                  <Button variant="danger" onClick={() => setApagando(u)}>
-                    Excluir
-                  </Button>
-                </div>
-              </Card>
-            ))
+              ))}
+            </Card>
           )}
         </div>
       )}
