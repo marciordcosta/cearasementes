@@ -107,7 +107,24 @@ function rotuloPeriodo(visao: Visao, ref: Date): string {
   return `${diaMes(segunda)} a ${diaMes(fim)}/${fim.getFullYear()}`;
 }
 
-function Indicador({ rotulo, valor, destaque, onClick }: { rotulo: string; valor: number; destaque?: string; onClick?: () => void }) {
+/** Lugar da escala enquanto os dados chegam, pra tela não pular. */
+function EscalaCarregando() {
+  return (
+    <Card className="overflow-hidden p-0">
+      <div role="status" aria-label="Carregando a escala" className="animate-pulse">
+        <div className="h-14 bg-[var(--color-navy)]/80" />
+        {Array.from({ length: 11 }, (_, i) => (
+          <div key={i} className="flex h-11 items-center gap-6 border-b border-[var(--color-line)] px-4 last:border-b-0">
+            <span className="h-3 w-24 shrink-0 rounded bg-[var(--color-line)]" />
+            <span className="h-6 flex-1 rounded bg-[var(--color-line)]/60" />
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function Indicador({ rotulo, valor, destaque, onClick }: { rotulo: string; valor: number | string; destaque?: string; onClick?: () => void }) {
   return (
     <Card className={`px-4 py-2.5 ${onClick ? 'cursor-pointer hover:ring-2 hover:ring-[var(--color-accent)]' : ''}`} onClick={onClick}>
       <p className={`num text-2xl font-bold leading-tight ${destaque ?? 'text-[var(--color-text)]'}`}>{valor}</p>
@@ -615,6 +632,8 @@ export function EscalasPage() {
   // apontada pro banco real nunca grava sozinha.
   const buscando = useIsFetching({ queryKey: chave });
   const carregado = ['funcionarios', 'parametros', 'excecoes', 'setores', 'feriados', 'afastamentos', 'folgas', 'geracoes', 'solicitacoes'].every((n) => queryClient.getQueryState([...chave, n])?.status === 'success');
+  /** Primeira carga: até chegar tudo que muda o desenho da tela. */
+  const montando = !consultaFuncionarios.error && (consultaFuncionarios.isPending || (buscando > 0 && !(carregado && ['pontos', 'justificativas'].every((n) => queryClient.getQueryState([...chave, n])?.status === 'success'))));
   const tentados = useRef(new Set<string>());
   useEffect(() => {
     if (!admin || !carregado || buscando > 0 || (import.meta.env.DEV && !rascunho)) return;
@@ -791,10 +810,10 @@ export function EscalasPage() {
 
         {admin && (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Indicador rotulo="Trabalhando hoje" valor={hojeDias.filter((d) => d.trabalha).length} destaque="text-good" onClick={() => (setVisao('dia'), setRef(new Date()))} />
-            <Indicador rotulo="De folga hoje" valor={hojeDias.filter((d) => d.status === 'folga').length} />
-            <Indicador rotulo="Faltas e afastados hoje" valor={hojeDias.filter((d) => d.status === 'falta' || d.status === 'afastamento').length} destaque={hojeDias.some((d) => d.status === 'falta') ? 'text-bad' : undefined} />
-            <Indicador rotulo="Trocas aguardando" valor={pedidosPendentes.length} destaque={pedidosPendentes.length ? 'text-warn' : undefined} onClick={() => setPedidosAberto(true)} />
+            <Indicador rotulo="Trabalhando hoje" valor={montando ? '–' : hojeDias.filter((d) => d.trabalha).length} destaque="text-good" onClick={() => (setVisao('dia'), setRef(new Date()))} />
+            <Indicador rotulo="De folga hoje" valor={montando ? '–' : hojeDias.filter((d) => d.status === 'folga').length} />
+            <Indicador rotulo="Faltas e afastados hoje" valor={montando ? '–' : hojeDias.filter((d) => d.status === 'falta' || d.status === 'afastamento').length} destaque={hojeDias.some((d) => d.status === 'falta') ? 'text-bad' : undefined} />
+            <Indicador rotulo="Trocas aguardando" valor={montando ? '–' : pedidosPendentes.length} destaque={pedidosPendentes.length ? 'text-warn' : undefined} onClick={() => setPedidosAberto(true)} />
           </div>
         )}
 
@@ -836,6 +855,10 @@ export function EscalasPage() {
           </div>
         </div>
 
+        {montando ? (
+          <EscalaCarregando />
+        ) : (
+          <>
         <AvisosEquipe funcionarios={visiveis} ctx={ctxVisto} onClicarDia={abrirDia} />
 
         {semSenior.length > 0 && (
@@ -909,6 +932,8 @@ export function EscalasPage() {
           <p className="text-xs text-[var(--color-text-soft)]">
             Regras: {parametros.diasTrabalhoSemana}x{7 - parametros.diasTrabalhoSemana} · até {parametros.horasSemanais}h por semana · {parametros.horarioInicio}–{parametros.horarioFim} · pausa de {parametros.pausaMinutos} min
           </p>
+        )}
+          </>
         )}
       </div>
 
