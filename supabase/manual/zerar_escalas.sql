@@ -17,4 +17,5 @@ delete from escala_afastamentos;
 delete from escala_excecoes;
 delete from escala_folgas;
 delete from escala_geracoes;
+delete from escala_previas;
 commit;
