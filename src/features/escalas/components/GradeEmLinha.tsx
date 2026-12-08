@@ -94,7 +94,7 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
                       {semana.map((d, j) => {
                         const dias = membros.map((x) => contagem.trabalha(x, d));
                         return (
-                          <td key={paraISO(d)} title={contagem.dica?.(membros.filter((x) => contagem.trabalha(x, d)), d) ?? 'Pessoas trabalhando'} className={`num px-0.5 py-1 text-center ${rodape} ${fimDeSemana(d)} ${j === 0 ? DIVISA : ''} ${paraISO(d) === hoje ? COLUNA_DE_HOJE : ''}`}>
+                          <td key={paraISO(d)} title={contagem.dica?.(membros.filter((x) => contagem.trabalha(x, d)), d) ?? 'Pessoas trabalhando'} className={`num px-0.5 py-1 text-center ${rodape} !font-normal ${fimDeSemana(d)} ${j === 0 ? DIVISA : ''} ${paraISO(d) === hoje ? COLUNA_DE_HOJE : ''}`}>
                             <span className={apagado(d) ? 'opacity-40' : ''}>{dias.every((x) => x === null) ? '' : dias.filter(Boolean).length}</span>
                           </td>
                         );
