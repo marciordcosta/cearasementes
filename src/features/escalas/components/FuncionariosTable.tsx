@@ -77,7 +77,7 @@ export function FuncionariosTable({ funcionarios, parametros, setores, afastamen
           ))}
           {funcionarios.length === 0 && (
             <tr>
-              <td colSpan={8} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
+              <td colSpan={9} className="px-4 py-6 text-center text-[var(--color-text-soft)]">
                 Nenhum funcionário cadastrado ainda.
               </td>
             </tr>
