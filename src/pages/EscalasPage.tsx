@@ -838,16 +838,17 @@ export function EscalasPage() {
               { value: 'dia', label: 'Dia' },
             ]}
           />
+          <Button className="!bg-[var(--color-surface)]" onClick={() => setRef(new Date())}>Hoje</Button>
+          {/* As setas abraçam o período; a largura mínima evita que a da direita fique pulando. */}
           <div className="flex items-center gap-1">
             <Button className="!bg-[var(--color-surface)]" onClick={() => navegar(-1)} title="Anterior">
               ‹
             </Button>
-            <Button className="!bg-[var(--color-surface)]" onClick={() => setRef(new Date())}>Hoje</Button>
+            <p className="num min-w-[12rem] text-center text-base font-bold text-[var(--color-text)] first-letter:uppercase">{rotuloPeriodo(visao, ref)}</p>
             <Button className="!bg-[var(--color-surface)]" onClick={() => navegar(1)} title="Próximo">
               ›
             </Button>
           </div>
-          <p className="num text-base font-bold text-[var(--color-text)] first-letter:uppercase">{rotuloPeriodo(visao, ref)}</p>
           <div className={`ml-auto flex flex-wrap items-center gap-2 ${usuario ? 'hidden' : ''}`}>
             {escolhido && (
               <Button variant="primary" onClick={() => (setFiltroFuncionario(''), visaoDaEquipe && setVisao(visaoDaEquipe), setVisaoDaEquipe(null))}>
