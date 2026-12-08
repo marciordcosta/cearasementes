@@ -820,7 +820,7 @@ export function EscalasPage() {
           <p className="num text-base font-bold text-[var(--color-text)] first-letter:uppercase">{rotuloPeriodo(visao, ref)}</p>
           <div className={`ml-auto flex flex-wrap items-center gap-2 ${usuario ? 'hidden' : ''}`}>
             {escolhido && (
-              <Button className="!bg-[var(--color-surface)]" onClick={() => (setFiltroFuncionario(''), visaoDaEquipe && setVisao(visaoDaEquipe), setVisaoDaEquipe(null))}>
+              <Button variant="primary" onClick={() => (setFiltroFuncionario(''), visaoDaEquipe && setVisao(visaoDaEquipe), setVisaoDaEquipe(null))}>
                 ‹ Voltar pra equipe
               </Button>
             )}
