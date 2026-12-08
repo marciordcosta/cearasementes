@@ -433,6 +433,12 @@ export interface Database {
       // ---------------------------------------------------------------
       // Módulo Escalas
       // ---------------------------------------------------------------
+      escala_fechamentos: {
+        Row: { funcionario_id: string; mes: string; dias: Record<string, import('@/features/escalas/ponto').Apuracao>; quem: string; fechado_em: string };
+        Insert: Partial<Database['public']['Tables']['escala_fechamentos']['Row']>;
+        Update: Partial<Database['public']['Tables']['escala_fechamentos']['Row']>;
+        Relationships: [];
+      };
       escala_parametros: {
         Row: {
           id: number;

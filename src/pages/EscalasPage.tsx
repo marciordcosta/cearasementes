@@ -48,6 +48,9 @@ import {
   resolverSolicitacao,
   salvarEscalaParametros,
   salvarExcecao,
+  fetchMesesFechados,
+  fecharMeses,
+  reabrirMes,
   salvarFeriado,
   salvarJustificativa,
   salvarIntervalo,
@@ -72,7 +75,7 @@ import { EscalaDia } from '@/features/escalas/components/EscalaDia';
 import { EscalaMes } from '@/features/escalas/components/EscalaMes';
 import { EscalaSemana } from '@/features/escalas/components/EscalaSemana';
 import { FechamentoModal } from '@/features/escalas/components/FechamentoModal';
-import { formatarReais } from '@/features/escalas/ponto';
+import { apurarDia, formatarReais } from '@/features/escalas/ponto';
 import { AdiantamentoModal } from '@/features/escalas/components/AdiantamentoModal';
 import { DescontarDoBancoModal, LinhaDoBanco } from '@/features/escalas/components/BancoDeHoras';
 import { FeriadosPanel } from '@/features/escalas/components/FeriadosPanel';
@@ -163,6 +166,7 @@ export function EscalasPage() {
   const { data: intervalos = [] } = useQuery({ queryKey: [...chave, 'intervalos'], queryFn: fetchIntervalos, refetchInterval: 15000, refetchIntervalInBackground: true, refetchOnWindowFocus: true });
   const { data: salariosLidos = [] } = useQuery({ queryKey: [...chave, 'salarios'], queryFn: fetchSalarios, enabled: admin });
   const { data: quitacoes = [] } = useQuery({ queryKey: [...chave, 'quitacoes'], queryFn: fetchQuitacoes });
+  const { data: mesesFechados = [] } = useQuery({ queryKey: [...chave, 'fechamentos'], queryFn: fetchMesesFechados });
   const { data: adiantamentosLidos = [] } = useQuery({ queryKey: [...chave, 'adiantamentos'], queryFn: fetchAdiantamentos });
   // Fora do administrador nem o que já estiver em memória aparece.
   const salarios = admin ? salariosLidos : [];
@@ -213,6 +217,7 @@ export function EscalasPage() {
       afastamentos,
       folgasGeradas: new Set(folgasGeradas.map((f) => `${f.funcionarioId}|${f.data}`)),
       mesesGerados,
+      fechados: new Map(mesesFechados.map((m) => [`${m.funcionarioId}|${m.mes}`, m.dias])),
       // O funcionário recebe só os dele.
       adiantamentos: admin ? adiantamentosLidos : adiantamentosLidos.filter((a) => a.funcionarioId === meuId),
       ...folgasDosPedidos(solicitacoes),
@@ -220,7 +225,7 @@ export function EscalasPage() {
       justificativas: new Map(justificativas.filter((j) => j.texto).map((j) => [`${j.funcionarioId}|${j.data}`, j.texto])),
       intervalos: new Map(intervalos.map((i) => [`${i.funcionarioId}|${i.data}`, i])),
     }),
-    [funcionarios, setores, parametros, excecoes, feriados, afastamentos, folgasGeradas, mesesGerados, solicitacoes, pontos, justificativas, intervalos, admin, adiantamentosLidos, meuId],
+    [funcionarios, setores, parametros, excecoes, feriados, afastamentos, folgasGeradas, mesesGerados, solicitacoes, pontos, justificativas, intervalos, admin, adiantamentosLidos, meuId, mesesFechados],
   );
 
   // Nem o horário que o colega realizou (é o que revela atraso e extra).
@@ -302,6 +307,11 @@ export function EscalasPage() {
 
   /** Mudança em mês já quitado recalcula o que foi acertado: confirma antes. */
   function podeMudar(funcionarioId: string, ...datas: string[]): boolean {
+    const fechada = datas.find((d) => ctx.fechados?.has(`${funcionarioId}|${d.slice(0, 7)}`));
+    if (fechada) {
+      window.alert(`${fechada.slice(0, 7).split('-').reverse().join('/')} está fechado. Para mudar, reabra o mês na janela Horas.`);
+      return false;
+    }
     const quitado = quitacoes.filter((q) => q.funcionarioId === funcionarioId).map((q) => q.mes).sort().at(-1);
     if (!quitado || !datas.some((d) => d.slice(0, 7) <= quitado)) return true;
     return window.confirm(`O acerto de ${nomeDe(funcionarioId)} já foi quitado até ${quitado.split('-').reverse().join('/')}.\nEssa mudança recalcula o saldo desse período.\n\nContinuar?`);
@@ -1168,6 +1178,13 @@ export function EscalasPage() {
           admin={admin}
           // Na semana, o mês é o da escala (o da quinta): a de 30/11 a 06/12 é de dezembro.
           mesInicial={visao === 'semana' ? chaveMesDaSemana(ref) : paraISO(ref).slice(0, 7)}
+          onFecharMes={(mes) => {
+            const [ano, mes1] = mes.split('-').map(Number);
+            const datas = Array.from({ length: new Date(ano, mes1, 0).getDate() }, (_, i) => `${mes}-${String(i + 1).padStart(2, '0')}`);
+            const linhas = meus.map((f) => ({ funcionarioId: f.id, mes, dias: Object.fromEntries(datas.map((d) => [d, apurarDia(f, d, ctx)])) }));
+            return executar(() => fecharMeses(linhas, quem), 'Falha ao fechar o mês.', `Fechou o mês ${mes.split('-').reverse().join('/')}`);
+          }}
+          onReabrirMes={(mes) => executar(() => reabrirMes(mes), 'Falha ao reabrir o mês.', `Reabriu o mês ${mes.split('-').reverse().join('/')}`)}
           onAnexar={(afastamento, arquivo) =>
             executar(
               async () => {

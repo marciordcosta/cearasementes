@@ -61,3 +61,6 @@ export const fetchAdiantamentos = escolher('fetchAdiantamentos');
 export const inserirAdiantamento = escolher('inserirAdiantamento');
 export const apagarAdiantamento = escolher('apagarAdiantamento');
 export const salvarSalario = escolher('salvarSalario');
+export const fetchMesesFechados = escolher('fetchMesesFechados');
+export const fecharMeses = escolher('fecharMeses');
+export const reabrirMes = escolher('reabrirMes');

@@ -1,7 +1,8 @@
+import { Lock } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { formatarHoras } from '../calculations';
+import { paraISO, formatarHoras } from '../calculations';
 import { horasVencidas, MESES_DO_BANCO, acertoDoMes, emReais, horasDoSaldo, temOQueQuitar, type Saldos, salarioNoMes } from '../acerto';
 import { apurarDia, formatarReais, formatarSaldo, perdeDsr, taxasDoMes, type Apuracao } from '../ponto';
 import { QuitarModal } from './QuitarModal';
@@ -15,6 +16,9 @@ import { CampoDoAnexo } from './CampoDoAnexo';
 import { marcacoes, sobras } from '../ocorrencias';
 
 interface FechamentoModalProps {
+  /** Guarda a apuração do mês: depois disso, mudanças de regra ou horário não mexem nele. */
+  onFecharMes: (mes: string) => Promise<boolean>;
+  onReabrirMes: (mes: string) => Promise<boolean>;
   funcionarios: Funcionario[];
   ctx: ContextoEscala;
   solicitacoes: Solicitacao[];
@@ -296,7 +300,7 @@ function DeFora({ texto, cor, onClick }: { texto: string; cor: string; onClick?:
   );
 }
 
-export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, quitacoes, onQuitar, onDesfazerQuitacao, admin, mesInicial, onAnexar, onClose }: FechamentoModalProps) {
+export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, quitacoes, onQuitar, onDesfazerQuitacao, onFecharMes, onReabrirMes, admin, mesInicial, onAnexar, onClose }: FechamentoModalProps) {
   const [quitando, setQuitando] = useState<string | null>(null);
   // O saldo vira banco de horas: os valores em dinheiro só aparecem quando se vai pagar.
   const [pagando, setPagando] = useState(false);
@@ -379,6 +383,18 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
               <Button variant={pagando ? 'primary' : 'action'} className="ml-auto" aria-pressed={pagando} onClick={() => setPagando(!pagando)}>
                 {pagando ? 'Ocultar valores' : 'Pagar extra'}
               </Button>
+              {funcionarios.some((f) => ctx.fechados?.has(`${f.id}|${mes}`)) ? (
+                <Button variant="action" title="Mês fechado: os números estão travados" onClick={() => window.confirm('Reabrir o mês? Ele volta a ser calculado pelas regras e horários atuais.') && onReabrirMes(mes)}>
+                  <Lock size={14} className="mr-1 inline" />
+                  Reabrir mês
+                </Button>
+              ) : (
+                mes < paraISO(new Date()).slice(0, 7) && (
+                  <Button variant="action" onClick={() => window.confirm('Fechar o mês? Os números ficam travados: mudanças de regra, horário ou lançamento não mexem mais nele.') && onFecharMes(mes)}>
+                    Fechar mês
+                  </Button>
+                )
+              )}
               <Button variant="action" onClick={exportar}>
                 Baixar planilha
               </Button>

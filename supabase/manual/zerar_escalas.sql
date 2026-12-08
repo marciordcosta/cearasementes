@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Escalas: ZERAR os lançamentos (APAGA e não tem como desfazer).
--- Apaga: escalas geradas, folgas, ajustes e faltas, pedidos, histórico, horários lançados, observações,
+-- Apaga: meses fechados, escalas geradas, folgas, ajustes e faltas, pedidos, histórico, horários lançados, observações,
 --        intervalos, quitações, adiantamentos, férias e atestados.
 -- Mantém: funcionários, setores, regras, feriados e salários.
 -- Os arquivos de atestado já enviados ficam no Storage (bucket "atestados"): apagar pelo painel, se quiser.
@@ -18,4 +18,5 @@ delete from escala_excecoes;
 delete from escala_folgas;
 delete from escala_geracoes;
 delete from escala_previas;
+delete from escala_fechamentos;
 commit;

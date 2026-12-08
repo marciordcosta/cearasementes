@@ -37,6 +37,8 @@ function marca(dia: DiaEscala, hoje: string): [string, string] {
   // Dia trabalhado é o normal: quase em branco, pra folga e ausências saltarem aos olhos.
   if (dia.extra) return ['E', `bg-[#f97316] text-white${dia.data < hoje ? ' opacity-70' : ''}`];
   if (dia.trabalha) return ['', QUADRO_DE_TRABALHO];
+  // Domingo fechado: sem quadro, só o traço sobre o cinza da coluna.
+  if (dia.status === 'fechado' && dia.diaSemana === 0) return ['–', 'text-[var(--color-text-soft)]'];
   if (dia.status === 'folga' || dia.status === 'fechado') return ['', `bg-[#2563eb]${dia.data < hoje ? ' opacity-60' : ''}`];
   if (dia.status === 'feriado') return ['', `${QUADRO_DE_FERIADO}${dia.data < hoje ? ' opacity-60' : ''}`];
   if (dia.status === 'falta') return ['X', 'bg-bad text-white'];
@@ -129,7 +131,7 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
           ))
         }
         contagem={admin ? { nome: (id) => setores.find((s) => s.id === id)?.nome ?? 'Sem setor', trabalha: (f, d) => contaNoDia(diaDoFuncionario(f, d, ctx)), dica: niveisDoDia } : undefined}
-        colunas={admin ? [{ titulo: 'Média semanal', valor: mediaSemanal }, { titulo: 'Saldo do mês', valor: saldoDoMes }] : undefined}
+        colunas={[{ titulo: 'Média semanal', valor: mediaSemanal }, ...(admin ? [{ titulo: 'Saldo do mês', valor: saldoDoMes }] : [])]}
         quadro={(f, d) => {
           const dia = diaDoFuncionario(f, d, ctx);
           const [letra, classe] = marca(dia, hoje);

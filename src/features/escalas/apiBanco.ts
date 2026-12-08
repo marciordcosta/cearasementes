@@ -2,7 +2,7 @@ import { fetchAllRows } from '@/lib/fetchAll';
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/types/database';
 import { PARAMETROS_PADRAO } from './calculations';
-import type { Adiantamento, Afastamento, Anexo, Quitacao, EscalaParametros, Excecao, FeriadoSalvo, Funcionario, Intervalo, Justificativa, Registro, RegistroPonto, Salario, Setor, Solicitacao, StatusSolicitacao, TipoAfastamento } from './types';
+import type { Adiantamento, Afastamento, Anexo, Quitacao, EscalaParametros, Excecao, FeriadoSalvo, Funcionario, Intervalo, Justificativa, MesFechado, Registro, RegistroPonto, Salario, Setor, Solicitacao, StatusSolicitacao, TipoAfastamento } from './types';
 
 type ParametrosRow = Database['public']['Tables']['escala_parametros']['Row'];
 type FuncionarioRow = Database['public']['Tables']['escala_funcionarios']['Row'];
@@ -24,6 +24,7 @@ function funcionarioFromRow(r: FuncionarioRow): Funcionario {
     calculaPonto: r.calcula_ponto ?? true,
     telefone: r.telefone ?? '',
     nivel: r.nivel ?? 'padrao',
+    criadoEm: r.criado_em?.slice(0, 10),
   };
 }
 
@@ -533,5 +534,27 @@ export async function inserirQuitacao(q: Omit<Quitacao, 'id' | 'quando'>): Promi
 
 export async function apagarQuitacao(id: string): Promise<void> {
   const { error } = await supabase.from('escala_quitacoes').delete().eq('id', id);
+  if (error) throw error;
+}
+
+/** Sem a tabela no banco (SQL 0114), nenhum mês está fechado. */
+export async function fetchMesesFechados(): Promise<MesFechado[]> {
+  try {
+    const rows = await fetchAllRows<Database['public']['Tables']['escala_fechamentos']['Row']>((from, to) => supabase.from('escala_fechamentos').select('*').order('mes').order('funcionario_id').range(from, to));
+    return rows.map((r) => ({ funcionarioId: r.funcionario_id, mes: r.mes, dias: r.dias }));
+  } catch (e) {
+    if (['PGRST205', '42P01'].includes((e as { code?: string }).code ?? '')) return [];
+    throw e;
+  }
+}
+
+export async function fecharMeses(linhas: MesFechado[], quem: string): Promise<void> {
+  const { error } = await supabase.from('escala_fechamentos').upsert(linhas.map((l) => ({ funcionario_id: l.funcionarioId, mes: l.mes, dias: l.dias, quem })));
+  if (error?.code === 'PGRST205') throw new Error('Rode o SQL 0114 no Supabase para fechar o mês.');
+  if (error) throw error;
+}
+
+export async function reabrirMes(mes: string): Promise<void> {
+  const { error } = await supabase.from('escala_fechamentos').delete().eq('mes', mes);
   if (error) throw error;
 }

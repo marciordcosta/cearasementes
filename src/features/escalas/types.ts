@@ -64,6 +64,8 @@ export type Nivel = 'senior' | 'padrao' | 'junior';
 export interface Funcionario {
   /** Sem o SQL 0111 e para os colegas de um usuário vem como padrão. */
   nivel?: Nivel;
+  /** `yyyy-mm-dd` do cadastro: semanas de antes dele não contam pro limite. */
+  criadoEm?: string;
   id: string;
   nome: string;
   cargo: string;
@@ -149,6 +151,8 @@ export interface Anexo {
 }
 
 export interface ContextoEscala {
+  /** Meses fechados: chave `funcionarioId|yyyy-mm`, com a apuração de cada dia guardada. */
+  fechados?: Map<string, Record<string, import('./ponto').Apuracao>>;
   /** Todos os funcionários e setores, para conferir a presença de sênior no dia. */
   equipe?: { funcionarios: Funcionario[]; setores: Setor[] };
   parametros: EscalaParametros;
@@ -304,4 +308,12 @@ export interface Intervalo {
   data: string;
   /** Instantes ISO; `fim` null = em andamento. */
   periodos: { inicio: string; fim: string | null }[];
+}
+
+/** Mês fechado de um funcionário. */
+export interface MesFechado {
+  funcionarioId: string;
+  /** `yyyy-mm` */
+  mes: string;
+  dias: Record<string, import('./ponto').Apuracao>;
 }

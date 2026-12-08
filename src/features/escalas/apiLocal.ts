@@ -7,7 +7,7 @@ import * as banco from './apiBanco';
 import type { ExcecaoInput, FuncionarioInput, PontoInput, SolicitacaoInput } from './apiBanco';
 import { PARAMETROS_PADRAO } from './calculations';
 import { dadosDeExemplo } from './exemplo';
-import type { Adiantamento, Afastamento, Anexo, Quitacao, EscalaParametros, Excecao, FeriadoSalvo, Funcionario, Intervalo, Justificativa, Registro, RegistroPonto, Salario, Setor, Solicitacao, StatusSolicitacao, TipoAfastamento } from './types';
+import type { Adiantamento, Afastamento, Anexo, Quitacao, EscalaParametros, Excecao, FeriadoSalvo, Funcionario, Intervalo, Justificativa, MesFechado, Registro, RegistroPonto, Salario, Setor, Solicitacao, StatusSolicitacao, TipoAfastamento } from './types';
 
 export interface Rascunho {
   parametros: EscalaParametros;
@@ -25,6 +25,7 @@ export interface Rascunho {
   intervalos: Intervalo[];
   salarios: Salario[];
   quitacoes: Quitacao[];
+  fechamentos?: MesFechado[];
   adiantamentos: Adiantamento[];
 }
 
@@ -252,3 +253,6 @@ export const apagarAdiantamento = (id: string) => alterar((r) => void (r.adianta
 export const fetchSalarios = async () => (await ler()).salarios;
 export const salvarSalario = (funcionarioId: string, valor: number | null, desde: string) =>
   alterar((r) => void (r.salarios = [...r.salarios.filter((x) => x.funcionarioId !== funcionarioId || (valor !== null && (x.desde ?? '2000-01') < desde)), ...(valor === null ? [] : [{ funcionarioId, valor, desde }])]));
+export const fetchMesesFechados = async () => (await ler()).fechamentos ?? [];
+export const fecharMeses = (linhas: MesFechado[], _quem: string) => alterar((r) => void (r.fechamentos = [...(r.fechamentos ?? []).filter((f) => !linhas.some((l) => l.mes === f.mes && l.funcionarioId === f.funcionarioId)), ...linhas]));
+export const reabrirMes = (mes: string) => alterar((r) => void (r.fechamentos = (r.fechamentos ?? []).filter((f) => f.mes !== mes)));

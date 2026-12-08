@@ -2,7 +2,7 @@
  * Controle de horas: compara o horário lançado pelo administrador com o previsto na escala.
  * É apoio gerencial — não é registro eletrônico de ponto nem folha de pagamento.
  */
-import { horarioNaData, horasPrevistas, semanaNaMedia, deISO, diaDoFuncionario, empresaFechada, formatarHoras, horasLiquidas, minutosDe, paraISO, segundaDaSemana, semanasDoMes, somarDias } from './calculations';
+import { horarioNaData, horasNoLimite, semanaNaMedia, deISO, diaDoFuncionario, empresaFechada, formatarHoras, horasLiquidas, minutosDe, paraISO, segundaDaSemana, semanasDoMes, somarDias } from './calculations';
 import { feriadoDaData } from './feriados';
 import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario, RegistroPonto, Solicitacao } from './types';
 
@@ -67,11 +67,6 @@ function horasEmAtraso(r: RegistroPonto, dia: DiaEscala, pausaPrevista: number):
   return Math.min(minutos / 60, dia.horas);
 }
 
-/** Horas do dia que entram na soma do limite: dia extra, dia fechado e feriado a 100% já são pagos à parte. */
-function horasNoLimite(f: Funcionario, d: Date, ctx: ContextoEscala): number {
-  return empresaFechada(d, ctx) || feriadoEm100(paraISO(d), ctx) ? 0 : horasPrevistas(f, d, ctx);
-}
-
 const sobrasDoMes = new WeakMap<ContextoEscala, WeakMap<Funcionario, Map<string, Map<string, number>>>>();
 
 /**
@@ -124,6 +119,9 @@ function excedenteDaSemana(f: Funcionario, data: string, ctx: ContextoEscala): n
 }
 
 export function apurarDia(f: Funcionario, data: string, ctx: ContextoEscala): Apuracao {
+  // Mês fechado: vale o que foi apurado no fechamento, mesmo que regras ou horários mudem depois.
+  const fechado = ctx.fechados?.get(`${f.id}|${data.slice(0, 7)}`)?.[data];
+  if (fechado) return fechado;
   const a = apurarJornada(f, data, ctx);
   // Só vale com o dia cumprido: horário lançado, ou o dia já passou.
   if (a.trabalhadas === null && data >= paraISO(new Date())) return a;

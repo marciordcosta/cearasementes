@@ -61,6 +61,8 @@ export function acertoDoMes(f: Funcionario, mes: string, ctx: ContextoEscala, so
     ...solicitacoes.filter((s) => s.funcionarioId === f.id && s.status === 'aprovada' && s.horas !== null).map((s) => s.dataA),
     ...minhas.map((q) => q.mes),
     ...parcelas.map((p) => p.data),
+    // E na primeira escala: o que a própria escala passa do limite também é saldo, mesmo sem nenhum lançamento.
+    ...ctx.mesesGerados,
   ];
   const primeiro = datas.reduce((menor, d) => (d.slice(0, 7) < menor ? d.slice(0, 7) : menor), mes);
 
