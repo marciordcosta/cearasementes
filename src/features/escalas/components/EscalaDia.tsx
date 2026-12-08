@@ -4,11 +4,11 @@ import { Card } from '@/components/ui/Card';
 import { diaDoFuncionario, paraISO } from '../calculations';
 import { agruparPorSetor, rotuloDoDia } from '../compartilhar';
 import { apurarDia } from '../ponto';
-import { folgaDeTroca } from '../solicitacoes';
+import { folgaDeTroca, avisoDeSenior, niveisDoDia } from '../solicitacoes';
 import { HorarioRealizado, SaldoDoDia } from './SaldoDoDia';
 import type { ContextoEscala, DiaEscala, Funcionario, Intervalo, Setor } from '../types';
 import { IntervaloIcones } from './IntervaloIcones';
-import { Avatar, estiloDoDia, textoPendente, type DiaPendente } from './visual';
+import { Avatar, estiloDoDia, textoPendente, type DiaPendente, Advertencia } from './visual';
 
 interface EscalaDiaProps {
   /** Clique no nome. */
@@ -39,7 +39,7 @@ export function EscalaDia({ funcionarios, setores, ctx, data, admin, pendentes, 
           <Card key={setor?.id ?? 'sem-setor'} className="p-0">
             <div data-cabecalho-setor className="flex items-center justify-between rounded-t-[11px] bg-[var(--color-navy)] px-3 py-2 text-white">
               <p className="text-xs font-bold uppercase tracking-wide">{setor?.nome ?? 'Sem setor'}</p>
-              <span className="num text-xs font-semibold text-white/80">
+              <span title={admin ? niveisDoDia(linhas.filter((l) => l.dia.trabalha).map((l) => l.f)) : undefined} className="num text-xs font-semibold text-white/80">
                 {n} de {membros.length} trabalhando
               </span>
             </div>
@@ -54,6 +54,7 @@ export function EscalaDia({ funcionarios, setores, ctx, data, admin, pendentes, 
                         <span title={onAbrirFuncionario && 'Ver a escala'} onClick={onAbrirFuncionario && ((e) => (e.stopPropagation(), onAbrirFuncionario(f)))} className={onAbrirFuncionario ? 'cursor-pointer hover:text-[var(--color-accent)] hover:underline' : ''}>
                           {f.nome}
                         </span>
+                        {admin && avisoDeSenior(ctx, f, dia.data) && <Advertencia texto={avisoDeSenior(ctx, f, dia.data)!} className="ml-1 align-middle" />}
                       </span>
                       <span className={`block truncate text-xs ${pendentes.has(`${f.id}|${dia.data}`) ? 'font-bold text-warn' : 'text-[var(--color-text-soft)]'}`}>
                         {pendentes.has(`${f.id}|${dia.data}`) ? `${textoPendente(pendentes.get(`${f.id}|${dia.data}`)!, dia.trabalha)} (aguardando aprovação)` : f.cargo}

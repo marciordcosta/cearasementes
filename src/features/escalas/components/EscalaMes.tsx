@@ -4,7 +4,7 @@ import { diaDoFuncionario, formatarHoras, paraISO, segundaDaSemana, somarDias, d
 import { semanasDoMes } from '../gerador';
 import { agruparPorSetor, rotuloDoDia } from '../compartilhar';
 import type { ContextoEscala, DiaEscala, Funcionario, Setor, Solicitacao } from '../types';
-import { folgaDeTroca, marcaDaTroca } from '../solicitacoes';
+import { folgaDeTroca, marcaDaTroca, avisoDeSenior, niveisDoDia } from '../solicitacoes';
 import { apurarDia, fecharMes, formatarSaldo } from '../ponto';
 import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
@@ -13,7 +13,7 @@ import { Linha } from './ResumoDoFuncionario';
 import { SaldoDoDia } from './SaldoDoDia';
 import { ResumoFolgas } from './ResumoFolgas';
 import { GradeEmLinha, contaNoDia, QUADRO_BASE, QUADRO_DE_FERIADO, QUADRO_DE_TRABALHO } from './GradeEmLinha';
-import { COR_AFASTAMENTO, DIA_MARCADO, textoPendente, type DiaPendente } from './visual';
+import { COR_AFASTAMENTO, DIA_MARCADO, textoPendente, type DiaPendente, Advertencia } from './visual';
 
 interface EscalaMesProps {
   /** Clique no nome. */
@@ -60,6 +60,7 @@ const LEGENDA: [string, string, string][] = [
   ['Falta trocada por folga', `${CONTORNO} outline-bad`, ''],
   ['Aviso do funcionário', 'rounded-full bg-warn text-white', '!'],
   ['Adiantamento', QUADRO_DE_TRABALHO, 'R$'],
+  ['Dia sem sênior', QUADRO_DE_TRABALHO, '⚠'],
   ['Saldo do dia', QUADRO_DE_TRABALHO, '+/−'],
 ];
 
@@ -130,7 +131,7 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
             </button>
           ))
         }
-        contagem={admin ? { nome: (id) => setores.find((s) => s.id === id)?.nome ?? 'Sem setor', trabalha: (f, d) => contaNoDia(diaDoFuncionario(f, d, ctx)) } : undefined}
+        contagem={admin ? { nome: (id) => setores.find((s) => s.id === id)?.nome ?? 'Sem setor', trabalha: (f, d) => contaNoDia(diaDoFuncionario(f, d, ctx)), dica: niveisDoDia } : undefined}
         colunas={admin ? [{ titulo: 'Média semanal', valor: mediaSemanal }, { titulo: 'Saldo do mês', valor: saldoDoMes }] : undefined}
         quadro={(f, d) => {
           const dia = diaDoFuncionario(f, d, ctx);
@@ -138,6 +139,7 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
           const pendente = pendentes.get(`${f.id}|${dia.data}`);
           const aviso = ctx.justificativas.get(`${f.id}|${dia.data}`);
           const troca = marcaDaTroca(dia, f.id, ctx, solicitacoes);
+          const advertencia = admin ? avisoDeSenior(ctx, f, dia.data) : null;
           return (
             <button
               type="button"
@@ -150,6 +152,7 @@ export function EscalaMes({ funcionarios, setores, ctx, admin, ano, mes0, penden
               {pendente?.com || folgaDeTroca(dia) ? <ArrowLeftRight data-troca size={14} strokeWidth={2.5} className={dia.trabalha ? 'text-warn' : 'text-white'} /> : letra}
               {!f.semHorario && <SaldoDoDia a={apurarDia(f, dia.data, ctx)} className="!flex-nowrap flex-col items-center whitespace-nowrap text-[8px] !font-semibold leading-[9px] tracking-tighter" />}
               <MarcaAdiantamento ctx={ctx} funcionarioId={f.id} data={dia.data} className="absolute bottom-0 right-0 !px-0.5 !text-[7px] !leading-[10px]" />
+              {advertencia && <Advertencia texto={advertencia} className="absolute -left-1 -top-1" />}
               {aviso && <span data-alerta className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-warn text-[8px] font-bold text-white">!</span>}
             </button>
           );

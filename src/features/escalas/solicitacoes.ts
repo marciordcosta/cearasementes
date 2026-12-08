@@ -146,22 +146,34 @@ export function simular(ctx: ContextoEscala, ajustes: ExcecaoInput[], extraCompe
   };
 }
 
+/** O setor tem sênior, tem gente trabalhando no dia e nenhum deles é sênior? */
+function semSeniorNoDia(ctx: ContextoEscala, setorId: string, data: string): boolean {
+  const membros = ctx.equipe?.funcionarios.filter((f) => f.ativo && f.setorId === setorId) ?? [];
+  if (!membros.some((f) => f.nivel === 'senior')) return false;
+  const dias = membros.map((f) => ({ f, dia: diaDoFuncionario(f, deISO(data), ctx) }));
+  // Mês sem escala ou setor sem ninguém no dia (fechado, feriado) não é falta de sênior.
+  if (dias.some((x) => x.dia.status === 'sem_escala') || !dias.some((x) => x.dia.trabalha)) return false;
+  return !dias.some((x) => x.f.nivel === 'senior' && x.dia.trabalha);
+}
+
 /** Dias em que um setor que tem sênior fica trabalhando sem nenhum deles. Setor sem sênior cadastrado não conta. */
 export function diasSemSenior(ctx: ContextoEscala, datas: string[]): string[] {
-  if (!ctx.equipe) return [];
-  const ativos = ctx.equipe.funcionarios.filter((f) => f.ativo);
-  const avisos: string[] = [];
-  for (const data of [...new Set(datas)].sort()) {
-    for (const setor of ctx.equipe.setores) {
-      const membros = ativos.filter((f) => f.setorId === setor.id);
-      if (!membros.some((f) => f.nivel === 'senior')) continue;
-      const dias = membros.map((f) => ({ f, dia: diaDoFuncionario(f, deISO(data), ctx) }));
-      // Mês sem escala ou setor sem ninguém no dia (fechado, feriado) não é falta de sênior.
-      if (dias.some((x) => x.dia.status === 'sem_escala') || !dias.some((x) => x.dia.trabalha)) continue;
-      if (!dias.some((x) => x.f.nivel === 'senior' && x.dia.trabalha)) avisos.push(`${dataCurta(data)}: ${setor.nome} sem nenhum sênior.`);
-    }
-  }
-  return avisos;
+  return [...new Set(datas)].sort().flatMap((data) => (ctx.equipe?.setores ?? []).filter((s) => semSeniorNoDia(ctx, s.id, data)).map((s) => `${dataCurta(data)}: ${s.nome} sem nenhum sênior.`));
+}
+
+/** Advertência no cartão do sênior que está fora num dia em que o setor fica sem nenhum (de hoje em diante). */
+export function avisoDeSenior(ctx: ContextoEscala, f: Funcionario, data: string): string | null {
+  if (f.nivel !== 'senior' || !f.setorId || data < paraISO(new Date()) || !semSeniorNoDia(ctx, f.setorId, data)) return null;
+  return `${ctx.equipe?.setores.find((s) => s.id === f.setorId)?.nome ?? 'Setor'} sem nenhum sênior neste dia.`;
+}
+
+/** Dica da contagem do dia: quantos de cada nível estão trabalhando. */
+export function niveisDoDia(trabalhando: Funcionario[]): string {
+  const partes = ([['senior', 'sênior'], ['padrao', 'padrão'], ['junior', 'júnior']] as const)
+    .map(([nivel, nome]) => [trabalhando.filter((f) => (f.nivel ?? 'padrao') === nivel).length, nome] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, nome]) => `${n} ${nome}`);
+  return partes.length ? `Trabalhando: ${partes.join(', ')}` : 'Ninguém trabalhando';
 }
 
 /** Infrações (não os avisos) que passam a existir por causa da mudança: regras de cada pessoa e dia sem sênior. */

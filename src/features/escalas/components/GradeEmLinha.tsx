@@ -30,7 +30,7 @@ interface GradeEmLinhaProps {
   /** Não destaca o dia de hoje (prévia da geração). */
   semHoje?: boolean;
   /** Linha com quantos trabalham no dia, no fim de cada setor. `trabalha` null: dia que não se conta. */
-  contagem?: { nome: (setorId: string | null) => string; trabalha: (f: Funcionario, d: Date) => boolean | null };
+  contagem?: { nome: (setorId: string | null) => string; trabalha: (f: Funcionario, d: Date) => boolean | null; dica?: (membros: Funcionario[], d: Date) => string };
 }
 
 /** Grade do mês: uma linha por pessoa, as semanas lado a lado. Usada na visão Mês e na prévia da geração. */
@@ -94,7 +94,7 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
                       {semana.map((d, j) => {
                         const dias = membros.map((x) => contagem.trabalha(x, d));
                         return (
-                          <td key={paraISO(d)} title="Pessoas trabalhando" className={`num px-0.5 py-1 text-center ${rodape} ${fimDeSemana(d)} ${j === 0 ? DIVISA : ''} ${paraISO(d) === hoje ? COLUNA_DE_HOJE : ''}`}>
+                          <td key={paraISO(d)} title={contagem.dica?.(membros.filter((x) => contagem.trabalha(x, d)), d) ?? 'Pessoas trabalhando'} className={`num px-0.5 py-1 text-center ${rodape} ${fimDeSemana(d)} ${j === 0 ? DIVISA : ''} ${paraISO(d) === hoje ? COLUNA_DE_HOJE : ''}`}>
                             <span className={apagado(d) ? 'opacity-40' : ''}>{dias.every((x) => x === null) ? '' : dias.filter(Boolean).length}</span>
                           </td>
                         );

@@ -4,12 +4,12 @@ import { Card } from '@/components/ui/Card';
 import { formatarHoras, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO } from '../calculations';
 import { rotuloDoDia } from '../compartilhar';
 import { apurarDia } from '../ponto';
-import { folgaDeTroca, marcaDaTroca } from '../solicitacoes';
+import { folgaDeTroca, marcaDaTroca, avisoDeSenior } from '../solicitacoes';
 import { SaldoDoDia } from './SaldoDoDia';
 import type { ContextoEscala, DiaEscala, Funcionario, Setor, Solicitacao } from '../types';
 import { ListaPedidos } from './ListaPedidos';
 import { ResumoFolgas } from './ResumoFolgas';
-import { Avatar, DIA_MARCADO, estiloDoDia, textoPendente, type DiaPendente } from './visual';
+import { Avatar, DIA_MARCADO, estiloDoDia, textoPendente, type DiaPendente, Advertencia } from './visual';
 
 interface AgendaFuncionarioProps {
   funcionario: Funcionario;
@@ -76,6 +76,7 @@ export function AgendaFuncionario({ funcionario, funcionarios, setores, ctx, sol
             const pendente = pendentes.get(`${funcionario.id}|${dia.data}`);
             const aviso = ctx.justificativas.get(`${funcionario.id}|${dia.data}`);
             const troca = marcaDaTroca(dia, funcionario.id, ctx, solicitacoes);
+            const advertencia = admin ? avisoDeSenior(ctx, funcionario, dia.data) : null;
             return (
               <button
                 key={dia.data}
@@ -94,6 +95,7 @@ export function AgendaFuncionario({ funcionario, funcionarios, setores, ctx, sol
                 {folgaDeTroca(dia) && !pendente && <ArrowLeftRight data-troca size={14} strokeWidth={2.5} aria-label="Troca" />}
                 <SaldoDoDia a={a} className="text-[11px]" />
                 {pendente && <span className="max-w-full truncate text-[11px] font-bold text-warn">{textoPendente(pendente, dia.trabalha)}</span>}
+                {advertencia && <Advertencia texto={advertencia} className="absolute bottom-1 right-1" />}
                 {aviso && <span data-alerta className="absolute -left-1 -top-1.5 rounded-full bg-warn px-1.5 text-[10px] font-bold text-white">!</span>}
                 {pendente && <span data-pedido className="absolute -right-1 -top-1.5 rounded-full bg-warn px-1 text-[10px] font-bold text-white">⇄</span>}
               </button>

@@ -10,11 +10,11 @@ import { FeriadosDaGeracao } from './FeriadosDaGeracao';
 import { EquipePorDia } from './EquipePorDia';
 import { conferirPrevia, montarPrevia } from '../previa';
 import { diasComFolga, folgasPorDia } from '../saldos';
-import { impacto } from '../solicitacoes';
+import { impacto, avisoDeSenior, niveisDoDia } from '../solicitacoes';
 import { agruparPorSetor } from '../compartilhar';
 import type { ContextoEscala, DiaEscala, FeriadoDoMes, FeriadoSalvo, Funcionario, Setor } from '../types';
 import { GradeEmLinha, contaNoDia, QUADRO_BASE, QUADRO_DE_FERIADO, QUADRO_DE_TRABALHO } from './GradeEmLinha';
-import { COR_AFASTAMENTO, ROTULO_AFASTAMENTO } from './visual';
+import { COR_AFASTAMENTO, ROTULO_AFASTAMENTO, Advertencia } from './visual';
 
 interface GerarEscalaModalProps {
   open: boolean;
@@ -513,10 +513,11 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                 <>
                   {f.nome}
                   {f.folgaTravada && <span title="Folga travada"> 🔒</span>}
+                  {erros.some((e) => e.startsWith(`${f.nome} — `)) && <Advertencia texto={erros.filter((e) => e.startsWith(`${f.nome} — `)).join('\n')} className="ml-1 align-middle" />}
                 </>
               )}
               semHoje
-              contagem={{ nome: (id) => setores.find((s) => s.id === id)?.nome ?? 'Sem setor', trabalha: (f, d) => contaNoDia(diaDoFuncionario(f, d, ctxPrevia)) }}
+              contagem={{ nome: (id) => setores.find((s) => s.id === id)?.nome ?? 'Sem setor', trabalha: (f, d) => contaNoDia(diaDoFuncionario(f, d, ctxPrevia)), dica: niveisDoDia }}
               colunas={[{
                 titulo: 'Média semanal',
                 valor: (f) => {
@@ -557,6 +558,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
                     className={`${QUADRO_BASE} ${classe} ${selecionado?.funcionarioId === f.id && selecionado.data === dia.data ? 'ring-2 ring-[var(--color-accent)]' : ajustadoEm(f.id, dia.data) ? 'ring-2 ring-[var(--color-navy)]' : ''}`}
                   >
                     {letra}
+                    {avisoDeSenior(ctxPrevia!, f, dia.data) && <Advertencia texto={avisoDeSenior(ctxPrevia!, f, dia.data)!} className="absolute -left-1 -top-1" />}
                   </button>
                 );
               }}

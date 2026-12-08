@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 /** Peças visuais comuns às visões da escala (dia, semana, mês). */
 import type { DiaEscala, Funcionario } from '../types';
 
@@ -46,3 +47,12 @@ export function estiloDoDia(dia: DiaEscala, hoje: string, destacaHoje = true): s
 
 /** Folga (ou falta) marcada com o botão direito pra mudar de dia. */
 export const DIA_MARCADO = '!border-2 !border-dashed !border-[#1d4ed8] !bg-[#d6e4ff] !text-[#1d4ed8] !opacity-100';
+
+/** Triângulo discreto de advertência; o texto aparece ao passar o mouse. */
+export function Advertencia({ texto, className = '' }: { texto: string; className?: string }) {
+  return (
+    <span data-advertencia title={texto} aria-label={texto} className={`inline-flex shrink-0 ${className}`}>
+      <TriangleAlert size={11} strokeWidth={2.5} className="fill-[#fde68a] text-[#b45309]" />
+    </span>
+  );
+}

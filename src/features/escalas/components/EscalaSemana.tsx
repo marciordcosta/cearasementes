@@ -6,12 +6,12 @@ import { Card } from '@/components/ui/Card';
 import { diasDaSemana, formatarHoras, NOMES_DIA_CURTO, paraISO, resumirSemana } from '../calculations';
 import { agruparPorSetor } from '../compartilhar';
 import { apurarDia, type Apuracao } from '../ponto';
-import { folgaDeTroca, marcaDaTroca } from '../solicitacoes';
+import { folgaDeTroca, marcaDaTroca, avisoDeSenior, niveisDoDia } from '../solicitacoes';
 import { HorarioRealizado, SaldoDoDia } from './SaldoDoDia';
 import type { ContextoEscala, DiaEscala, Funcionario, Intervalo, Setor, Solicitacao } from '../types';
 import { COLUNA_DE_HOJE } from './GradeEmLinha';
 import { IntervaloIcones } from './IntervaloIcones';
-import { Avatar, DIA_MARCADO, estiloDoDia, ROTULO_AFASTAMENTO, textoPendente, type DiaPendente } from './visual';
+import { Avatar, DIA_MARCADO, estiloDoDia, ROTULO_AFASTAMENTO, textoPendente, type DiaPendente, Advertencia } from './visual';
 
 interface EscalaSemanaProps {
   solicitacoes: Solicitacao[];
@@ -38,7 +38,7 @@ interface EscalaSemanaProps {
 /** Mesma espessura e cor das divisões entre semanas no Mês. */
 const DIVISA_DE_SETOR = 'border-b-[3px] border-[#8c9bb2]';
 
-function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendente, onClick, onMarcar, marcado, troca }: { troca: ReturnType<typeof marcaDaTroca>; onMarcar?: () => void; marcado: boolean; selo: ReactNode; apuracao: Apuracao; semHorario?: boolean; justificativa?: string; admin: boolean; hoje: string; pendente?: DiaPendente; onClick: () => void }) {
+function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendente, onClick, onMarcar, marcado, troca, advertencia }: { advertencia: string | null; troca: ReturnType<typeof marcaDaTroca>; onMarcar?: () => void; marcado: boolean; selo: ReactNode; apuracao: Apuracao; semHorario?: boolean; justificativa?: string; admin: boolean; hoje: string; pendente?: DiaPendente; onClick: () => void }) {
   const { dia, registro } = apuracao;
   const diferenca = apuracao.extra - apuracao.semana - apuracao.debito;
   let titulo: ReactNode;
@@ -95,6 +95,7 @@ function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendent
       <span className="num flex items-center gap-1 font-semibold">
         <span className="truncate">{titulo}</span>
         {folgaDeTroca(dia) && !pendente && <ArrowLeftRight data-troca size={13} strokeWidth={2.5} aria-label="Troca" className="shrink-0" />}
+        {advertencia && <Advertencia texto={advertencia} />}
         {selo}
       </span>
       {(detalhe || (dia.status !== 'falta' && (Math.round(diferenca * 60) !== 0 || apuracao.abonado > 0.001))) && (
@@ -172,7 +173,7 @@ export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pende
                       </td>
                       {r.dias.map((dia) => (
                         <td key={dia.data} data-hoje={dia.data === hoje || undefined} className={`px-1 py-1.5 ${dia.data === hoje ? COLUNA_DE_HOJE : ''}`}>
-                          <Turno troca={marcaDaTroca(dia, f.id, ctx, solicitacoes)} selo={<MarcaAdiantamento ctx={ctx} funcionarioId={f.id} data={dia.data} className="ml-auto shrink-0" />} semHorario={f.semHorario} admin={admin} apuracao={apurarDia(f, dia.data, ctx)} justificativa={ctx.justificativas.get(`${f.id}|${dia.data}`)} hoje={hoje} pendente={pendentes.get(`${f.id}|${dia.data}`)} onClick={() => onClicarDia(f, dia)} onMarcar={onMarcar && (() => onMarcar(f, dia))} marcado={marcada === `${f.id}|${dia.data}`} />
+                          <Turno advertencia={admin ? avisoDeSenior(ctx, f, dia.data) : null} troca={marcaDaTroca(dia, f.id, ctx, solicitacoes)} selo={<MarcaAdiantamento ctx={ctx} funcionarioId={f.id} data={dia.data} className="ml-auto shrink-0" />} semHorario={f.semHorario} admin={admin} apuracao={apurarDia(f, dia.data, ctx)} justificativa={ctx.justificativas.get(`${f.id}|${dia.data}`)} hoje={hoje} pendente={pendentes.get(`${f.id}|${dia.data}`)} onClick={() => onClicarDia(f, dia)} onMarcar={onMarcar && (() => onMarcar(f, dia))} marcado={marcada === `${f.id}|${dia.data}`} />
                         </td>
                       ))}
                     </tr>
@@ -195,7 +196,7 @@ export function EscalaSemana({ funcionarios, setores, ctx, admin, segunda, pende
                           <div className="flex h-8 items-center justify-center">
                             {semConta ? null : (
                               <span
-                                title="Pessoas trabalhando"
+                                title={niveisDoDia(membros.filter((_, m) => dias[m].trabalha))}
                                 className="num block rounded-full bg-[var(--color-line)] px-1.5 text-[10px] font-medium leading-[15px] text-[var(--color-text-soft)]"
                               >
                                 {n} de {membros.length}
