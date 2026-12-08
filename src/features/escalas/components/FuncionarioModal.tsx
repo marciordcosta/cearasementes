@@ -4,7 +4,7 @@ import { Modal } from '@/components/ui/Modal';
 import { NOMES_DIA_CURTO, ORDEM_DIAS, paraISO } from '../calculations';
 import { linkWhatsApp } from '../intervalo';
 import type { FuncionarioInput } from '../api';
-import type { EscalaParametros, Funcionario, Setor } from '../types';
+import type { EscalaParametros, Funcionario, Setor, Nivel } from '../types';
 
 interface FuncionarioModalProps {
   open: boolean;
@@ -28,6 +28,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
   const [folgaTravada, setFolgaTravada] = useState(false);
   const [folgas, setFolgas] = useState<number[]>([]);
   const [valorSalario, setValorSalario] = useState('');
+  const [nivel, setNivel] = useState<Nivel>('padrao');
   const [desde, setDesde] = useState('');
   const [telefone, setTelefone] = useState('');
 
@@ -40,6 +41,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
     setFolgas(funcionario?.folgaTravada ? funcionario.folgas : []);
     setTelefone(funcionario?.telefone ?? '');
     setValorSalario(salario === null ? '' : String(salario));
+    setNivel(funcionario?.nivel ?? 'padrao');
     setDesde(paraISO(new Date()).slice(0, 7));
   }, [open, funcionario, parametros, salario]);
 
@@ -59,6 +61,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
       {
       // Horário e cálculo do ponto vêm do setor.
       calculaPonto: true,
+      nivel,
       telefone: telefone.trim(),
       nome: nome.trim(),
       cargo: cargo.trim(),
@@ -148,6 +151,14 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
             )}
           </div>
         )}
+        <div>
+          <label className={rotuloClasse}>Nível</label>
+          <select value={nivel} onChange={(e) => setNivel(e.target.value as Nivel)} className={campoClasse}>
+            <option value="senior">Sênior</option>
+            <option value="padrao">Padrão</option>
+            <option value="junior">Júnior</option>
+          </select>
+        </div>
         <div className="border-t border-[var(--color-line)] pt-3">
           <div>
             <label className={rotuloClasse}>Salário mensal (R$) — só o administrador vê</label>

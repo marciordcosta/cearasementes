@@ -85,7 +85,7 @@ import { SetoresPanel } from '@/features/escalas/components/SetoresPanel';
 import { TrocaModal } from '@/features/escalas/components/TrocaModal';
 import { bloqueioDeSorteio, gerarEscalaMes, mesIniciado, semanasDoMes, type ResultadoGeracao } from '@/features/escalas/gerador';
 import { definirRascunho, emRascunho, RASCUNHO_DISPONIVEL } from '@/features/escalas/modo';
-import { ajustesDaFolga, ajustesDaSubstituicao, ajustesDaTroca, comTrocasPendentes, dataCurta, excessoDeFolgas, folgaNoLugarDeFalta, folgaTrocavel, folgasDosPedidos, obsDaFolgaQueSaiu, impacto, pedidosDoDia, planejarFolga, problemaDaTroca, simular, MOTIVO_BANCO_ZERADO } from '@/features/escalas/solicitacoes';
+import { ajustesDaFolga, ajustesDaSubstituicao, ajustesDaTroca, comTrocasPendentes, dataCurta, diasSemSenior, excessoDeFolgas, folgaNoLugarDeFalta, folgaTrocavel, folgasDosPedidos, obsDaFolgaQueSaiu, impacto, pedidosDoDia, planejarFolga, problemaDaTroca, simular, MOTIVO_BANCO_ZERADO } from '@/features/escalas/solicitacoes';
 import type { FeriadoSalvo, ContextoEscala, DiaEscala, EscalaParametros, Excecao, Funcionario, Intervalo, Setor, Solicitacao } from '@/features/escalas/types';
 import { ehAdministrador } from '@/features/auth/allowedEmails';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -189,6 +189,7 @@ export function EscalasPage() {
   const mesesGerados = useMemo(() => new Set(geracoes.map((g) => `${g.ano}-${String(g.mes).padStart(2, '0')}`)), [geracoes]);
   const ctx: ContextoEscala = useMemo(
     () => ({
+      equipe: { funcionarios, setores },
       parametros,
       excecoes,
       feriados,
@@ -202,7 +203,7 @@ export function EscalasPage() {
       justificativas: new Map(justificativas.filter((j) => j.texto).map((j) => [`${j.funcionarioId}|${j.data}`, j.texto])),
       intervalos: new Map(intervalos.map((i) => [`${i.funcionarioId}|${i.data}`, i])),
     }),
-    [parametros, excecoes, feriados, afastamentos, folgasGeradas, mesesGerados, solicitacoes, pontos, justificativas, intervalos, admin, adiantamentosLidos, meuId],
+    [funcionarios, setores, parametros, excecoes, feriados, afastamentos, folgasGeradas, mesesGerados, solicitacoes, pontos, justificativas, intervalos, admin, adiantamentosLidos, meuId],
   );
 
   // Nem o horário que o colega realizou (é o que revela atraso e extra).
@@ -644,6 +645,15 @@ export function EscalasPage() {
     queryClient.resetQueries({ queryKey: ['escalas'] });
   }
 
+  /** Dias sem sênior no período que está na tela, de hoje em diante (só o administrador). */
+  const diasNaTela =
+    visao === 'dia'
+      ? [paraISO(ref)]
+      : visao === 'semana'
+        ? Array.from({ length: 7 }, (_, i) => paraISO(somarDias(segunda, i)))
+        : Array.from({ length: new Date(ref.getFullYear(), ref.getMonth() + 1, 0).getDate() }, (_, i) => paraISO(new Date(ref.getFullYear(), ref.getMonth(), i + 1)));
+  const semSenior = admin ? diasSemSenior(ctx, diasNaTela.filter((d) => d >= paraISO(new Date()))) : [];
+
   /** O que o PDF e o compartilhamento levam: o mês na visão Mês, senão a semana. */
   const periodoNaTela: Periodo = visao === 'mes' ? { tipo: 'mes', ano: ref.getFullYear(), mes0: ref.getMonth() } : { tipo: 'semana', segunda };
 
@@ -827,6 +837,17 @@ export function EscalasPage() {
         </div>
 
         <AvisosEquipe funcionarios={visiveis} ctx={ctxVisto} onClicarDia={abrirDia} />
+
+        {semSenior.length > 0 && (
+          <details data-sem-senior className="rounded-xl border border-warn/50 bg-warn-soft px-3 py-2 text-xs text-[var(--color-text)]">
+            <summary className="cursor-pointer font-bold uppercase tracking-wide text-warn">⚠ {semSenior.length} aviso(s) de dia sem sênior</summary>
+            <ul className="mt-1 max-h-40 overflow-auto">
+              {semSenior.map((a) => (
+                <li key={a} className="px-1 py-0.5">{a}</li>
+              ))}
+            </ul>
+          </details>
+        )}
 
         {usuario && meus.length === 0 ? (
           <Card className="p-8 text-center text-sm text-[var(--color-text-soft)]">Este usuário não está ligado a um funcionário ativo.</Card>

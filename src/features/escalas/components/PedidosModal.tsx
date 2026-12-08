@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { deISO, NOMES_DIA_CURTO, ORDEM_DIAS, paraISO } from '../calculations';
-import { aguardandoSorteio, ajustesDaFolga, ajustesDaTroca, dataCurta, descricaoDoPedido, impacto, planejarFolga, problemaDaTroca, simular } from '../solicitacoes';
+import { aguardandoSorteio, ajustesDaFolga, ajustesDaTroca, dataCurta, descricaoDoPedido, diasSemSenior, impacto, planejarFolga, problemaDaTroca, simular } from '../solicitacoes';
 import type { ContextoEscala, Funcionario, Setor, Solicitacao } from '../types';
 import { COR_STATUS, ROTULO_STATUS } from './visual';
 
@@ -47,7 +47,13 @@ function Pendente({ s, ...p }: { s: Solicitacao } & PedidosModalProps) {
   else if (s.tipo === 'troca') {
     problema = problemaDaTroca(f, colega!, s.dataA, s.dataB!, p.ctx);
     // Entre colegas não existe "aprovar mesmo assim": troca que quebra regra não passa.
-    if (!problema) problema = impacto(p.ctx, simular(p.ctx, ajustesDaTroca(f, colega!, s.dataA, s.dataB!)), [f, colega!], [s.dataA, s.dataB!]).join(' ') || null;
+    if (!problema) {
+      const depois = simular(p.ctx, ajustesDaTroca(f, colega!, s.dataA, s.dataB!));
+      problema = impacto({ ...p.ctx, equipe: undefined }, { ...depois, equipe: undefined }, [f, colega!], [s.dataA, s.dataB!]).join(' ') || null;
+      // Dia sem sênior só avisa.
+      const jaSem = new Set(diasSemSenior(p.ctx, [s.dataA, s.dataB!]));
+      if (!problema) avisos = diasSemSenior(depois, [s.dataA, s.dataB!]).filter((a) => !jaSem.has(a));
+    }
   } else {
     const plano = planejarFolga(f, s.dataA, s.compensatoria, p.ctx, p.funcionarios);
     problema = plano.problema;

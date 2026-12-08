@@ -146,7 +146,25 @@ export function simular(ctx: ContextoEscala, ajustes: ExcecaoInput[], extraCompe
   };
 }
 
-/** Infrações (não os avisos) que passam a existir por causa da mudança: regras de cada pessoa. */
+/** Dias em que um setor que tem sênior fica trabalhando sem nenhum deles. Setor sem sênior cadastrado não conta. */
+export function diasSemSenior(ctx: ContextoEscala, datas: string[]): string[] {
+  if (!ctx.equipe) return [];
+  const ativos = ctx.equipe.funcionarios.filter((f) => f.ativo);
+  const avisos: string[] = [];
+  for (const data of [...new Set(datas)].sort()) {
+    for (const setor of ctx.equipe.setores) {
+      const membros = ativos.filter((f) => f.setorId === setor.id);
+      if (!membros.some((f) => f.nivel === 'senior')) continue;
+      const dias = membros.map((f) => ({ f, dia: diaDoFuncionario(f, deISO(data), ctx) }));
+      // Mês sem escala ou setor sem ninguém no dia (fechado, feriado) não é falta de sênior.
+      if (dias.some((x) => x.dia.status === 'sem_escala') || !dias.some((x) => x.dia.trabalha)) continue;
+      if (!dias.some((x) => x.f.nivel === 'senior' && x.dia.trabalha)) avisos.push(`${dataCurta(data)}: ${setor.nome} sem nenhum sênior.`);
+    }
+  }
+  return avisos;
+}
+
+/** Infrações (não os avisos) que passam a existir por causa da mudança: regras de cada pessoa e dia sem sênior. */
 export function impacto(antes: ContextoEscala, depois: ContextoEscala, envolvidos: Funcionario[], datas: string[]): string[] {
   const avisos: string[] = [];
   const semanas = [...new Set(datas.map((d) => paraISO(segundaDaSemana(deISO(d)))))].sort();
@@ -156,7 +174,8 @@ export function impacto(antes: ContextoEscala, depois: ContextoEscala, envolvido
       for (const a of resumirSemana(f, deISO(s), depois).alertas) if (a.tipo === 'erro' && !jaTinha.has(a.texto)) avisos.push(`${f.nome}, semana de ${dataCurta(s).slice(4)}: ${a.texto}`);
     }
   }
-  return avisos;
+  const jaSem = new Set(diasSemSenior(antes, datas));
+  return [...avisos, ...diasSemSenior(depois, datas).filter((a) => !jaSem.has(a))];
 }
 
 export interface PlanoFolga {

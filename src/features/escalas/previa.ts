@@ -2,6 +2,7 @@
 import type { ExcecaoInput } from './api';
 import { deISO, diaDoFuncionario, paraISO, resumirSemana, somarDias } from './calculations';
 import type { ResultadoGeracao } from './gerador';
+import { diasSemSenior } from './solicitacoes';
 import type { ContextoEscala, Excecao, Funcionario } from './types';
 
 export interface Previa {
@@ -65,6 +66,12 @@ export function conferirPrevia(r: ResultadoGeracao, ctx: ContextoEscala, funcion
       for (const a of resumirSemana(f, segunda, ctx).alertas) (a.tipo === 'erro' ? erros : avisos).push(`${f.nome} — semana de ${diaMes(segunda)}: ${a.texto}`);
     }
   }
+
+  const { inicio, fim } = periodoDaGeracao(r);
+  const hoje = paraISO(new Date());
+  const datas: string[] = [];
+  for (let d = deISO(inicio); paraISO(d) <= fim; d = somarDias(d, 1)) if (paraISO(d) >= hoje) datas.push(paraISO(d));
+  erros.push(...diasSemSenior(ctx, datas));
 
   return { erros, avisos };
 }

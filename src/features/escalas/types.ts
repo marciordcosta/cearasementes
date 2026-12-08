@@ -57,7 +57,11 @@ export interface Setor {
   calculaPonto: boolean;
 }
 
+export type Nivel = 'senior' | 'padrao' | 'junior';
+
 export interface Funcionario {
+  /** Sem o SQL 0111 e para os colegas de um usuário vem como padrão. */
+  nivel?: Nivel;
   id: string;
   nome: string;
   cargo: string;
@@ -143,6 +147,8 @@ export interface Anexo {
 }
 
 export interface ContextoEscala {
+  /** Todos os funcionários e setores, para conferir a presença de sênior no dia. */
+  equipe?: { funcionarios: Funcionario[]; setores: Setor[] };
   parametros: EscalaParametros;
   excecoes: Excecao[];
   feriados: FeriadoSalvo[];

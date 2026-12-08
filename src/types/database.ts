@@ -472,6 +472,7 @@ export interface Database {
           folga_travada: boolean;
           calcula_ponto: boolean;
           telefone: string;
+          nivel?: 'senior' | 'padrao' | 'junior';
           folgas: number[];
           horario_inicio: string | null;
           horario_fim: string | null;

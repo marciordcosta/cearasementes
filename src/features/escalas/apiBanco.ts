@@ -23,6 +23,7 @@ function funcionarioFromRow(r: FuncionarioRow): Funcionario {
     ordem: r.ordem,
     calculaPonto: r.calcula_ponto ?? true,
     telefone: r.telefone ?? '',
+    nivel: r.nivel ?? 'padrao',
   };
 }
 
@@ -110,6 +111,7 @@ export interface FuncionarioInput {
   folgaTravada: boolean;
   calculaPonto: boolean;
   telefone: string;
+  nivel?: Funcionario['nivel'];
 }
 
 function funcionarioParaRow(i: FuncionarioInput) {
@@ -121,17 +123,28 @@ function funcionarioParaRow(i: FuncionarioInput) {
     folga_travada: i.folgaTravada,
     calcula_ponto: i.calculaPonto,
     telefone: i.telefone,
+    nivel: i.nivel ?? 'padrao',
   };
 }
 
+/** Sem o SQL 0111 não há a coluna do nível: grava o resto, a não ser que um nível tenha sido escolhido. */
+async function gravarFuncionario<R extends { error: { code: string } | null }>(input: FuncionarioInput, gravar: (linha: Partial<ReturnType<typeof funcionarioParaRow>>) => PromiseLike<R>): Promise<R> {
+  const linha = funcionarioParaRow(input);
+  const resposta = await gravar(linha);
+  if (resposta.error?.code !== 'PGRST204') return resposta;
+  if (linha.nivel !== 'padrao') throw new Error('Rode o SQL 0111 no Supabase antes de escolher o nível.');
+  const { nivel: _, ...semNivel } = linha;
+  return gravar(semNivel);
+}
+
 export async function inserirFuncionario(input: FuncionarioInput, ordem: number): Promise<string> {
-  const { data, error } = await supabase.from('escala_funcionarios').insert({ ...funcionarioParaRow(input), ativo: true, ordem }).select('id').single();
+  const { data, error } = await gravarFuncionario(input, (linha) => supabase.from('escala_funcionarios').insert({ ...linha, nome: input.nome, ativo: true, ordem }).select('id').single());
   if (error) throw error;
-  return data.id;
+  return data!.id;
 }
 
 export async function atualizarFuncionario(id: string, input: FuncionarioInput): Promise<void> {
-  const { error } = await supabase.from('escala_funcionarios').update(funcionarioParaRow(input)).eq('id', id);
+  const { error } = await gravarFuncionario(input, (linha) => supabase.from('escala_funcionarios').update(linha).eq('id', id));
   if (error) throw error;
 }
 
