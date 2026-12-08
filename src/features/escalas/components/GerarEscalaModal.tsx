@@ -119,10 +119,9 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
     setResultado(null);
     limparAjustes();
   }
-  /** Dias com menos gente escolhidos em cada setor. */
+  /** Quantas pessoas por dia o administrador definiu em cada setor. */
   const [reforco, setReforco] = useState<Reforco>(new Map());
   const equipe = open ? dividirEquipe(semanasDoMes(ano, mes1 - 1), ativos, setores, ctx, reforco) : [];
-  const faltaEscolher = equipe.some((s) => s.escolhidos.length < s.quantos);
 
   /** Mês cuja prévia guardada já está na tela: só depois disso o que está na tela é gravado. */
   const [carregado, setCarregado] = useState('');
@@ -165,10 +164,10 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
   }
 
   function gerar() {
-    if (bloqueio || faltaEscolher) return;
+    if (bloqueio) return;
     if (ajustes.length > 0 && !window.confirm('Isso descarta os ajustes feitos nesta prévia. Continuar?')) return;
     limparAjustes();
-    setResultado(gerarEscalaMes(ano, mes1 - 1, ativos, setores, ctx, null, undefined, new Map(), new Map(equipe.map((s) => [s.setor.id, s.escolhidos]))));
+    setResultado(gerarEscalaMes(ano, mes1 - 1, ativos, setores, ctx, null, undefined, new Map(), reforco));
     setMetas(new Map());
   }
 
@@ -197,9 +196,9 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
   /** Dia em que o setor do funcionário fica completo: ninguém folga nele, então não se digita quantidade. */
   const equipeCompleta = (f: Funcionario, dia: number) => equipe.some((s) => s.setor.id === f.setorId && s.dias.some((d) => d.dia === dia && d.pessoas === s.pessoas));
   /** Mudar os dias do setor desfaz a prévia e o que foi digitado pra quem é dele. */
-  function escolherDias(setorId: string, dias: number[]) {
+  function escolherDias(setorId: string, novo: Reforco) {
     if (ajustes.length > 0 && !window.confirm('Mudar os dias descarta os ajustes feitos nesta prévia. Continuar?')) return;
-    setReforco(new Map(reforco).set(setorId, dias));
+    setReforco(novo);
     setResultado(null);
     limparAjustes();
     setMetas(new Map([...metas].filter(([id]) => ativos.find((f) => f.id === id)?.setorId !== setorId)));
@@ -339,7 +338,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
         <>
           <Button onClick={onClose}>Fechar</Button>
           {!resultado && (
-            <Button variant="primary" onClick={() => gerar()} disabled={carregando || ativos.length === 0 || !!bloqueio || faltaEscolher} title={faltaEscolher ? 'Falta escolher os dias de um setor em Equipe por dia' : undefined}>
+            <Button variant="primary" onClick={() => gerar()} disabled={carregando || ativos.length === 0 || !!bloqueio}>
               Gerar prévia
             </Button>
           )}
@@ -349,7 +348,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
             </Button>
           )}
           {resultado && (
-            <Button disabled={faltaEscolher} onClick={() => gerar()}>
+            <Button onClick={() => gerar()}>
               Novo sorteio
             </Button>
           )}
@@ -385,7 +384,7 @@ export function GerarEscalaModal({ open, funcionarios, setores, ctx: salvo, mese
 
         {!bloqueio && <FeriadosDaGeracao feriados={feriados} onEscolher={decidir} />}
 
-        {!bloqueio && <EquipePorDia setores={equipe} onEscolher={escolherDias} />}
+        {!bloqueio && <EquipePorDia setores={equipe} reforco={reforco} onMudar={escolherDias} />}
 
         {resultado && ctxPrevia && (
           <>

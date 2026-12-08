@@ -14,8 +14,13 @@ const PESO_FORA_DO_SETOR = 1_000_000;
 
 export const podeFolgar = (diasFolga: number[] | undefined, dia: number) => !diasFolga?.length || diasFolga.includes(dia);
 
-/** Por setor, os dias da semana (0 = domingo) em que o administrador quer ficar com menos gente quando a divisão não é exata. */
+/**
+ * Por setor, quantas pessoas o administrador quer em cada dia da semana (7 números, índice 0 = domingo; 0 = ninguém).
+ * Lista menor é de prévia antiga: os dias que ficam com menos gente quando a divisão não é exata.
+ */
 export type Reforco = Map<string, number[]>;
+
+const quantidadesDe = (escolha: number[] | undefined) => (escolha?.length === 7 ? escolha : null);
 
 /** O que o sorteio precisa saber de uma semana: dias abertos, já cumpridos e quem conta em cada um. */
 function lerSemana(segunda: Date, ctx: ContextoEscala, congeladoAte: string | null) {
@@ -58,27 +63,31 @@ function lerSemana(segunda: Date, ctx: ContextoEscala, congeladoAte: string | nu
   return { datas, isos, aberto, semFolga, fixo, cumprido, fora, disponivel, compensatoria, folgaFixa, presente, folgasDevidas };
 }
 
-/** Reparte as folgas do setor deixando os dias o mais iguais possível; a folga que sobra vai pros dias escolhidos. */
+/** Reparte as folgas do setor: pelas quantidades pedidas ou, sem elas, deixando os dias o mais iguais possível. */
 function equilibrar(s: ReturnType<typeof lerSemana>, membros: Funcionario[], reforco: number[], diasFolga: number[] | undefined): number[] {
   const alvo = s.datas.map((_, i) => membros.filter((f) => s.presente(f, i)).length);
   // Sem escolha (ou faltando), a folga que sobra vai pro fim da semana.
-  const preferencia = (i: number) => ORDEM_DIAS.indexOf(s.datas[i].getDay()) + (reforco.includes(s.datas[i].getDay()) ? 7 : 0);
+  const pedido = quantidadesDe(reforco);
+  const preferencia = (i: number) => ORDEM_DIAS.indexOf(s.datas[i].getDay()) + (!pedido && reforco.includes(s.datas[i].getDay()) ? 7 : 0);
+  // Quem recebe a próxima folga: primeiro o dia pedido sem ninguém, depois o que mais passa do pedido (ou o mais cheio).
+  const sobra = (i: number) => (!pedido ? alvo[i] : pedido[s.datas[i].getDay()] === 0 ? 100 + alvo[i] : alvo[i] - pedido[s.datas[i].getDay()]);
   let folgas = membros.filter((f) => !f.folgaTravada).reduce((t, f) => t + s.folgasDevidas(f), 0);
   for (; folgas > 0; folgas--) {
     const dias = s.datas.map((_, i) => i).filter((i) => s.aberto[i] && !s.semFolga[i] && !s.fixo[i] && alvo[i] > 0);
     if (dias.length === 0) break;
-    const doSetor = dias.filter((i) => podeFolgar(diasFolga, s.datas[i].getDay()));
-    const escolhido = (doSetor.length ? doSetor : dias).reduce((m, i) => (alvo[i] > alvo[m] || (alvo[i] === alvo[m] && preferencia(i) > preferencia(m)) ? i : m));
+    // Quantidade pedida abaixo do total vale mesmo fora dos dias de folga do setor.
+    const doSetor = dias.filter((i) => podeFolgar(diasFolga, s.datas[i].getDay()) || (!!pedido && pedido[s.datas[i].getDay()] < membros.length));
+    const escolhido = (doSetor.length ? doSetor : dias).reduce((m, i) => ((sobra(i) - sobra(m) || alvo[i] - alvo[m] || preferencia(i) - preferencia(m)) > 0 ? i : m));
     alvo[escolhido]--;
   }
   return alvo;
 }
 
 /** Quantas pessoas do setor ficam em cada dia aberto da semana (chave: dia da semana). */
-export function equipeNaSemana(segunda: Date, membros: Funcionario[], ctx: ContextoEscala, reforco: number[], diasFolga?: number[]): { dia: number; pessoas: number }[] {
+export function equipeNaSemana(segunda: Date, membros: Funcionario[], ctx: ContextoEscala, reforco: number[], diasFolga?: number[]): { dia: number; pessoas: number; maximo: number }[] {
   const s = lerSemana(segunda, ctx, null);
   const alvo = equilibrar(s, membros, reforco, diasFolga);
-  return s.datas.flatMap((d, i) => (s.aberto[i] ? [{ dia: d.getDay(), pessoas: alvo[i] }] : []));
+  return s.datas.flatMap((d, i) => (s.aberto[i] ? [{ dia: d.getDay(), pessoas: alvo[i], maximo: membros.filter((f) => s.presente(f, i)).length }] : []));
 }
 
 export interface FolgaGerada {
@@ -263,7 +272,8 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
 
       const meta = metas.get(f.id);
       const postas = feitas.get(f.id)!;
-      const noDiaDoSetor = (i: number) => podeFolgar(setor?.diasFolga, datas[i].getDay()) || (meta?.[datas[i].getDay()] ?? 0) > 0;
+      const pedidoDoSetor = quantidadesDe(reforco.get(chaveSetor(f)));
+      const noDiaDoSetor = (i: number) => podeFolgar(setor?.diasFolga, datas[i].getDay()) || (meta?.[datas[i].getDay()] ?? 0) > 0 || (!!pedidoDoSetor && pedidoDoSetor[datas[i].getDay()] < membrosDe.get(chaveSetor(f))!.length);
       const preferidos = candidatos.some(noDiaDoSetor) ? candidatos.filter(noDiaDoSetor) : candidatos;
       datas.forEach((d, i) => {
         if (fixo[i] && cumprido(f, i).status === 'folga' && !cumprido(f, i).compensatoria) postas[d.getDay()]++;
@@ -340,8 +350,10 @@ function executarTentativa(semanas: Date[], ativos: Funcionario[], setorPorId: M
     }
     for (const [setorId, cont] of contagem) {
       if (!setorPorId.has(setorId)) continue;
+      const pedido = quantidadesDe(reforco.get(setorId));
       cont.forEach((n, i) => {
         if (!aberto[i] || fixo[i]) return;
+        if (pedido && n > pedido[datas[i].getDay()]) avisos.push(`${setorPorId.get(setorId)!.nome}, ${NOMES_DIA_CURTO[datas[i].getDay()]} ${formatarDataCurta(isos[i])}: ${n} trabalhando (você pediu ${pedido[datas[i].getDay()]}).`);
         custo += PESO_EQUILIBRIO * Math.max(0, alvos.get(setorId)![i] - n);
       });
     }
