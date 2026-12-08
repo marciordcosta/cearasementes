@@ -56,7 +56,7 @@ function lancamentosDoMes(f: Funcionario, mes: string, ctx: ContextoEscala, soli
           else lancar(data, o.rotulo, { detalhes, valor: formatarSaldo(-o.minutos / 60), tom: 'vermelho' });
         }
       }
-      if (a.extra > 0.001) for (const o of sobras(a)) lancar(data, o.rotulo, { detalhes: o.texto ? [o.texto] : [], valor: formatarSaldo(o.minutos / 60), tom: 'azul' });
+      if (a.extra > 0.001) for (const o of sobras(a, ctx.parametros.bancoSemanal)) lancar(data, o.rotulo, { detalhes: o.texto ? [o.texto] : [], valor: formatarSaldo(o.minutos / 60), tom: 'azul' });
     }
     if (!notas.length) continue;
     if (lista.length === inicio) lancar(data, 'Observação', { detalhes: notas });

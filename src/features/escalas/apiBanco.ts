@@ -46,6 +46,7 @@ export async function fetchEscalaParametros(): Promise<EscalaParametros> {
   const r = data as ParametrosRow;
   return {
     horasSemanais: Number(r.horas_semanais),
+    bancoSemanal: r.banco_semanal ?? true,
     diasTrabalhoSemana: PARAMETROS_PADRAO.diasTrabalhoSemana,
     pausaMinutos: r.pausa_minutos,
     horarioInicio: r.horario_inicio,
@@ -64,7 +65,7 @@ export async function fetchEscalaParametros(): Promise<EscalaParametros> {
 }
 
 export async function salvarEscalaParametros(p: EscalaParametros): Promise<void> {
-  const { error } = await supabase.from('escala_parametros').upsert({
+  const linha = {
     id: 1,
     horas_semanais: p.horasSemanais,
     dias_trabalho_semana: p.diasTrabalhoSemana,
@@ -82,7 +83,13 @@ export async function salvarEscalaParametros(p: EscalaParametros): Promise<void>
     adicional_domingo: p.adicionalDomingo,
     mudancas_hora: p.mudancasHora,
     atualizado_em: new Date().toISOString(),
-  });
+  };
+  let { error } = await supabase.from('escala_parametros').upsert({ ...linha, banco_semanal: p.bancoSemanal });
+  // Sem a coluna no banco (SQL 0113), salva o resto; desligar o banco semanal precisa dela.
+  if (error?.code === 'PGRST204') {
+    if (!p.bancoSemanal) throw new Error('Rode o SQL 0113 no Supabase para desligar o banco de horas semanal.');
+    ({ error } = await supabase.from('escala_parametros').upsert(linha));
+  }
   if (error) throw error;
 }
 

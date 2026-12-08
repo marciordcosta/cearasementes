@@ -188,7 +188,7 @@ function ExtratoDeHoras({ f, ctx, dias, extras }: { f: Funcionario; ctx: Context
           const data = a.dia.data;
           const notas = [a.registro?.observacao, ctx.justificativas.get(`${f.id}|${data}`) && `Justificativa: ${ctx.justificativas.get(`${f.id}|${data}`)}`].filter(Boolean).join(' · ');
           // Tolerado e abonado não descontam: o tempo aparece riscado, com o motivo embaixo.
-          const itens = extras ? sobras(a).map((o) => ({ ...o, livre: '' })) : marcacoes(f, a, ctx);
+          const itens = extras ? sobras(a, ctx.parametros.bancoSemanal).map((o) => ({ ...o, livre: '' })) : marcacoes(f, a, ctx);
           return (
             <tbody key={data} className="border-b border-[var(--color-line)] align-top">
               {itens.map((o, i) => (

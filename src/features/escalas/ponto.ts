@@ -2,7 +2,7 @@
  * Controle de horas: compara o horário lançado pelo administrador com o previsto na escala.
  * É apoio gerencial — não é registro eletrônico de ponto nem folha de pagamento.
  */
-import { horarioNaData, deISO, diaDoFuncionario, empresaFechada, formatarHoras, horasLiquidas, minutosDe, paraISO, segundaDaSemana, somarDias } from './calculations';
+import { horarioNaData, deISO, diaDoFuncionario, empresaFechada, formatarHoras, horasLiquidas, minutosDe, paraISO, segundaDaSemana, semanasDoMes, somarDias } from './calculations';
 import { feriadoDaData } from './feriados';
 import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario, RegistroPonto, Solicitacao } from './types';
 
@@ -67,17 +67,53 @@ function horasEmAtraso(r: RegistroPonto, dia: DiaEscala, pausaPrevista: number):
   return Math.min(minutos / 60, dia.horas);
 }
 
+/** Horas do dia que entram na soma do limite: dia extra, dia fechado e feriado a 100% já são pagos à parte. */
+function horasNoLimite(f: Funcionario, d: Date, ctx: ContextoEscala): number {
+  const dia = diaDoFuncionario(f, d, ctx);
+  return dia.trabalha && !dia.extra && !empresaFechada(d, ctx) && !feriadoEm100(paraISO(d), ctx) ? dia.horas : 0;
+}
+
+const sobrasDoMes = new WeakMap<ContextoEscala, WeakMap<Funcionario, Map<string, Map<string, number>>>>();
+
+/**
+ * Banco mensal: só vira extra o que a média das semanas do mês (as mesmas da coluna "Média semanal") passar do limite.
+ * A sobra cai nos últimos dias trabalhados do mês.
+ */
+function excedenteDoMes(f: Funcionario, data: string, ctx: ContextoEscala): number {
+  let porFuncionario = sobrasDoMes.get(ctx);
+  if (!porFuncionario) sobrasDoMes.set(ctx, (porFuncionario = new WeakMap()));
+  let porMes = porFuncionario.get(f);
+  if (!porMes) porFuncionario.set(f, (porMes = new Map()));
+  const mes = data.slice(0, 7);
+  let dias = porMes.get(mes);
+  if (!dias) {
+    porMes.set(mes, (dias = new Map()));
+    const d = deISO(data);
+    const semanas = semanasDoMes(d.getFullYear(), d.getMonth())
+      .map((segunda) => Array.from({ length: 7 }, (_, i) => somarDias(segunda, i)))
+      .filter((semana) => semana.some((x) => !['sem_escala', 'fechado', 'feriado'].includes(diaDoFuncionario(f, x, ctx).status)));
+    const todos = semanas.flat();
+    let sobra = todos.reduce((s, x) => s + horasNoLimite(f, x, ctx), 0) - ctx.parametros.horasSemanais * semanas.length;
+    for (let i = todos.length - 1; i >= 0 && sobra > 0.001; i--) {
+      const iso = paraISO(todos[i]);
+      if (!iso.startsWith(mes)) continue;
+      const parte = Math.min(sobra, horasNoLimite(f, todos[i], ctx));
+      if (parte > 0) dias.set(iso, parte);
+      sobra -= parte;
+    }
+  }
+  return dias.get(data) ?? 0;
+}
+
 /**
  * Horas da escala que passam do limite semanal e caem nesse dia: somando de segunda em diante, o que ultrapassa acumula
- * como extra. Dia extra, dia fechado e feriado a 100% já são pagos à parte e não entram na soma.
+ * como extra.
  */
 function excedenteDaSemana(f: Funcionario, data: string, ctx: ContextoEscala): number {
   const limite = ctx.parametros.horasSemanais;
   if (!f.calculaPonto || !(limite > 0)) return 0;
-  const horasDe = (d: Date) => {
-    const dia = diaDoFuncionario(f, d, ctx);
-    return dia.trabalha && !dia.extra && !empresaFechada(d, ctx) && !feriadoEm100(paraISO(d), ctx) ? dia.horas : 0;
-  };
+  if (!ctx.parametros.bancoSemanal) return excedenteDoMes(f, data, ctx);
+  const horasDe = (d: Date) => horasNoLimite(f, d, ctx);
   const hoje = deISO(data);
   const doDia = horasDe(hoje);
   if (doDia === 0) return 0;

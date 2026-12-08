@@ -457,6 +457,7 @@ export interface Database {
           adicional_extra: number;
           adicional_domingo: number;
           mudancas_hora: { desde: string; divisorHoras: number; adicionalExtra: number; adicionalDomingo: number }[];
+          banco_semanal: boolean;
           atualizado_em: string;
         };
         Insert: Partial<Database['public']['Tables']['escala_parametros']['Row']>;

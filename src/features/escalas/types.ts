@@ -1,5 +1,7 @@
 export interface EscalaParametros {
   horasSemanais: number;
+  /** Ligado: o que passa das horas em cada semana vai pro banco. Desligado: só o que a média das semanas do mês passar. */
+  bancoSemanal: boolean;
   diasTrabalhoSemana: number;
   pausaMinutos: number;
   horarioInicio: string;

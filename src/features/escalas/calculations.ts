@@ -3,6 +3,7 @@ import type { ContextoEscala, DiaEscala, EscalaParametros, Funcionario, Setor, H
 
 export const PARAMETROS_PADRAO: EscalaParametros = {
   horasSemanais: 40,
+  bancoSemanal: true,
   // Escala 5x2 fixa (EC 141/2026: dois descansos por semana); não tem campo na tela.
   diasTrabalhoSemana: 5,
   pausaMinutos: 60,
@@ -305,9 +306,9 @@ export function resumirSemana(f: Funcionario, segunda: Date, ctx: ContextoEscala
   if (semEscala) return { dias, horasTotais, diasTrabalhados: trabalhados.length, alertas, semEscala };
 
   const extras = trabalhados.filter((d) => d.extra).length;
-  // O limite vale em cada semana: o que a escala passa dele acumula como hora extra. O dia extra é à parte.
+  // Com o banco semanal, o que a escala passa do limite em cada semana acumula. No mensal só a média do mês conta. O dia extra é à parte.
   const daEscala = trabalhados.reduce((s, d) => s + horasDaEscala(d), 0);
-  if (daEscala > p.horasSemanais + 0.001) {
+  if (p.bancoSemanal && daEscala > p.horasSemanais + 0.001) {
     const passa = formatarHoras(daEscala - p.horasSemanais);
     alertas.push({ tipo: 'aviso', texto: `${formatarHoras(daEscala)} na semana — ${passa} acima de ${formatarHoras(p.horasSemanais)}${f.calculaPonto ? ', vai pro banco de horas' : ''}.` });
   }

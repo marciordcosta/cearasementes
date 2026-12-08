@@ -137,6 +137,13 @@ export function ParametrosPanel({ parametros, funcionarios, setores, onSalvar }:
             <label className={rotuloClasse}>Horas trabalhadas por semana</label>
             <input type="number" step="0.5" min="0" value={form.horasSemanais} onChange={(e) => setForm({ ...form, horasSemanais: parseFloat(e.target.value) || 0 })} className={`num ${campoClasse}`} />
           </div>
+          <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+            <input type="checkbox" checked={form.bancoSemanal} onChange={(e) => setForm({ ...form, bancoSemanal: e.target.checked })} className="accent-[var(--color-navy)]" />
+            Banco de horas semanal
+          </label>
+          <p className="text-xs text-[var(--color-text-soft)]">
+            {form.bancoSemanal ? 'O que passar das horas em cada semana vai pro banco.' : 'Só vai pro banco o que a média semanal do mês passar das horas; entra no fim do mês.'}
+          </p>
           <p className="text-xs text-[var(--color-text-soft)]">Os horários ficam na aba Setores.</p>
         </Card>
         <Card className="space-y-3 p-4">
