@@ -31,6 +31,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
   const [nivel, setNivel] = useState<Nivel>('padrao');
   const [desde, setDesde] = useState('');
   const [telefone, setTelefone] = useState('');
+  const [banco, setBanco] = useState(true);
 
   useEffect(() => {
     if (!open) return;
@@ -40,11 +41,13 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
     setFolgaTravada(funcionario?.folgaTravada ?? false);
     setFolgas(funcionario?.folgaTravada ? funcionario.folgas : []);
     setTelefone(funcionario?.telefone ?? '');
+    setBanco(funcionario?.bancoNoCadastro ?? funcionario?.calculaPonto ?? true);
     setValorSalario(salario === null ? '' : String(salario));
     setNivel(funcionario?.nivel ?? 'padrao');
     setDesde(paraISO(new Date()).slice(0, 7));
   }, [open, funcionario, parametros, salario]);
 
+  const setorSemBanco = setores.find((s) => s.id === setorId)?.calculaPonto === false;
   const folgasEsperadas = 7 - parametros.diasTrabalhoSemana;
   // O dia sem expediente (domingo) já conta como uma das folgas fixas.
   const fechado = (dia: number) => parametros.diasSemExpediente.includes(dia);
@@ -59,8 +62,7 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
     if (!nome.trim()) return;
     onSalvar(
       {
-      // Horário e cálculo do ponto vêm do setor.
-      calculaPonto: true,
+      calculaPonto: banco,
       nivel,
       telefone: telefone.trim(),
       nome: nome.trim(),
@@ -126,6 +128,10 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
           <input type="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="(85) 90000-0000" className={`num ${campoClasse}`} />
           {telefone.trim() !== '' && !linkWhatsApp(telefone, '') && <p className="mt-1 text-xs text-bad">Informe o DDD e o número.</p>}
         </div>
+        <label title={setorSemBanco ? 'O setor não calcula banco de horas' : undefined} className={`flex items-center gap-2 text-sm ${setorSemBanco ? 'cursor-not-allowed text-[var(--color-text-soft)]' : 'text-[var(--color-text)]'}`}>
+          <input type="checkbox" disabled={setorSemBanco} checked={banco && !setorSemBanco} onChange={(e) => setBanco(e.target.checked)} className="accent-[var(--color-navy)]" />
+          Banco de horas
+        </label>
         <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
           <input type="checkbox" checked={folgaTravada} onChange={(e) => setFolgaTravada(e.target.checked)} className="accent-[var(--color-navy)]" />
           Folga fixa

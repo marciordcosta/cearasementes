@@ -78,8 +78,10 @@ export interface Funcionario {
   horarios?: Horarios | null;
   ativo: boolean;
   ordem: number;
-  /** Vem do setor. Ligado: o ponto gera hora extra, desconto e folga compensatória. */
+  /** Setor e cadastro juntos (ver `comSetor`). Ligado: o ponto gera hora extra, desconto e folga compensatória. */
   calculaPonto: boolean;
+  /** A marcação do próprio cadastro, sem a do setor. */
+  bancoNoCadastro?: boolean;
   /** Só na tela de um funcionário, para os colegas: mostra "Escala" no lugar dos horários. Não é gravado. */
   semHorario?: boolean;
   /** Celular com DDD, pro botão do WhatsApp (vazio = sem botão). */

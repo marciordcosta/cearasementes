@@ -420,8 +420,8 @@ export function FechamentoModal({ funcionarios, ctx, solicitacoes, salarios, qui
             </thead>
             <tbody>
               {linhas.map(({ f, r, salario, v, horasAnteriores, saldo, resta, acerto }) => (
-                  // Setor sem banco de horas: a linha fica travada, em cinza.
-                  <tr key={f.id} title={f.calculaPonto ? undefined : 'Só registro: o setor não calcula banco de horas'} className={`num border-b border-[var(--color-line)] text-right ${f.calculaPonto ? 'text-[var(--color-text)]' : 'bg-[var(--color-page)] text-[var(--color-text-soft)]'}`}>
+                  // Sem banco de horas: a linha fica travada, em cinza.
+                  <tr key={f.id} title={f.calculaPonto ? undefined : 'Só registro: banco de horas desmarcado no setor ou no cadastro'} className={`num border-b border-[var(--color-line)] text-right ${f.calculaPonto ? 'text-[var(--color-text)]' : 'bg-[var(--color-page)] text-[var(--color-text-soft)]'}`}>
                     <td className="px-3 py-2 text-left">
                       <button type="button" onClick={() => setAberto({ f, coluna: 'tudo' })} className="font-semibold hover:underline">
                         {f.nome}

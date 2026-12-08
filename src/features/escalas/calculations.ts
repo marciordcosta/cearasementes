@@ -206,10 +206,11 @@ export function simularJornada(p: EscalaParametros): JornadaSimulada {
   };
 }
 
-/** Horário e cálculo do ponto são definidos no setor; sem setor, vale o das regras, calculando. */
+/** Horário vem do setor (sem setor, o das regras). Banco de horas só calcula com o setor e o cadastro marcados. */
 export function comSetor(f: Funcionario, setores: Setor[]): Funcionario {
   const s = setores.find((x) => x.id === f.setorId);
-  return { ...f, horarios: s?.horarios ?? null, calculaPonto: s?.calculaPonto ?? true };
+  const doCadastro = f.bancoNoCadastro ?? f.calculaPonto;
+  return { ...f, horarios: s?.horarios ?? null, bancoNoCadastro: doCadastro, calculaPonto: doCadastro && (s?.calculaPonto ?? true) };
 }
 
 /** Turno do horário próprio que vale no dia da semana (sem dia informado, o de segunda a sexta). */
