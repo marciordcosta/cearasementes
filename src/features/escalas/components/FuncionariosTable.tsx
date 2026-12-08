@@ -26,6 +26,7 @@ export function FuncionariosTable({ funcionarios, parametros, setores, afastamen
           <tr className="border-b border-[var(--color-line)] bg-[var(--color-page)] text-left text-[var(--color-text-soft)]">
             <th className="px-4 py-2.5 font-medium">Funcionário</th>
             <th className="px-4 py-2.5 font-medium">Cargo</th>
+            <th className="px-4 py-2.5 font-medium">Nível</th>
             <th className="px-4 py-2.5 font-medium">Setor</th>
             <th className="px-4 py-2.5 font-medium">Folgas</th>
             <th className="px-4 py-2.5 font-medium">Horário</th>
@@ -39,6 +40,7 @@ export function FuncionariosTable({ funcionarios, parametros, setores, afastamen
             <tr key={f.id} className={`border-b border-[var(--color-line)] last:border-b-0 ${f.ativo ? '' : 'opacity-50'}`}>
               <td className="px-4 py-2 font-semibold text-[var(--color-text)]">{f.nome}</td>
               <td className="px-4 py-2 text-[var(--color-text-soft)]">{f.cargo || '—'}</td>
+              <td className={`px-4 py-2 ${f.nivel === 'senior' ? 'font-semibold text-[var(--color-text)]' : 'text-[var(--color-text-soft)]'}`}>{f.nivel === 'senior' ? 'Sênior' : f.nivel === 'junior' ? 'Júnior' : 'Padrão'}</td>
               <td className="px-4 py-2 text-[var(--color-text-soft)]">{setores.find((x) => x.id === f.setorId)?.nome ?? '—'}</td>
               <td className="px-4 py-2 text-[var(--color-text-soft)]">{f.folgaTravada ? (
                   <>
