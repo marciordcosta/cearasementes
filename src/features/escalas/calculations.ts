@@ -107,11 +107,24 @@ export function semanaNaMedia(f: Funcionario, segunda: Date, ctx: ContextoEscala
   return !dias.some((d) => d.afastamento === 'ferias') && dias.some((d) => !['sem_escala', 'fechado', 'feriado', 'afastamento'].includes(d.status));
 }
 
-/** Média semanal da escala nas semanas dadas; null = nenhuma entra. */
+/**
+ * Média semanal da escala COMO FOI GERADA (orientação): o que veio depois (mudança de folga, falta, atestado, férias,
+ * folga pelo banco) não muda o número. null = nenhuma semana com escala.
+ */
 export function mediaDaEscala(f: Funcionario, segundas: Date[], ctx: ContextoEscala): number | null {
-  const semanas = segundas.filter((s) => semanaNaMedia(f, s, ctx));
-  if (!semanas.length) return null;
-  return semanas.flatMap(diasDaSemana).reduce((s, d) => s + horasPrevistas(f, d, ctx), 0) / semanas.length;
+  const gerada = { ...ctx, excecoes: ctx.excecoes.filter((e) => e.observacao === 'Ajuste na prévia'), afastamentos: [], folgasCompensatorias: new Set<string>() };
+  let total = 0;
+  let semanas = 0;
+  for (const segunda of segundas) {
+    const datas = diasDaSemana(segunda);
+    const dias = datas.map((d) => diaDoFuncionario(f, d, gerada));
+    if (dias.every((d) => ['sem_escala', 'fechado', 'feriado'].includes(d.status))) continue;
+    // Férias já lançadas no sorteio: a semana saiu sem folga e não é uma semana normal.
+    if (!dias.some((d) => d.status === 'folga') && datas.some((d) => diaDoFuncionario(f, d, ctx).afastamento === 'ferias')) continue;
+    total += dias.reduce((s, d) => s + horasDaEscala(d), 0);
+    semanas++;
+  }
+  return semanas ? total / semanas : null;
 }
 
 export interface JornadaSimulada {
