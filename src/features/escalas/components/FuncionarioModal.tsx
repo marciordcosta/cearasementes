@@ -96,10 +96,18 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
           <label className={rotuloClasse}>Nome</label>
           <input autoFocus value={nome} onChange={(e) => setNome(e.target.value)} className={campoClasse} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <div>
             <label className={rotuloClasse}>Cargo</label>
             <input value={cargo} onChange={(e) => setCargo(e.target.value)} className={campoClasse} />
+          </div>
+          <div>
+            <label className={rotuloClasse}>Nível</label>
+            <select value={nivel} onChange={(e) => setNivel(e.target.value as Nivel)} className={campoClasse}>
+              <option value="senior">Sênior</option>
+              <option value="padrao">Padrão</option>
+              <option value="junior">Júnior</option>
+            </select>
           </div>
           <div>
             <label className={rotuloClasse}>Setor</label>
@@ -151,14 +159,6 @@ export function FuncionarioModal({ open, funcionario, parametros, setores, salar
             )}
           </div>
         )}
-        <div>
-          <label className={rotuloClasse}>Nível</label>
-          <select value={nivel} onChange={(e) => setNivel(e.target.value as Nivel)} className={campoClasse}>
-            <option value="senior">Sênior</option>
-            <option value="padrao">Padrão</option>
-            <option value="junior">Júnior</option>
-          </select>
-        </div>
         <div className="border-t border-[var(--color-line)] pt-3">
           <div>
             <label className={rotuloClasse}>Salário mensal (R$) — só o administrador vê</label>
