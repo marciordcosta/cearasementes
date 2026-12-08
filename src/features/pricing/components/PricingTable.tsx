@@ -1,3 +1,4 @@
+import { useAlturaAteOFim } from '@/lib/useAlturaAteOFim';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useColumnWidths } from '@/hooks/useColumnWidths';
 import { Badge } from '@/components/ui/Badge';
@@ -51,6 +52,8 @@ interface ColunaDef {
 }
 
 interface PricingTableProps {
+  /** Na página: a grade vai até o fim da tela, com a barra lateral sempre à vista. */
+  ajustarATela?: boolean;
   produtos: Produto[];
   categorias: Categoria[];
   subcategorias: Subcategoria[];
@@ -138,7 +141,7 @@ function AlcaRedimensionar({ onMouseDown, claro }: { onMouseDown: (e: React.Mous
   );
 }
 
-export function PricingTable({
+export function PricingTable({ ajustarATela,
   produtos,
   categorias,
   subcategorias,
@@ -880,11 +883,15 @@ export function PricingTable({
     };
   }, [arrastandoBarra, maxScrollEfetivo, larguraTrack, larguraThumb]);
 
+  // 48 = a barra lateral própria e a margem de baixo da página.
+  const alturaNaTela = useAlturaAteOFim(containerRef, 48, ajustarATela);
+
   return (
     <div className="relative flex flex-col" ref={containerRef}>
       <div
         ref={scrollDivRef}
         className="grade-scroll-x-custom max-h-[70vh] overflow-auto"
+        style={alturaNaTela ? { maxHeight: alturaNaTela } : undefined}
         onScroll={(e) => {
           const el = e.currentTarget;
           if (el.scrollLeft > maxScrollLeft) el.scrollLeft = maxScrollLeft;

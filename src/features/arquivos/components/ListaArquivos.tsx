@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { useAlturaAteOFim } from '@/lib/useAlturaAteOFim';
 import { filtrarArquivos } from '../filtrarArquivos';
 import { calcularVC } from '../metricas';
 import { resolverPmsDoLaudo } from '../parametrizacaoProdutos';
@@ -62,6 +63,7 @@ export function ListaArquivos({ arquivos, produtos, busca, onChangeBusca, onApag
   /** Realce visual (referência ao olhar a grade, não é seleção pra ação em lote) — igual ao clique de linha já usado na Tabela de Preço. */
   const [linhaDestacada, setLinhaDestacada] = useState<string | null>(null);
   const tabelaRef = useRef<HTMLDivElement>(null);
+  const alturaNaTela = useAlturaAteOFim(tabelaRef, 26);
 
   useEffect(() => {
     function aoClicarFora(e: MouseEvent) {
@@ -140,7 +142,7 @@ export function ListaArquivos({ arquivos, produtos, busca, onChangeBusca, onApag
         )}
       </div>
       {/* A grade rola por dentro, com a altura da tela: a barra lateral fica sempre à vista. */}
-      <div className="max-h-[calc(100vh-13rem)] overflow-auto" ref={tabelaRef}>
+      <div className="max-h-[calc(100vh-13rem)] overflow-auto" style={alturaNaTela ? { maxHeight: alturaNaTela } : undefined} ref={tabelaRef}>
         <table className="w-full text-[13px]">
           <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-[var(--color-page)] [&_th]:shadow-[0_1px_0_var(--color-line)]">
             <tr className="border-b border-[var(--color-line)] bg-[var(--color-page)] text-left text-[var(--color-text-soft)]">

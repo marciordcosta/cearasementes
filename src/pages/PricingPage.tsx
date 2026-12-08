@@ -1165,6 +1165,7 @@ export function PricingPage() {
             </div>
 
             <PricingTable
+              ajustarATela
               produtos={produtosExibidos}
               categorias={categorias}
               subcategorias={subcategorias}
