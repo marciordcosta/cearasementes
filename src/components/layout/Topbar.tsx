@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Settings } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -8,6 +9,8 @@ interface TopbarProps {
   actions?: ReactNode;
   /** Barra navy fixa (igual à Precificação Inteligente original) em vez do topo claro padrão */
   navy?: boolean;
+  /** Presente quando a página tem parametrização: mostra a engrenagem antes do usuário. */
+  onAbrirParametrizacao?: () => void;
 }
 
 function ThemeToggleButton({ navy }: { navy: boolean }) {
@@ -120,7 +123,7 @@ function UserMenu({ navy }: { navy: boolean }) {
   );
 }
 
-export function Topbar({ title, actions, navy = false }: TopbarProps) {
+export function Topbar({ title, actions, navy = false, onAbrirParametrizacao }: TopbarProps) {
   return (
     <header
       className={`sticky top-0 z-10 flex items-center justify-between gap-4 py-3.5 pr-6 pl-[92px] ${
@@ -131,6 +134,18 @@ export function Topbar({ title, actions, navy = false }: TopbarProps) {
       <div className="flex shrink-0 items-center gap-2">
         {actions}
         <ThemeToggleButton navy={navy} />
+        {onAbrirParametrizacao && (
+          <button
+            type="button"
+            onClick={onAbrirParametrizacao}
+            title="Parametrização"
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${
+              navy ? 'border-white/40 text-white hover:bg-white/12' : 'border-[var(--color-line)] text-[var(--color-text-soft)] hover:bg-[var(--color-line)]/40'
+            }`}
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+        )}
         <UserMenu navy={navy} />
       </div>
     </header>
