@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Card } from '@/components/ui/Card';
 import { NOMES_DIA_CURTO, paraISO } from '../calculations';
 import type { DiaEscala, Funcionario } from '../types';
@@ -9,7 +9,13 @@ const TOPO = 'bg-[var(--color-navy)] text-white';
 /** Hoje: a coluna inteira entre duas linhas verdes, só nas laterais. */
 export const COLUNA_DE_HOJE = '!border-x-2 !border-x-good';
 /** Fim de semana: as cores se invertem, coluna cinza e quadro de trabalho branco. */
-const fimDeSemana = (d: Date) => (d.getDay() === 0 || d.getDay() === 6 ? '!bg-[color-mix(in_srgb,#64748b_24%,var(--color-surface))] [&_.quadro-trabalho]:!bg-[var(--color-surface)]' : '');
+const ehFimDeSemana = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
+const fimDeSemana = (d: Date) => (ehFimDeSemana(d) ? '!bg-[color-mix(in_srgb,#64748b_24%,var(--color-surface))] [&_.quadro-trabalho]:!bg-[var(--color-surface)]' : '');
+/** Linha da pessoa: acende de leve com o mouse e fica marcada com o clique. No fim de semana o azul se soma ao cinza. */
+const LINHA_COM_MOUSE = 'group-hover/linha:!bg-[color-mix(in_srgb,#2563eb_6%,var(--color-surface))]';
+const FIM_DE_SEMANA_COM_MOUSE = 'group-hover/linha:!bg-[color-mix(in_srgb,#2563eb_10%,color-mix(in_srgb,#64748b_24%,var(--color-surface)))]';
+const LINHA_MARCADA = '!bg-[color-mix(in_srgb,#2563eb_15%,var(--color-surface))]';
+const FIM_DE_SEMANA_MARCADO = '!bg-[color-mix(in_srgb,#2563eb_24%,color-mix(in_srgb,#64748b_24%,var(--color-surface)))] [&_.quadro-trabalho]:!bg-[var(--color-surface)]';
 /** Quadro de dia trabalhado: cinza clarinho sobre a linha branca. */
 export const QUADRO_DE_TRABALHO = 'quadro-trabalho bg-[color-mix(in_srgb,#64748b_11%,var(--color-surface))]';
 /** Dia fechado, feriado ou mês sem escala não entra na contagem de quem trabalha. */
@@ -36,6 +42,7 @@ interface GradeEmLinhaProps {
 /** Grade do mês: uma linha por pessoa, as semanas lado a lado. Usada na visão Mês e na prévia da geração. */
 export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, colunas = [], contagem, semHoje }: GradeEmLinhaProps) {
   const hoje = semHoje ? '' : paraISO(new Date());
+  const [marcada, setMarcada] = useState<string | null>(null);
   return (
     <Card className="overflow-x-auto p-0">
       <table className="w-full border-separate border-spacing-0 text-xs">
@@ -71,19 +78,24 @@ export function GradeEmLinha({ semanas, funcionarios, apagado, nome, quadro, col
             const rodape = `bg-[var(--color-page)] font-bold text-[var(--color-text)] ${divisaDoSetor}`;
             return (
               <Fragment key={f.id}>
-              <tr>
-                <td className={`sticky left-0 z-10 whitespace-nowrap px-3 py-1 font-semibold text-[var(--color-text)] ${celula}`}>{nome ? nome(f) : f.nome}</td>
+              <tr
+                className="group/linha"
+                data-marcada={marcada === f.id || undefined}
+                // No quadro ou no nome só marca (o clique deles continua valendo); no espaço livre, marca e desmarca.
+                onClick={(e) => setMarcada((atual) => (atual === f.id && !(e.target as Element).closest('button') ? null : f.id))}
+              >
+                <td className={`sticky left-0 z-10 whitespace-nowrap px-3 py-1 font-semibold text-[var(--color-text)] ${celula} ${marcada === f.id ? LINHA_MARCADA : LINHA_COM_MOUSE}`}>{nome ? nome(f) : f.nome}</td>
                 {semanas.map((semana) => (
                   <Fragment key={paraISO(semana[0])}>
                     {semana.map((d, j) => (
-                      <td key={paraISO(d)} data-hoje={paraISO(d) === hoje || undefined} className={`px-0.5 py-1 ${celula} ${fimDeSemana(d)} ${j === 0 ? DIVISA : ''} ${paraISO(d) === hoje ? COLUNA_DE_HOJE : ''}`}>
+                      <td key={paraISO(d)} data-hoje={paraISO(d) === hoje || undefined} className={`px-0.5 py-1 ${celula} ${marcada === f.id ? (ehFimDeSemana(d) ? FIM_DE_SEMANA_MARCADO : LINHA_MARCADA) : `${fimDeSemana(d)} ${ehFimDeSemana(d) ? FIM_DE_SEMANA_COM_MOUSE : LINHA_COM_MOUSE}`} ${j === 0 ? DIVISA : ''} ${paraISO(d) === hoje ? COLUNA_DE_HOJE : ''}`}>
                         {quadro(f, d)}
                       </td>
                     ))}
                   </Fragment>
                 ))}
                 {colunas.map((c) => (
-                  <td key={c.titulo} className={`num whitespace-nowrap px-3 py-1 text-left font-semibold text-[var(--color-text)] ${celula} ${DIVISA}`}>{c.valor(f)}</td>
+                  <td key={c.titulo} className={`num whitespace-nowrap px-3 py-1 text-left font-semibold text-[var(--color-text)] ${celula} ${DIVISA} ${marcada === f.id ? LINHA_MARCADA : LINHA_COM_MOUSE}`}>{c.valor(f)}</td>
                 ))}
               </tr>
               {contagem && fimDoSetor && (
