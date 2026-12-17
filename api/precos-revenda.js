@@ -14,7 +14,6 @@ const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
 const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', revenda2: 'ERP_TOKEN_REVENDA2', revenda_pi: 'ERP_TOKEN_REVENDA_PI' };
 const ORIGENS = ['https://www.cearasementes.com.br', 'https://cearasementes.com.br'];
 const ORIGEM_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/; // prévia do assistente (localhost:8080...)
-const ultimoBom = {}; // reserva na memória: se o ERP cair, devolve o último resultado bom (marcado "obsoleto")
 
 function liberar(req, res) {
   const origem = req.headers.origin || '';
@@ -65,15 +64,13 @@ export default async function handler(req, res) {
       }));
     if (limite) itens = itens.slice(0, limite);
     const corpo = { tabela, geradoEm: new Date().toISOString(), total: itens.length, itens };
-    if (!limite) ultimoBom[tabela] = corpo;
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    // 5 minutos: a tabela de preço muda e o preço velho não pode ficar no ar (sem "stale-while-revalidate")
+    res.setHeader('Cache-Control', 'public, s-maxage=300');
     return res.status(200).json(corpo);
   } catch (e) {
+    // ERP fora do ar: erro de verdade (a página mostra o aviso); NUNCA devolve o último preço guardado
     console.error('precos-revenda', tabela, e?.message);
-    if (ultimoBom[tabela]) {
-      res.setHeader('Cache-Control', 'public, s-maxage=60');
-      return res.status(200).json({ ...ultimoBom[tabela], obsoleto: true });
-    }
+    res.setHeader('Cache-Control', 'no-store');
     return res.status(502).json({ erro: 'Não consegui ler os preços do ERP agora.' });
   }
 }
