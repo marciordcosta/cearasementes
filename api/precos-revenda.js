@@ -22,12 +22,16 @@ function liberar(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
 }
 
-async function pedirAoERP(base, token) {
-  const url = `${base.replace(/\/+$/, '')}/API/Ren9veCommerce/ProdutosAll`;
+async function pedirAoERP(base, token, metodo = 'ProdutosAll') {
+  const url = `${base.replace(/\/+$/, '')}/API/Ren9veCommerce/${metodo}`;
   // o manual cita "Basic" no texto e "Bearer" na figura do ProdutosGruposECommerce: tenta Basic e, se der 401, Bearer
   for (const esquema of ['Basic', 'Bearer']) {
     const r = await fetch(url, { headers: { 'Content-Type': 'application/json', Authorization: `${esquema} ${token}` }, signal: AbortSignal.timeout(25000) });
-    const j = await r.json().catch(() => null);
+    // (18/12) o ERP às vezes manda acentos em Windows-1252 (ex.: VERDÃO virava VERD�O): lê os bytes e, se não for UTF-8 válido, decodifica como Windows-1252
+    const buf = await r.arrayBuffer();
+    let txt = new TextDecoder('utf-8').decode(buf);
+    if (txt.includes('\uFFFD')) { try { txt = new TextDecoder('windows-1252').decode(buf); } catch (e) {} }
+    let j = null; try { j = JSON.parse(txt); } catch (e) {}
     const codigo = j?.Codigo ?? r.status;
     if (codigo === 401 && esquema === 'Basic') continue;
     return { codigo, mensagem: j?.Mensagem, lista: Array.isArray(j?.Objeto) ? j.Objeto : [] };
@@ -61,9 +65,16 @@ export default async function handler(req, res) {
         estoque: Number(p.Estoque) || 0,
         un: p.UnidadeMedida || '',
         ean: p.cEAN || '',
+        grupo: p.CodProdutosGrupos ?? null, // (18/12) grupo do produto no ERP (para as seções do catálogo)
       }));
+    // (18/12) nomes dos grupos (só leitura). Se falhar, os preços seguem normalmente, só sem grupos.
+    let grupos = [];
+    try {
+      const g = await pedirAoERP(process.env.ERP_URL || ERP_PADRAO, token, 'ProdutosGruposECommerce');
+      if (g.codigo === 200) grupos = g.lista.map((x) => ({ cod: x.Cod, nome: String(x.Descricao || '').trim(), pai: x.CodPai ?? null }));
+    } catch (e) { console.error('precos-revenda grupos', e?.message); }
     if (limite) itens = itens.slice(0, limite);
-    const corpo = { tabela, geradoEm: new Date().toISOString(), total: itens.length, itens };
+    const corpo = { tabela, geradoEm: new Date().toISOString(), total: itens.length, grupos, itens };
     // 5 minutos: a tabela de preço muda e o preço velho não pode ficar no ar (sem "stale-while-revalidate")
     res.setHeader('Cache-Control', 'public, s-maxage=300');
     return res.status(200).json(corpo);
