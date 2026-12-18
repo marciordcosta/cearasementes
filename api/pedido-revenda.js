@@ -22,21 +22,25 @@ const ORIGEM_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 // pública da loja (o navegador não manda status: ninguém consegue trocar) · sem a linha ou sem resposta da loja = 5 (Orçamento)
 const LOJA = 'https://www.cearasementes.com.br';
 const PAGINA = { revenda: '/pagina/revenda.html', revenda_pi: '/pagina/revenda.html', vendedor: '/pagina/revenda-vendedor.html', vendedor_pi: '/pagina/revenda-vendedor.html' };
+let ULTIMO_DIAG = '';
 const CACHE_STATUS = new Map(); // página -> { t, estado, fora } (1 minuto)
 async function statusDaPagina(tabela) {
   const pag = PAGINA[tabela], agora = Date.now(), c = CACHE_STATUS.get(pag);
   let st = c && agora - c.t < 60000 ? c : null;
   if (!st) {
-    st = { t: agora, estado: 0, fora: 0 };
+    st = { t: agora, estado: 0, fora: 0, diag: '' };
     try {
-      const r = await fetch(LOJA + pag, { signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'catalogo-pedido' } });
-      const txt = (await r.text()).replace(/<[^>]+>/g, '\n').replace(/&nbsp;|\u00a0/g, ' ');
+      const r = await fetch(LOJA + pag + '?nc=' + agora, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'Mozilla/5.0 (catalogo-pedido)', Accept: 'text/html' } });
+      const html = await r.text();
+      st.diag = `HTTP ${r.status} ${html.length}b`;
+      const txt = html.replace(/<[^>]+>/g, '\n').replace(/&nbsp;|\u00a0/g, ' ');
       const fora = txt.match(/(?:^|\n)\s*status\s*fora\s*[:=-]\s*(\d+)/i), est = txt.match(/(?:^|\n)\s*status\s*[:=-]\s*(\d+)/i);
       st.estado = est ? parseInt(est[1], 10) : 0; st.fora = fora ? parseInt(fora[1], 10) : 0;
       CACHE_STATUS.set(pag, st);
-    } catch (e) { /* loja sem resposta: fica o padrão */ }
+    } catch (e) { st.diag = 'erro ' + (e?.name || '') + ' ' + (e?.message || ''); } // loja sem resposta: fica o padrão
   }
   const padrao = parseInt(process.env.ERP_STATUS_PEDIDO || '5', 10) || 5;
+  ULTIMO_DIAG = st.diag;
   return (/_pi$/.test(tabela) ? st.fora : st.estado) || padrao;
 }
 export const config = { maxDuration: 60 }; // o ERP pode demorar (leitura de preços ~11 s + envio)
@@ -166,7 +170,7 @@ export default async function handler(req, res) {
     }];
 
     let corpo = montar(!!doc);
-    if (simular) return res.status(200).json({ simulado: true, numero, total, valorFrete, codStatus, itens, enviaria: corpo });
+    if (simular) return res.status(200).json({ simulado: true, numero, total, valorFrete, codStatus, statusDiag: ULTIMO_DIAG, itens, enviaria: corpo });
 
     // envia; se o ERP demorar além do limite, CONFERE se o pedido entrou (GET Pedido/número) antes de dar erro: nunca reenvia às cegas
     const enviar = async (c) => {
