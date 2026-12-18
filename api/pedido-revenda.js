@@ -4,7 +4,7 @@
  * configuração dessa integração (empresa, tabela, vendedor, natureza, status, "Integra com: Pedido/Pré-venda").
  *
  * Uso:  POST /api/pedido-revenda   (JSON)
- *   { tabela: 'revenda'|'revenda_pi'|'vendedor'|'vendedor_pi', itens: [{ cod: 2, q: 1 }], nome, cpf, obs, entrega, frete (texto), valorFrete (número) }
+ *   { tabela: 'revenda'|'revenda_pi'|'vendedor'|'vendedor_pi'|'catalogo'|'catalogo_pi', itens: [{ cod: 2, q: 1 }], nome, cpf, obs, entrega, frete (texto), valorFrete (número) }
  *   frete: calculado na página (peso x valor do kg, frete mínimo) · vai em ValorFrete com TipoFrete EMITENTE (a loja entrega) · fora do estado = 0 (a combinar)
  *   ?simular=1  -> só monta e devolve o pedido (lê os preços, NÃO envia ao ERP)
  * Segurança: o PREÇO vem sempre do ERP (tabela do token), nunca do navegador (o ERP não confere os valores recebidos).
@@ -14,14 +14,14 @@
  */
 
 const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
-const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', vendedor_pi: 'ERP_TOKEN_VENDEDOR_PI', revenda_pi: 'ERP_TOKEN_REVENDA_PI' };
+const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', vendedor_pi: 'ERP_TOKEN_VENDEDOR_PI', revenda_pi: 'ERP_TOKEN_REVENDA_PI', catalogo: 'ERP_TOKEN_CATALOGO', catalogo_pi: 'ERP_TOKEN_CATALOGO_PI' }; // (18/12) catalogo = catálogo padrão (tabela do balcão)
 const ORIGENS = ['https://www.cearasementes.com.br', 'https://cearasementes.com.br'];
 const ORIGEM_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 // STATUS do pedido: o ERP exige e usa o que vier no pedido (ignora o da configuração da integração) · quem escolhe é o usuário,
 // na PÁGINA da tabela no painel da loja: linhas "Status: 5" (no estado) e "Status fora: 5" (outros estados) · lido AQUI, da página
 // pública da loja (o navegador não manda status: ninguém consegue trocar) · sem a linha ou sem resposta da loja = 5 (Orçamento)
 const LOJA = 'https://www.cearasementes.com.br';
-const PAGINA = { revenda: '/pagina/revenda.html', revenda_pi: '/pagina/revenda.html', vendedor: '/pagina/revenda-vendedor.html', vendedor_pi: '/pagina/revenda-vendedor.html' };
+const PAGINA = { revenda: '/pagina/revenda.html', revenda_pi: '/pagina/revenda.html', vendedor: '/pagina/revenda-vendedor.html', vendedor_pi: '/pagina/revenda-vendedor.html', catalogo: '/pagina/catalogo.html', catalogo_pi: '/pagina/catalogo.html' };
 let ULTIMO_DIAG = '';
 const CACHE_STATUS = new Map(); // página -> { t, estado, fora } (1 minuto)
 async function statusDaPagina(tabela) {
