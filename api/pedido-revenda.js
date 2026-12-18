@@ -8,7 +8,8 @@
  *   ?simular=1  -> só monta e devolve o pedido (lê os preços, NÃO envia ao ERP)
  * Segurança: o PREÇO vem sempre do ERP (tabela do token), nunca do navegador (o ERP não confere os valores recebidos).
  * Cliente: CPF/CNPJ válido -> o ERP procura o cliente com esse documento; se não achar (erro), reenvia no cliente padrão.
- * Variáveis na Vercel: os mesmos ERP_TOKEN_* do precos-revenda · ERP_CLIENTE_PADRAO (opcional, padrão 1 = Consumidor).
+ * Variáveis na Vercel: os mesmos ERP_TOKEN_* do precos-revenda · ERP_CLIENTE_PADRAO (opcional, padrão 1 = Consumidor) ·
+ *   ERP_STATUS_PEDIDO (opcional, padrão 5 = Orçamento; o ERP exige o status no pedido).
  */
 
 const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
@@ -130,6 +131,7 @@ export default async function handler(req, res) {
       DataEmissao: hojeFortaleza(),
       ValorTotal: br(total),
       Situacao: 'N',
+      CodStatus: String(parseInt(process.env.ERP_STATUS_PEDIDO || '5', 10) || 5), // obrigatório na API (18/12: 5 = Orçamento, para os testes)
       Observacao: observacao,
       ...(comDoc ? { CPFCNPJ: doc } : { CodClientes: parseInt(process.env.ERP_CLIENTE_PADRAO || '1', 10) || 1 }),
       Itens: itens.map((x) => ({ CodProduto: String(x.cod), Quantidade: String(x.q), ValorUnitario: br(x.preco), ValorTotal: br(x.sub) })),
