@@ -1,0 +1,158 @@
+/**
+ * Envio do PEDIDO dos catálogos de revenda para o ERP360 (roda no servidor da Vercel).
+ * POST .../API/Ren9veCommerce/Pedidos com o token da MESMA integração da tabela (revenda, vendedor...): o ERP usa a
+ * configuração dessa integração (empresa, tabela, vendedor, natureza, status, "Integra com: Pedido/Pré-venda").
+ *
+ * Uso:  POST /api/pedido-revenda   (JSON)
+ *   { tabela: 'revenda'|'revenda_pi'|'vendedor'|'vendedor_pi', itens: [{ cod: 2, q: 1 }], nome, cpf, obs, entrega, frete }
+ *   ?simular=1  -> só monta e devolve o pedido (lê os preços, NÃO envia ao ERP)
+ * Segurança: o PREÇO vem sempre do ERP (tabela do token), nunca do navegador (o ERP não confere os valores recebidos).
+ * Cliente: CPF/CNPJ válido -> o ERP procura o cliente com esse documento; se não achar (erro), reenvia no cliente padrão.
+ * Variáveis na Vercel: os mesmos ERP_TOKEN_* do precos-revenda · ERP_CLIENTE_PADRAO (opcional, padrão 1 = Consumidor).
+ */
+
+const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
+const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', vendedor_pi: 'ERP_TOKEN_VENDEDOR_PI', revenda_pi: 'ERP_TOKEN_REVENDA_PI' };
+const ORIGENS = ['https://www.cearasementes.com.br', 'https://cearasementes.com.br'];
+const ORIGEM_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const LIMITE = new Map(); // ip -> envios recentes (freio simples contra abuso; vale por instância do servidor)
+
+function liberar(req, res) {
+  const origem = req.headers.origin || '';
+  if (ORIGENS.includes(origem) || ORIGEM_LOCAL.test(origem)) res.setHeader('Access-Control-Allow-Origin', origem);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Cache-Control', 'no-store');
+}
+
+const so = (t, n) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n);
+const br = (v) => (Math.round(v * 100) / 100).toFixed(2).replace('.', ','); // o ERP recebe "197,91"
+
+function cpfOk(c) {
+  if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
+  for (const t of [9, 10]) {
+    let s = 0;
+    for (let i = 0; i < t; i++) s += +c[i] * (t + 1 - i);
+    if (((s * 10) % 11) % 10 !== +c[t]) return false;
+  }
+  return true;
+}
+function cnpjOk(c) {
+  if (c.length !== 14 || /^(\d)\1+$/.test(c)) return false;
+  const dv = (n) => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += +c[i] * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return dv(12) === +c[12] && dv(13) === +c[13];
+}
+
+async function erp(base, token, caminho, corpo) {
+  const url = `${base.replace(/\/+$/, '')}/API/Ren9veCommerce/${caminho}`;
+  for (const esquema of ['Basic', 'Bearer']) {
+    const r = await fetch(url, {
+      method: corpo ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json', Authorization: `${esquema} ${token}` },
+      body: corpo ? JSON.stringify(corpo) : undefined,
+      signal: AbortSignal.timeout(25000),
+    });
+    const texto = await r.text();
+    let j = null; try { j = JSON.parse(texto); } catch (e) { /* resposta sem JSON */ }
+    const codigo = j?.Codigo ?? r.status;
+    if (codigo === 401 && esquema === 'Basic') continue;
+    return { codigo, mensagem: j?.Mensagem || '', objeto: j?.Objeto ?? (j ? '' : texto.slice(0, 300)) };
+  }
+  return { codigo: 401, mensagem: 'Não autorizado', objeto: '' };
+}
+
+function hojeFortaleza() {
+  const d = new Date(Date.now() - 3 * 3600 * 1000); // UTC-3
+  return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+}
+
+export default async function handler(req, res) {
+  liberar(req, res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido.' });
+
+  const b = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch (e) { return {}; } })() : (req.body || {});
+  const tabela = String(b.tabela || '').toLowerCase();
+  const variavel = TABELAS[tabela];
+  if (!variavel) return res.status(400).json({ erro: 'Tabela inválida.' });
+  const token = process.env[variavel];
+  if (!token) return res.status(500).json({ erro: `Falta configurar ${variavel} na Vercel.` });
+
+  // itens: código do ERP + quantidade (o preço NÃO vem daqui)
+  const pedidos = new Map();
+  for (const x of Array.isArray(b.itens) ? b.itens.slice(0, 60) : []) {
+    const cod = parseInt(x?.cod, 10), q = parseInt(x?.q, 10);
+    if (cod > 0 && q > 0 && q <= 9999) pedidos.set(cod, (pedidos.get(cod) || 0) + q);
+  }
+  if (!pedidos.size) return res.status(400).json({ erro: 'O pedido está sem produtos.' });
+
+  const doc = String(b.cpf || '').replace(/\D/g, '');
+  if (doc && !cpfOk(doc) && !cnpjOk(doc)) return res.status(400).json({ erro: 'CPF ou CNPJ inválido. Confira os números ou deixe em branco.' });
+  const simular = String(req.query.simular || '') === '1';
+
+  if (!simular) { // freio: até 6 pedidos por IP a cada 10 minutos (por instância)
+    const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'sem-ip';
+    const agora = Date.now(), lista = (LIMITE.get(ip) || []).filter((t) => agora - t < 600000);
+    if (lista.length >= 6) return res.status(429).json({ erro: 'Muitos pedidos seguidos. Aguarde alguns minutos ou fale com a loja.' });
+    lista.push(agora); LIMITE.set(ip, lista);
+  }
+
+  const base = process.env.ERP_URL || ERP_PADRAO;
+  try {
+    const p = await erp(base, token, 'ProdutosAll');
+    if (p.codigo !== 200 || !Array.isArray(p.objeto)) throw new Error(`ERP (produtos) respondeu ${p.codigo} ${p.mensagem}`);
+    const precos = new Map(p.objeto.filter((x) => x.Ativo !== false).map((x) => [Number(x.Cod), { nome: so(x.Descricao, 120), preco: Number(x.Preco) || 0 }]));
+
+    const itens = [];
+    let total = 0;
+    for (const [cod, q] of pedidos) {
+      const pr = precos.get(cod);
+      if (!pr || !(pr.preco > 0)) return res.status(409).json({ erro: `O produto ${cod} está sem preço nesta tabela agora. Atualize a página.` });
+      const sub = Math.round(pr.preco * q * 100) / 100;
+      total += sub;
+      itens.push({ cod, nome: pr.nome, q, preco: pr.preco, sub });
+    }
+    total = Math.round(total * 100) / 100;
+
+    const numero = String(Math.floor(Date.now() / 100) % 1e9).padStart(9, '0'); // número do pedido no e-commerce (o ERP guarda o dele também)
+    const nome = so(b.nome, 80), obs = so(b.obs, 1200), entrega = so(b.entrega, 60), frete = so(b.frete, 120);
+    const observacao = [
+      `Pedido pelo catálogo (${tabela}${entrega ? ', entrega: ' + entrega : ''}) nº ${numero}.`,
+      nome && `Nome: ${nome}.`,
+      doc && `CPF/CNPJ: ${doc}.`,
+      frete && `Frete: ${frete}.`,
+      obs && `Obs.: ${obs}`,
+    ].filter(Boolean).join(' ').slice(0, 2000);
+
+    const montar = (comDoc) => [{
+      NumeroPedido: numero,
+      DataEmissao: hojeFortaleza(),
+      ValorTotal: br(total),
+      Situacao: 'N',
+      Observacao: observacao,
+      ...(comDoc ? { CPFCNPJ: doc } : { CodClientes: parseInt(process.env.ERP_CLIENTE_PADRAO || '1', 10) || 1 }),
+      Itens: itens.map((x) => ({ CodProduto: String(x.cod), Quantidade: String(x.q), ValorUnitario: br(x.preco), ValorTotal: br(x.sub) })),
+    }];
+
+    let corpo = montar(!!doc);
+    if (simular) return res.status(200).json({ simulado: true, numero, total, itens, enviaria: corpo });
+
+    let r = await erp(base, token, 'Pedidos', corpo);
+    let clientePadrao = !doc;
+    if (r.codigo !== 200 && doc) { // CPF/CNPJ sem cadastro no ERP (ou recusado): vai no cliente padrão, com o documento nas observações
+      corpo = montar(false);
+      r = await erp(base, token, 'Pedidos', corpo);
+      clientePadrao = true;
+    }
+    if (r.codigo !== 200) {
+      console.error('pedido-revenda', tabela, r.codigo, r.mensagem, typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto).slice(0, 300));
+      return res.status(502).json({ erro: 'O ERP não aceitou o pedido.', codigo: r.codigo, detalhe: so(r.mensagem + ' ' + (typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto)), 400) });
+    }
+    const resposta = typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto);
+    return res.status(200).json({ ok: true, numero, erp: so(resposta, 400), clientePadrao, total, itens });
+  } catch (e) {
+    console.error('pedido-revenda', tabela, e?.message);
+    return res.status(502).json({ erro: 'Não consegui falar com o ERP agora. Tente de novo em instantes.' });
+  }
+}
