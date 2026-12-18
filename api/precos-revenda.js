@@ -54,6 +54,7 @@ export default async function handler(req, res) {
   try {
     const r = await pedirAoERP(process.env.ERP_URL || ERP_PADRAO, token);
     if (r.codigo !== 200) throw new Error(`ERP respondeu ${r.codigo} ${r.mensagem || ''}`.trim());
+    const camposErp = r.lista[0] ? Object.keys(r.lista[0]) : []; // TEMPORÁRIO (18/12): só os NOMES dos campos que o ERP manda por produto
     let itens = r.lista
       .filter((p) => p.Ativo !== false)
       .map((p) => ({
@@ -68,14 +69,13 @@ export default async function handler(req, res) {
         grupo: p.CodProdutosGrupos ?? null, // (18/12) grupo do produto no ERP (para as seções do catálogo)
       }));
     // (18/12) nomes dos grupos (só leitura). Se falhar, os preços seguem normalmente, só sem grupos.
-    let grupos = [], gruposInfo = null; // gruposInfo: diagnóstico temporário (só código de resposta e nomes dos campos, nenhum dado sensível)
+    let grupos = []; // nomes dos grupos (só funciona se o suporte do ERP vincular os grupos à integração; senão o ERP responde 400 e a lista fica vazia: o catálogo usa catalogoGrupos)
     try {
       const g = await pedirAoERP(process.env.ERP_URL || ERP_PADRAO, token, 'ProdutosGruposECommerce');
-      gruposInfo = { codigo: g.codigo, mensagem: g.mensagem || null, qtd: g.lista.length, campos: g.lista[0] ? Object.keys(g.lista[0]) : [], exemplo: g.lista[0] || null };
       if (g.codigo === 200) grupos = g.lista.map((x) => ({ cod: x.Cod ?? x.Codigo ?? x.CodProdutosGrupos, nome: String(x.Descricao ?? x.Nome ?? x.Grupo ?? '').trim(), pai: x.CodPai ?? x.CodGrupoPai ?? null })).filter((x) => x.cod != null);
-    } catch (e) { gruposInfo = { erro: String(e?.message || e) }; console.error('precos-revenda grupos', e?.message); }
+    } catch (e) { console.error('precos-revenda grupos', e?.message); }
     if (limite) itens = itens.slice(0, limite);
-    const corpo = { tabela, geradoEm: new Date().toISOString(), total: itens.length, grupos, gruposInfo, itens };
+    const corpo = { tabela, geradoEm: new Date().toISOString(), total: itens.length, grupos, camposErp, itens };
     // 5 minutos: a tabela de preço muda e o preço velho não pode ficar no ar (sem "stale-while-revalidate")
     res.setHeader('Cache-Control', 'public, s-maxage=300');
     return res.status(200).json(corpo);
