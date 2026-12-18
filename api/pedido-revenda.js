@@ -194,14 +194,13 @@ export default async function handler(req, res) {
     }
     const resposta = typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto);
     // (18/12) tenta pegar o código do documento no ERP (CodPedidos / CodPreVenda do GET Pedido/número); se não vier, segue sem ele
-    let documento = null, consulta = null;
+    let documento = null;
     try {
       const v = await erp(base, token, `Pedido/${numero}`, null, 6000);
       const o = v && v.codigo === 200 ? v.objeto : null;
-      consulta = o ? Object.keys(o) : null;
       documento = o ? (o.CodPedidos || o.CodPreVenda || null) : null;
     } catch (e) { /* sem o documento: o pedido já foi aceito */ }
-    return res.status(200).json({ ok: true, numero, documento, consulta, erp: so(resposta, 400), clientePadrao, total, valorFrete, codStatus, itens });
+    return res.status(200).json({ ok: true, numero, documento, erp: so(resposta, 400), clientePadrao, total, valorFrete, codStatus, itens });
   } catch (e) {
     console.error('pedido-revenda', tabela, e?.message);
     if (e?.incerto) return res.status(504).json({ erro: 'O ERP demorou a responder e não deu para confirmar o pedido. Não envie de novo: fale com a loja pelo WhatsApp.', incerto: true });
