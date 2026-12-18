@@ -4,7 +4,8 @@
  * configuração dessa integração (empresa, tabela, vendedor, natureza, status, "Integra com: Pedido/Pré-venda").
  *
  * Uso:  POST /api/pedido-revenda   (JSON)
- *   { tabela: 'revenda'|'revenda_pi'|'vendedor'|'vendedor_pi', itens: [{ cod: 2, q: 1 }], nome, cpf, obs, entrega, frete }
+ *   { tabela: 'revenda'|'revenda_pi'|'vendedor'|'vendedor_pi', itens: [{ cod: 2, q: 1 }], nome, cpf, obs, entrega, frete (texto), valorFrete (número) }
+ *   frete: calculado na página (peso x valor do kg, frete mínimo) · vai em ValorFrete com TipoFrete EMITENTE (a loja entrega) · fora do estado = 0 (a combinar)
  *   ?simular=1  -> só monta e devolve o pedido (lê os preços, NÃO envia ao ERP)
  * Segurança: o PREÇO vem sempre do ERP (tabela do token), nunca do navegador (o ERP não confere os valores recebidos).
  * Cliente: CPF/CNPJ válido -> o ERP procura o cliente com esse documento; se não achar (erro), reenvia no cliente padrão.
@@ -116,6 +117,8 @@ export default async function handler(req, res) {
       itens.push({ cod, nome: pr.nome, q, preco: pr.preco, sub });
     }
     total = Math.round(total * 100) / 100;
+    const valorFrete = Math.round((Number(b.valorFrete) || 0) * 100) / 100; // a rota não tem como recalcular o frete: aceita só um valor razoável
+    if (valorFrete < 0 || valorFrete > Math.max(500, total * 0.3)) return res.status(400).json({ erro: 'Valor de frete fora do esperado. Atualize a página e tente de novo.' });
 
     const numero = String(Math.floor(Date.now() / 100) % 1e9).padStart(9, '0'); // número do pedido no e-commerce (o ERP guarda o dele também)
     const nome = so(b.nome, 80), obs = so(b.obs, 1200), entrega = so(b.entrega, 60), frete = so(b.frete, 120);
@@ -130,7 +133,8 @@ export default async function handler(req, res) {
     const montar = (comDoc) => [{
       NumeroPedido: numero,
       DataEmissao: hojeFortaleza(),
-      ValorTotal: br(total),
+      ValorTotal: br(total + valorFrete),
+      ...(valorFrete > 0 ? { ValorFrete: br(valorFrete), TipoFrete: 'EMITENTE' } : {}),
       Situacao: 'N',
       CodStatus: String(parseInt(process.env.ERP_STATUS_PEDIDO || '5', 10) || 5), // obrigatório na API (18/12: 5 = Orçamento, para os testes)
       Observacao: observacao,
@@ -139,7 +143,7 @@ export default async function handler(req, res) {
     }];
 
     let corpo = montar(!!doc);
-    if (simular) return res.status(200).json({ simulado: true, numero, total, itens, enviaria: corpo });
+    if (simular) return res.status(200).json({ simulado: true, numero, total, valorFrete, itens, enviaria: corpo });
 
     // envia; se o ERP demorar além do limite, CONFERE se o pedido entrou (GET Pedido/número) antes de dar erro: nunca reenvia às cegas
     const enviar = async (c) => {
@@ -162,7 +166,7 @@ export default async function handler(req, res) {
       return res.status(502).json({ erro: 'O ERP não aceitou o pedido.', numero, codigo: r.codigo, detalhe: so(r.mensagem + ' ' + (typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto)), 400) });
     }
     const resposta = typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto);
-    return res.status(200).json({ ok: true, numero, erp: so(resposta, 400), clientePadrao, total, itens });
+    return res.status(200).json({ ok: true, numero, erp: so(resposta, 400), clientePadrao, total, valorFrete, itens });
   } catch (e) {
     console.error('pedido-revenda', tabela, e?.message);
     if (e?.incerto) return res.status(504).json({ erro: 'O ERP demorou a responder e não deu para confirmar o pedido. Não envie de novo: fale com a loja pelo WhatsApp.', incerto: true });
