@@ -16,6 +16,7 @@ const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
 const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', vendedor_pi: 'ERP_TOKEN_VENDEDOR_PI', revenda_pi: 'ERP_TOKEN_REVENDA_PI' };
 const ORIGENS = ['https://www.cearasementes.com.br', 'https://cearasementes.com.br'];
 const ORIGEM_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+export const config = { maxDuration: 60 }; // o ERP pode demorar (leitura de preços ~11 s + envio)
 const LIMITE = new Map(); // ip -> envios recentes (freio simples contra abuso; vale por instância do servidor)
 
 function liberar(req, res) {
@@ -45,14 +46,14 @@ function cnpjOk(c) {
   return dv(12) === +c[12] && dv(13) === +c[13];
 }
 
-async function erp(base, token, caminho, corpo) {
+async function erp(base, token, caminho, corpo, espera = 25000) {
   const url = `${base.replace(/\/+$/, '')}/API/Ren9veCommerce/${caminho}`;
   for (const esquema of ['Basic', 'Bearer']) {
     const r = await fetch(url, {
       method: corpo ? 'POST' : 'GET',
       headers: { 'Content-Type': 'application/json', Authorization: `${esquema} ${token}` },
       body: corpo ? JSON.stringify(corpo) : undefined,
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(espera),
     });
     const texto = await r.text();
     let j = null; try { j = JSON.parse(texto); } catch (e) { /* resposta sem JSON */ }
@@ -140,21 +141,31 @@ export default async function handler(req, res) {
     let corpo = montar(!!doc);
     if (simular) return res.status(200).json({ simulado: true, numero, total, itens, enviaria: corpo });
 
-    let r = await erp(base, token, 'Pedidos', corpo);
+    // envia; se o ERP demorar além do limite, CONFERE se o pedido entrou (GET Pedido/número) antes de dar erro: nunca reenvia às cegas
+    const enviar = async (c) => {
+      try { return await erp(base, token, 'Pedidos', c, 40000); }
+      catch (e) {
+        const v = await erp(base, token, `Pedido/${numero}`, null, 12000).catch(() => null);
+        if (v && v.codigo === 200 && v.objeto) return { codigo: 200, mensagem: 'OK', objeto: 'Pedido cadastrado (confirmado na consulta).' };
+        throw Object.assign(new Error('sem resposta do ERP ao enviar'), { incerto: true });
+      }
+    };
+    let r = await enviar(corpo);
     let clientePadrao = !doc;
     if (r.codigo !== 200 && doc) { // CPF/CNPJ sem cadastro no ERP (ou recusado): vai no cliente padrão, com o documento nas observações
       corpo = montar(false);
-      r = await erp(base, token, 'Pedidos', corpo);
+      r = await enviar(corpo);
       clientePadrao = true;
     }
     if (r.codigo !== 200) {
       console.error('pedido-revenda', tabela, r.codigo, r.mensagem, typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto).slice(0, 300));
-      return res.status(502).json({ erro: 'O ERP não aceitou o pedido.', codigo: r.codigo, detalhe: so(r.mensagem + ' ' + (typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto)), 400) });
+      return res.status(502).json({ erro: 'O ERP não aceitou o pedido.', numero, codigo: r.codigo, detalhe: so(r.mensagem + ' ' + (typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto)), 400) });
     }
     const resposta = typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto);
     return res.status(200).json({ ok: true, numero, erp: so(resposta, 400), clientePadrao, total, itens });
   } catch (e) {
     console.error('pedido-revenda', tabela, e?.message);
+    if (e?.incerto) return res.status(504).json({ erro: 'O ERP demorou a responder e não deu para confirmar o pedido. Não envie de novo: fale com a loja pelo WhatsApp.', incerto: true });
     return res.status(502).json({ erro: 'Não consegui falar com o ERP agora. Tente de novo em instantes.' });
   }
 }
