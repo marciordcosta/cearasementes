@@ -3,15 +3,15 @@
  * SÓ LÊ: chama GET .../API/Ren9veCommerce/ProdutosAll (esse método NÃO marca "última integração", ao contrário do /Produtos).
  * O token de cada revenda fica nas variáveis de ambiente da Vercel e nunca vai pro navegador nem pra resposta.
  *
- * Uso:  GET /api/precos-revenda?tabela=revenda | revenda2 | revenda_pi   (opcional: &limite=5 para testar)
+ * Uso:  GET /api/precos-revenda?tabela=revenda | vendedor | revenda_pi   (opcional: &limite=5 para testar)
  * Variáveis na Vercel:
  *   ERP_URL            (opcional) padrão https://s25.elevor.cloud/CearaSementes/ERP360
- *   ERP_TOKEN_REVENDA, ERP_TOKEN_REVENDA2, ERP_TOKEN_REVENDA_PI   (token da integração tipo API de cada revenda, gerado no ERP)
+ *   ERP_TOKEN_REVENDA, ERP_TOKEN_VENDEDOR, ERP_TOKEN_REVENDA_PI   (token da integração tipo API de cada revenda, gerado no ERP)
  * Cada integração no ERP tem a SUA "Tabela de Preço": o campo Preco que a API devolve é o dessa tabela.
  */
 
 const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
-const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', revenda2: 'ERP_TOKEN_REVENDA2', revenda_pi: 'ERP_TOKEN_REVENDA_PI' };
+const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', revenda_pi: 'ERP_TOKEN_REVENDA_PI' };
 const ORIGENS = ['https://www.cearasementes.com.br', 'https://cearasementes.com.br'];
 const ORIGEM_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/; // prévia do assistente (localhost:8080...)
 
@@ -42,7 +42,7 @@ export default async function handler(req, res) {
 
   const tabela = String(req.query.tabela || '').toLowerCase();
   const variavel = TABELAS[tabela];
-  if (!variavel) return res.status(400).json({ erro: 'Use ?tabela=revenda, revenda2 ou revenda_pi.' });
+  if (!variavel) return res.status(400).json({ erro: 'Use ?tabela=revenda, vendedor ou revenda_pi.' });
   const token = process.env[variavel];
   if (!token) return res.status(500).json({ erro: `Falta configurar ${variavel} na Vercel (e publicar de novo).` });
 
