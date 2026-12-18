@@ -1,7 +1,7 @@
 /**
  * Link de compartilhamento (WhatsApp, Facebook...) das tabelas da loja, com um ÍCONE pequeno (256x256: tabela + nome) e título próprios.
  * A loja (Loja Integrada) só entrega a logo larga e cortada; aqui a página tem as tags de pré-visualização (og:) certas
- * e, para quem clica, leva direto para a página de verdade.
+ * e, para quem clica, o navegador leva direto para a página de verdade (só por JavaScript: os robôs de prévia não seguem e leem as tags daqui).
  *
  * Links para mandar:  /l/catalogo   /l/revenda   /l/vendedor   (rotas em vercel.json)
  */
@@ -28,8 +28,7 @@ export default function handler(req, res) {
 <meta property="og:url" content="${link}">
 <meta property="og:image" content="${imagem}"><meta property="og:image:width" content="256"><meta property="og:image:height" content="256">
 <meta name="twitter:card" content="summary"><meta name="twitter:title" content="${p.titulo}"><meta name="twitter:description" content="${p.texto}"><meta name="twitter:image" content="${imagem}">
-<meta http-equiv="refresh" content="0;url=${destino}">
-<link rel="canonical" href="${destino}">
+<link rel="canonical" href="${link}">
 </head><body style="font-family:Arial,sans-serif;text-align:center;padding:40px">
 <p>Abrindo <a href="${destino}">${p.titulo}</a>…</p>
 <script>location.replace(${JSON.stringify(destino)})</script>
