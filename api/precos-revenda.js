@@ -66,6 +66,7 @@ export default async function handler(req, res) {
         estoque: Number(p.Estoque) || 0,
         un: p.UnidadeMedida || '',
         ean: p.cEAN || '',
+        peso: Number(p.PesoBruto) || 0, // (18/12) peso (kg) do cadastro no ERP: base do frete por peso
         grupo: p.CodProdutosGrupos ?? null, // (18/12) grupo do produto no ERP (para as seções do catálogo)
       }));
     // (18/12) nomes dos grupos (só leitura). Se falhar, os preços seguem normalmente, só sem grupos.
