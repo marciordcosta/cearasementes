@@ -17,6 +17,28 @@ const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
 const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', vendedor_pi: 'ERP_TOKEN_VENDEDOR_PI', revenda_pi: 'ERP_TOKEN_REVENDA_PI' };
 const ORIGENS = ['https://www.cearasementes.com.br', 'https://cearasementes.com.br'];
 const ORIGEM_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+// STATUS do pedido: o ERP exige e usa o que vier no pedido (ignora o da configuração da integração) · quem escolhe é o usuário,
+// na PÁGINA da tabela no painel da loja: linhas "Status: 5" (no estado) e "Status fora: 5" (outros estados) · lido AQUI, da página
+// pública da loja (o navegador não manda status: ninguém consegue trocar) · sem a linha ou sem resposta da loja = 5 (Orçamento)
+const LOJA = 'https://www.cearasementes.com.br';
+const PAGINA = { revenda: '/pagina/revenda.html', revenda_pi: '/pagina/revenda.html', vendedor: '/pagina/revenda-vendedor.html', vendedor_pi: '/pagina/revenda-vendedor.html' };
+const CACHE_STATUS = new Map(); // página -> { t, estado, fora } (1 minuto)
+async function statusDaPagina(tabela) {
+  const pag = PAGINA[tabela], agora = Date.now(), c = CACHE_STATUS.get(pag);
+  let st = c && agora - c.t < 60000 ? c : null;
+  if (!st) {
+    st = { t: agora, estado: 0, fora: 0 };
+    try {
+      const r = await fetch(LOJA + pag, { signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'catalogo-pedido' } });
+      const txt = (await r.text()).replace(/<[^>]+>/g, '\n').replace(/&nbsp;|\u00a0/g, ' ');
+      const fora = txt.match(/(?:^|\n)\s*status\s*fora\s*[:=-]\s*(\d+)/i), est = txt.match(/(?:^|\n)\s*status\s*[:=-]\s*(\d+)/i);
+      st.estado = est ? parseInt(est[1], 10) : 0; st.fora = fora ? parseInt(fora[1], 10) : 0;
+      CACHE_STATUS.set(pag, st);
+    } catch (e) { /* loja sem resposta: fica o padrão */ }
+  }
+  const padrao = parseInt(process.env.ERP_STATUS_PEDIDO || '5', 10) || 5;
+  return (/_pi$/.test(tabela) ? st.fora : st.estado) || padrao;
+}
 export const config = { maxDuration: 60 }; // o ERP pode demorar (leitura de preços ~11 s + envio)
 const LIMITE = new Map(); // ip -> envios recentes (freio simples contra abuso; vale por instância do servidor)
 
@@ -130,20 +152,21 @@ export default async function handler(req, res) {
       obs && `Obs.: ${obs}`,
     ].filter(Boolean).join(' ').slice(0, 2000);
 
+    const codStatus = await statusDaPagina(tabela);
     const montar = (comDoc) => [{
       NumeroPedido: numero,
       DataEmissao: hojeFortaleza(),
       ValorTotal: br(total + valorFrete),
       ...(valorFrete > 0 ? { ValorFrete: br(valorFrete), TipoFrete: 'EMITENTE' } : {}),
       Situacao: 'N',
-      CodStatus: String(parseInt(process.env.ERP_STATUS_PEDIDO || '5', 10) || 5), // obrigatório na API (18/12: 5 = Orçamento, para os testes)
+      CodStatus: String(codStatus), // obrigatório na API: o da página da tabela (Status: / Status fora:) ou 5
       Observacao: observacao,
       ...(comDoc ? { CPFCNPJ: doc } : { CodClientes: parseInt(process.env.ERP_CLIENTE_PADRAO || '1', 10) || 1 }),
       Itens: itens.map((x) => ({ CodProduto: String(x.cod), Quantidade: String(x.q), ValorUnitario: br(x.preco), ValorTotal: br(x.sub) })),
     }];
 
     let corpo = montar(!!doc);
-    if (simular) return res.status(200).json({ simulado: true, numero, total, valorFrete, itens, enviaria: corpo });
+    if (simular) return res.status(200).json({ simulado: true, numero, total, valorFrete, codStatus, itens, enviaria: corpo });
 
     // envia; se o ERP demorar além do limite, CONFERE se o pedido entrou (GET Pedido/número) antes de dar erro: nunca reenvia às cegas
     const enviar = async (c) => {
@@ -166,7 +189,7 @@ export default async function handler(req, res) {
       return res.status(502).json({ erro: 'O ERP não aceitou o pedido.', numero, codigo: r.codigo, detalhe: so(r.mensagem + ' ' + (typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto)), 400) });
     }
     const resposta = typeof r.objeto === 'string' ? r.objeto : JSON.stringify(r.objeto);
-    return res.status(200).json({ ok: true, numero, erp: so(resposta, 400), clientePadrao, total, valorFrete, itens });
+    return res.status(200).json({ ok: true, numero, erp: so(resposta, 400), clientePadrao, total, valorFrete, codStatus, itens });
   } catch (e) {
     console.error('pedido-revenda', tabela, e?.message);
     if (e?.incerto) return res.status(504).json({ erro: 'O ERP demorou a responder e não deu para confirmar o pedido. Não envie de novo: fale com a loja pelo WhatsApp.', incerto: true });
