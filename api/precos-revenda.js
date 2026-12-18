@@ -11,7 +11,7 @@
  */
 
 const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
-const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', revenda_pi: 'ERP_TOKEN_REVENDA_PI' };
+const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', vendedor_pi: 'ERP_TOKEN_VENDEDOR_PI', revenda_pi: 'ERP_TOKEN_REVENDA_PI' };
 const ORIGENS = ['https://www.cearasementes.com.br', 'https://cearasementes.com.br'];
 const ORIGEM_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/; // prévia do assistente (localhost:8080...)
 
@@ -42,7 +42,7 @@ export default async function handler(req, res) {
 
   const tabela = String(req.query.tabela || '').toLowerCase();
   const variavel = TABELAS[tabela];
-  if (!variavel) return res.status(400).json({ erro: 'Use ?tabela=revenda, vendedor ou revenda_pi.' });
+  if (!variavel) return res.status(400).json({ erro: 'Use ?tabela=revenda, vendedor, vendedor_pi ou revenda_pi.' });
   const token = process.env[variavel];
   if (!token) return res.status(500).json({ erro: `Falta configurar ${variavel} na Vercel (e publicar de novo).` });
 
