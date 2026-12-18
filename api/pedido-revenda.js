@@ -148,11 +148,14 @@ export default async function handler(req, res) {
 
     const numero = String(Math.floor(Date.now() / 100) % 1e9).padStart(9, '0'); // número do pedido no e-commerce (o ERP guarda o dele também)
     const nome = so(b.nome, 80), obs = so(b.obs, 1200), entrega = so(b.entrega, 60), frete = so(b.frete, 120);
+    const dTr = String(b.transportador || '').replace(/\D/g, ''), nTr = so(b.transportadorNome, 60); // transportador da tabela (linhas "Transportador: CNPJ Nome" da página) · só vai com frete
+    const transportador = [11, 14].includes(dTr.length) ? dTr : String(process.env.ERP_TRANSPORTADOR_CNPJ || '').replace(/\D/g, ''); // sem o da tabela: o da variável da Vercel (se existir)
     const observacao = [
-      `Pedido pelo catálogo (${tabela}${entrega ? ', entrega: ' + entrega : ''}) nº ${numero}.`,
+      `Pedido pelo catálogo (${tabela}${entrega ? ', entrega: ' + entrega : ''}).`, // (18/12, pedido) sem o nº interno do e-commerce na observação
       nome && `Nome: ${nome}.`,
       doc && `CPF/CNPJ: ${doc}.`,
       frete && `Frete: ${frete}.`,
+      valorFrete > 0 && transportador && `Transportador: ${nTr ? nTr + ' · ' : ''}${transportador}.`,
       obs && `Obs.: ${obs}`,
     ].filter(Boolean).join(' ').slice(0, 2000);
 
@@ -161,7 +164,7 @@ export default async function handler(req, res) {
       NumeroPedido: numero,
       DataEmissao: hojeFortaleza(),
       ValorTotal: br(total + valorFrete),
-      ...(valorFrete > 0 ? { ValorFrete: br(valorFrete), TipoFrete: 'EMITENTE' } : {}),
+      ...(valorFrete > 0 ? { ValorFrete: br(valorFrete), TipoFrete: 'EMITENTE', ...(transportador ? { TransportadorCPF_CNPJ: transportador } : {}) } : {}), // transportador só quando há frete (CNPJ na variável ERP_TRANSPORTADOR_CNPJ da Vercel; vazia = não envia)
       Situacao: 'N',
       CodStatus: String(codStatus), // obrigatório na API: o da página da tabela (Status: / Status fora:) ou 5
       Observacao: observacao,
