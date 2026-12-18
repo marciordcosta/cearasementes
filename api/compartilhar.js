@@ -1,0 +1,40 @@
+/**
+ * Link de compartilhamento (WhatsApp, Facebook...) das tabelas da loja, com um ÍCONE pequeno (256x256: tabela + nome) e título próprios.
+ * A loja (Loja Integrada) só entrega a logo larga e cortada; aqui a página tem as tags de pré-visualização (og:) certas
+ * e, para quem clica, leva direto para a página de verdade.
+ *
+ * Links para mandar:  /l/catalogo   /l/revenda   /l/vendedor   (rotas em vercel.json)
+ */
+const LOJA = 'https://www.cearasementes.com.br';
+const SITE = 'https://cearasementes.vercel.app';
+const PAGINAS = {
+  catalogo: { destino: '/pagina/catalogo.html', titulo: 'Catálogo de sementes | Ceará Sementes', texto: 'Preços e estoque atualizados. Monte seu pedido e envie pelo WhatsApp.' },
+  revenda: { destino: '/pagina/revenda.html', titulo: 'Tabela de revenda | Ceará Sementes', texto: 'Preços e estoque atualizados para revendas. Monte seu pedido e envie pelo WhatsApp.' },
+  vendedor: { destino: '/pagina/revenda-vendedor.html', titulo: 'Tabela do vendedor | Ceará Sementes', texto: 'Preços e estoque atualizados. Monte o pedido e envie pelo WhatsApp.' },
+};
+
+export default function handler(req, res) {
+  const chave = String(req.query.p || '').toLowerCase();
+  const p = PAGINAS[chave];
+  if (!p) return res.redirect(302, LOJA);
+  const destino = LOJA + p.destino, imagem = `${SITE}/compartilhar/icone.png`, link = `${SITE}/l/${chave}`;
+  const html = `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>${p.titulo}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="${p.texto}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Ceará Sementes"><meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="${p.titulo}"><meta property="og:description" content="${p.texto}">
+<meta property="og:url" content="${link}">
+<meta property="og:image" content="${imagem}"><meta property="og:image:width" content="256"><meta property="og:image:height" content="256">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="${p.titulo}"><meta name="twitter:description" content="${p.texto}"><meta name="twitter:image" content="${imagem}">
+<meta http-equiv="refresh" content="0;url=${destino}">
+<link rel="canonical" href="${destino}">
+</head><body style="font-family:Arial,sans-serif;text-align:center;padding:40px">
+<p>Abrindo <a href="${destino}">${p.titulo}</a>…</p>
+<script>location.replace(${JSON.stringify(destino)})</script>
+</body></html>`;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, s-maxage=3600');
+  return res.status(200).send(html);
+}
