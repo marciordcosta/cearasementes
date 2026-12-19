@@ -72,6 +72,7 @@ export default async function handler(req, res) {
         un: p.UnidadeMedida || '',
         ean: p.cEAN || '',
         peso: Number(p.PesoBruto) || 0, // (18/12) peso (kg) do cadastro no ERP: base do frete por peso
+        marca: String(p.Marca || '').trim(), // (18/12) marca/fornecedor cadastrada no ERP (aparece discreta no canto do produto no catálogo)
         grupo: p.CodProdutosGrupos ?? null, // (18/12) grupo do produto no ERP (para as seções do catálogo)
       }));
     // (18/12) nomes dos grupos (só leitura). Se falhar, os preços seguem normalmente, só sem grupos.
