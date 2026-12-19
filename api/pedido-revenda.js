@@ -175,10 +175,12 @@ export default async function handler(req, res) {
     const dTr = String(b.transportador || '').replace(/\D/g, ''), nTr = so(b.transportadorNome, 60); // transportador da tabela (linhas "Transportador: CNPJ Nome" da página) · só vai com frete
     const transportador = [11, 14].includes(dTr.length) ? dTr : String(process.env.ERP_TRANSPORTADOR_CNPJ || '').replace(/\D/g, ''); // sem o da tabela: o da variável da Vercel (se existir)
     const vendCod = parseInt(String(b.vendedor || '').replace(/\D/g, ''), 10) || 0, vendNome = so(b.vendedorNome, 60); // (19/12) vendedor escolhido na tabela do vendedor: CodFuncionarios (código do funcionário no ERP)
+    const codCli = !doc ? parseInt(String(b.codCliente || '').replace(/\D/g, '').slice(0, 8), 10) || 0 : 0; // (19/12) código do cliente no ERP (catálogo do usuário)
     const observacao = [
       `Pedido pelo catálogo (${tabela}${entrega ? ', entrega: ' + entrega : ''}).`, // (18/12, pedido) sem o nº interno do e-commerce na observação
       nome && `Nome: ${nome}.`,
       doc && `CPF/CNPJ: ${doc}.`,
+      codCli > 0 && `Código do cliente: ${codCli}.`,
       frete && `Frete: ${frete}.`,
       valorFrete > 0 && transportador && `Transportador: ${nTr ? nTr + ' · ' : ''}${transportador}.`,
       obs && `Obs.: ${obs}`,
@@ -194,7 +196,7 @@ export default async function handler(req, res) {
       Situacao: 'N',
       CodStatus: String(codStatus), // obrigatório na API: o da página da tabela (Status: / Status fora:) ou 5
       Observacao: observacao,
-      ...(comDoc ? { CPFCNPJ: doc } : { CodClientes: parseInt(process.env.ERP_CLIENTE_PADRAO || '1', 10) || 1 }),
+      ...(comDoc ? { CPFCNPJ: doc } : { CodClientes: codCli || parseInt(process.env.ERP_CLIENTE_PADRAO || '1', 10) || 1 }), // o código informado não cai no cliente padrão: se o ERP recusar, aparece o erro
       Itens: itens.map((x) => ({ CodProduto: String(x.cod), Quantidade: String(x.q), ValorUnitario: br(x.preco), ValorTotal: br(x.sub) })),
     }];
 
