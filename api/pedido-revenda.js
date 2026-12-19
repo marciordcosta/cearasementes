@@ -150,6 +150,7 @@ export default async function handler(req, res) {
     const nome = so(b.nome, 80), obs = so(b.obs, 1200), entrega = so(b.entrega, 60), frete = so(b.frete, 120);
     const dTr = String(b.transportador || '').replace(/\D/g, ''), nTr = so(b.transportadorNome, 60); // transportador da tabela (linhas "Transportador: CNPJ Nome" da página) · só vai com frete
     const transportador = [11, 14].includes(dTr.length) ? dTr : String(process.env.ERP_TRANSPORTADOR_CNPJ || '').replace(/\D/g, ''); // sem o da tabela: o da variável da Vercel (se existir)
+    const vendCod = parseInt(String(b.vendedor || '').replace(/\D/g, ''), 10) || 0, vendNome = so(b.vendedorNome, 60); // (19/12) vendedor escolhido na tabela do vendedor: CodFuncionarios (código do funcionário no ERP)
     const observacao = [
       `Pedido pelo catálogo (${tabela}${entrega ? ', entrega: ' + entrega : ''}).`, // (18/12, pedido) sem o nº interno do e-commerce na observação
       nome && `Nome: ${nome}.`,
@@ -165,6 +166,7 @@ export default async function handler(req, res) {
       DataEmissao: hojeFortaleza(),
       ValorTotal: br(total + valorFrete),
       ...(valorFrete > 0 ? { ValorFrete: br(valorFrete), TipoFrete: 'EMITENTE', ...(transportador ? { TransportadorCPF_CNPJ: transportador } : {}) } : {}), // transportador só quando há frete (CNPJ na variável ERP_TRANSPORTADOR_CNPJ da Vercel; vazia = não envia)
+      ...(vendCod > 0 ? { CodFuncionarios: vendCod } : {}),
       Situacao: 'N',
       CodStatus: String(codStatus), // obrigatório na API: o da página da tabela (Status: / Status fora:) ou 5
       Observacao: observacao,
