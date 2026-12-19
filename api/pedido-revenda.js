@@ -96,9 +96,33 @@ function hojeFortaleza() {
   return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
 }
 
+// (19/12) CONSULTA DE TESTE, só leitura (provisória): GET ?consulta=<número do pedido> ou ?desde=dd/mm/aaaa mostra os CAMPOS que o ERP devolve.
+// A rota é pública: só saem os valores de número, status, datas e códigos de vendedor; o resto vira apenas o tipo (nada de cliente, valor ou documento).
+const LIBERADO = /^(numeropedido|codstatus|status|situacao|codpedidos|codprevenda|codfuncionarios?|codvendedor|data\w*)$/i;
+function mascarar(v, chave = '') {
+  if (Array.isArray(v)) return { itens: v.length, exemplos: v.slice(0, 3).map((x) => mascarar(x, chave)) };
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mascarar(x, k)]));
+  if (LIBERADO.test(chave)) return v;
+  return v === null || v === '' ? '(vazio)' : `(${typeof v} preenchido)`;
+}
+async function consultar(req, res) {
+  const token = process.env.ERP_TOKEN_VENDEDOR;
+  const numero = String(req.query.consulta || '').replace(/\D/g, '');
+  const desde = String(req.query.desde || '');
+  const caminho = numero ? `Pedido/${numero}` : /^\d{2}\/\d{2}\/\d{4}$/.test(desde) ? `Pedido?data=${desde}` : '';
+  if (!token || !caminho) return res.status(400).json({ erro: 'Use ?consulta=número ou ?desde=dd/mm/aaaa.' });
+  try {
+    const r = await erp(process.env.ERP_URL || ERP_PADRAO, token, caminho, null, 40000);
+    return res.status(200).json({ codigo: r.codigo, mensagem: so(r.mensagem, 200), objeto: typeof r.objeto === 'string' ? `(texto com ${r.objeto.length} letras)` : mascarar(r.objeto) });
+  } catch (e) {
+    return res.status(502).json({ erro: 'Sem resposta do ERP.', tipo: e?.name || '' });
+  }
+}
+
 export default async function handler(req, res) {
   liberar(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method === 'GET' && (req.query.consulta || req.query.desde)) return consultar(req, res);
   if (req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido.' });
 
   const b = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch (e) { return {}; } })() : (req.body || {});
