@@ -12,6 +12,9 @@ export default defineConfig({
       // antiga em cache, já que o Vercel republica a cada push.
       registerType: 'autoUpdate',
       includeAssets: ['favicon-32.png', 'apple-touch-icon.png'],
+      // (18/12) o modo aplicativo (service worker) devolvia a tela do ERP para QUALQUER endereço do site: nos navegadores que já abriram o ERP,
+      // os links de compartilhamento /l/... (páginas da loja) abriam o ERP em branco. Estes caminhos passam direto pelo servidor.
+      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/l\//, /^\/compartilhar\//] },
       manifest: {
         name: 'ERP Ceará Sementes',
         short_name: 'ERP Ceará',
