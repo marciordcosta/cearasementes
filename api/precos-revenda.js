@@ -54,6 +54,12 @@ export default async function handler(req, res) {
   try {
     const r = await pedirAoERP(process.env.ERP_URL || ERP_PADRAO, token);
     if (r.codigo !== 200) throw new Error(`ERP respondeu ${r.codigo} ${r.mensagem || ''}`.trim());
+    // (18/12) teste só de leitura: ?campos=1 mostra os NOMES dos campos que o ERP manda (e quantos produtos têm cada um preenchido). Não mostra token nem preços.
+    if (req.query.campos) {
+      const cont = {}; const exemplo = {};
+      for (const p of r.lista) for (const [k, v] of Object.entries(p)) { if (v !== null && v !== '' && v !== 0 && v !== false) { cont[k] = (cont[k] || 0) + 1; if (exemplo[k] === undefined && /marca|fabric|fornec|fantasia|grupo|categoria/i.test(k)) exemplo[k] = v; } }
+      return res.status(200).json({ total: r.lista.length, camposPreenchidos: cont, exemplosMarcaGrupo: exemplo });
+    }
     let itens = r.lista
       .filter((p) => p.Ativo !== false)
       .map((p) => ({
