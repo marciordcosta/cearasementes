@@ -60,7 +60,6 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
       (usuarios.some((u) => u.usuario === nome && u.id !== usuario?.id) ? 'Já existe um usuário com esse nome.' : null) ??
       (usuario ? null : problemaDaSenha(senha, repetida)) ??
       (modulos.length === 0 ? 'Marque pelo menos um módulo.' : null) ??
-      (modulos.includes('/escalas') && !funcionarioId ? 'Escolha o funcionário, pra ele ver a própria escala.' : null) ??
       (modulos.includes('/vendas') && !Number(codigo) ? 'Informe o código de vendedor, pra ele usar o Catálogo de vendas.' : null) ??
       (modulos.includes('/vendas') && tabelas.length === 0 ? 'Marque pelo menos uma tabela do Catálogo de vendas.' : null);
     if (problema) return setErro(problema);
@@ -114,29 +113,29 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
         </label>
         <div>
           <span className={rotuloClasse}>Módulos que pode acessar</span>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 items-start gap-1.5">
             {MODULOS.map((m) => (
-              <label key={m.path} className="flex items-center gap-2 text-sm text-[var(--color-text)]">
-                <input type="checkbox" checked={modulos.includes(m.path)} onChange={(e) => setModulos(e.target.checked ? [...modulos, m.path] : modulos.filter((x) => x !== m.path))} className="accent-[var(--color-navy)]" />
-                {m.nome}
-              </label>
+              <div key={m.path}>
+                <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                  <input type="checkbox" checked={modulos.includes(m.path)} onChange={(e) => setModulos(e.target.checked ? [...modulos, m.path] : modulos.filter((x) => x !== m.path))} className="accent-[var(--color-navy)]" />
+                  {m.nome}
+                </label>
+                {m.path === '/vendas' && modulos.includes('/vendas') && (
+                  // As tabelas liberadas ficam como subitens do Catálogo de vendas.
+                  <div className="mt-1.5 ml-1.5 space-y-1.5 border-l border-[var(--color-line)] pl-3.5">
+                    {TABELAS_CATALOGO.map((t) => (
+                      <label key={t.chave} className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                        <input type="checkbox" checked={tabelas.includes(t.chave)} onChange={(e) => setTabelas(e.target.checked ? [...tabelas, t.chave] : tabelas.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
+                        {t.nome}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
             ))}
           </div>
           {modulos.some((m) => m !== '/escalas' && m !== '/vendas') && <p className="mt-2 rounded-md bg-warn-soft p-2 text-xs text-warn">{admin && modulos.includes('/escalas') ? 'Os módulos marcados mostram todos os dados.' : 'Só nas Escalas ele vê apenas o que é dele. Os outros módulos marcados mostram todos os dados.'}</p>}
         </div>
-        {modulos.includes('/vendas') && (
-          <div>
-            <span className={rotuloClasse}>Tabelas do Catálogo de vendas</span>
-            <div className="grid grid-cols-3 gap-1.5">
-              {TABELAS_CATALOGO.map((t) => (
-                <label key={t.chave} className="flex items-center gap-2 text-sm text-[var(--color-text)]">
-                  <input type="checkbox" checked={tabelas.includes(t.chave)} onChange={(e) => setTabelas(e.target.checked ? [...tabelas, t.chave] : tabelas.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
-                  {t.nome}
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
         {modulos.includes('/vendas') && (
           <label className="block">
             <span className={rotuloClasse}>Código de vendedor</span>
