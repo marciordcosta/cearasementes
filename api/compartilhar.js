@@ -3,12 +3,13 @@
  * A loja (Loja Integrada) só entrega a logo larga e cortada; aqui a página tem as tags de pré-visualização (og:) certas
  * e, para quem clica, o navegador leva direto para a página de verdade (só por JavaScript: os robôs de prévia não seguem e leem as tags daqui).
  *
- * Links para mandar:  /l/catalogo   /l/revenda   /l/vendedor   /l/usuario   (rota em vercel.json; nome desconhecido vai para a loja, nunca para o login do ERP)
+ * Links para mandar:  /l/padrao   /l/revenda   /l/usuario   (/l/catalogo e /l/vendedor: links antigos, continuam abrindo)   (rota em vercel.json; nome desconhecido vai para a loja, nunca para o login do ERP)
  */
 const LOJA = 'https://www.cearasementes.com.br';
 const SITE = 'https://cearasementes.vercel.app';
 const PAGINAS = {
   usuario: { destino: '/pagina/catalogo-usuario.html', titulo: 'Catálogo de vendas | Ceará Sementes', texto: 'Preços e estoque atualizados.' },
+  padrao: { destino: '/pagina/catalogo.html', titulo: 'Catálogo de sementes | Ceará Sementes', texto: 'Preços e estoque atualizados. Monte seu pedido e envie pelo WhatsApp.' },
   catalogo: { destino: '/pagina/catalogo.html', titulo: 'Catálogo de sementes | Ceará Sementes', texto: 'Preços e estoque atualizados. Monte seu pedido e envie pelo WhatsApp.' },
   revenda: { destino: '/pagina/revenda.html', titulo: 'Tabela de revenda | Ceará Sementes', texto: 'Preços e estoque atualizados para revendas. Monte seu pedido e envie pelo WhatsApp.' },
   vendedor: { destino: '/pagina/catalogo-usuario.html', titulo: 'Catálogo de vendas | Ceará Sementes', texto: 'Preços e estoque atualizados.' }, // a tabela do vendedor só abre com login
