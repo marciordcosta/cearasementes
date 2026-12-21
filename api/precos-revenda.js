@@ -53,7 +53,7 @@ export default async function handler(req, res) {
   const tabela = String(b.tabela || req.query.tabela || '').toLowerCase();
   const variavel = TABELAS[tabela];
   if (!variavel) return res.status(400).json({ erro: 'Use ?tabela=revenda, revenda_pi, vendedor, vendedor_pi, catalogo ou catalogo_pi.' });
-  const token = process.env[variavel];
+  const token = process.env[variavel] || (tabela === 'catalogo_pi' ? process.env.ERP_TOKEN_CATALOGO : ''); // (21/12) catálogo Padrão fora do estado: a MESMA tabela (só não calcula frete)
   if (!token) return res.status(500).json({ erro: `Falta configurar ${variavel} na Vercel (e publicar de novo).` });
 
   const fechada = tabelaFechada(tabela);
