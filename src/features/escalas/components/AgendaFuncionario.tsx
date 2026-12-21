@@ -91,7 +91,7 @@ export function AgendaFuncionario({ funcionario, funcionarios, setores, ctx, sol
                   {Number(dia.data.slice(8))}
                   <MarcaAdiantamento ctx={ctx} funcionarioId={funcionario.id} data={dia.data} />
                 </span>
-                <span className="num max-w-full truncate font-semibold">{dia.extra ? 'Extra' : registro?.entrada && dia.status !== 'falta' ? `${registro.entrada}–${registro.saida ?? '…'}` : dia.trabalha ? `${dia.inicio}–${dia.fim}` : rotuloDoDia(dia)}</span>
+                <span className="num max-w-full truncate font-semibold">{registro?.entrada && dia.status !== 'falta' ? `${registro.entrada}–${registro.saida ?? '…'}` : dia.extra ? 'Extra' : dia.trabalha ? `${dia.inicio}–${dia.fim}` : rotuloDoDia(dia)}</span>
                 {folgaDeTroca(dia) && !pendente && <ArrowLeftRight data-troca size={14} strokeWidth={2.5} aria-label="Troca" />}
                 <SaldoDoDia a={a} className="text-[11px]" />
                 {pendente && <span className="max-w-full truncate text-[11px] font-bold text-warn">{textoPendente(pendente, dia.trabalha)}</span>}

@@ -68,7 +68,7 @@ export function EscalaDia({ funcionarios, setores, ctx, data, admin, pendentes, 
                         const diferenca = a.extra - a.semana - a.debito;
                         return (
                           <>
-                            {!dia.extra && dia.status !== 'falta' && !f.semHorario && a.registro?.entrada ? <HorarioRealizado a={a} /> : rotuloDoDia(dia, f.semHorario)}
+                            {dia.status !== 'falta' && !f.semHorario && a.registro?.entrada ? <HorarioRealizado a={a} /> : rotuloDoDia(dia, f.semHorario)}
                             {folgaDeTroca(dia) && <ArrowLeftRight data-troca size={13} strokeWidth={2.5} aria-label="Troca" className="ml-1 inline" />}
                             <MarcaAdiantamento ctx={ctx} funcionarioId={f.id} data={dia.data} className="ml-1 inline-block align-middle" />
                             {!dia.extra && dia.status !== 'falta' && (Math.round(diferenca * 60) !== 0 || a.abonado > 0.001) && (

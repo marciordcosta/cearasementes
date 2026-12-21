@@ -367,12 +367,13 @@ export function EscalasPage() {
     );
   }
 
-  async function onSalvarDia(input: ExcecaoInput) {
+  async function onSalvarDia(input: ExcecaoInput, ponto?: PontoInput | null) {
     if (!podeMudar(input.funcionarioId, input.data)) return;
     const rotulo = input.tipo === 'falta' ? 'Registrou falta' : input.tipo === 'extra' ? 'Marcou dia extra' : input.tipo === 'folga' ? 'Marcou folga' : 'Ajustou o dia (trabalha)';
     const ok = await executar(
       async () => {
         await salvarExcecao(input);
+        if (ponto) await salvarPonto(ponto);
         setDiaEditando(null);
       },
       'Falha ao salvar o ajuste do dia.',
@@ -383,10 +384,10 @@ export function EscalasPage() {
       oferecerAviso([input.data], { funcionario, texto: `${input.tipo === 'folga' ? 'você terá folga' : input.tipo === 'extra' ? 'você tem um dia extra' : 'você vai trabalhar'} em ${dataCurta(input.data)}.` });
   }
 
-  function onExtra() {
+  function onExtra(ponto: PontoInput | null) {
     if (!diaEditando) return;
     const { funcionario, dia } = diaEditando;
-    onSalvarDia({ funcionarioId: funcionario.id, data: dia.data, tipo: 'extra', horarioInicio: null, horarioFim: null, observacao: '' });
+    onSalvarDia({ funcionarioId: funcionario.id, data: dia.data, tipo: 'extra', horarioInicio: null, horarioFim: null, observacao: '' }, ponto);
   }
 
   async function onDesfazerExtra() {

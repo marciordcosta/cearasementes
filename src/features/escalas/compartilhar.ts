@@ -266,8 +266,8 @@ function desenharAgenda(f: Funcionario, ano: number, mes0: number, ctx: Contexto
         }
       }
     };
-    if (!dia.extra && dia.status !== 'falta' && registro?.entrada) {
-      const marcou = dia.trabalha && (a.extra > 0.001 || a.debito > 0.001 || a.abonado > 0.001);
+    if (dia.status !== 'falta' && registro?.entrada) {
+      const marcou = dia.trabalha && !dia.extra && (a.extra > 0.001 || a.debito > 0.001 || a.abonado > 0.001);
       const fundoDa = (soma: boolean, tira: boolean) => (!marcou ? undefined : soma ? AZUL : tira ? VERMELHO : undefined);
       const { entrada, saida } = registro;
       escrever([[entrada!, cor, fundoDa(entrada! < (dia.inicio ?? ''), entrada! > (dia.inicio ?? ''))], ['–', cor], [saida ?? '…', cor, saida ? fundoDa(saida > (dia.fim ?? ''), saida < (dia.fim ?? '')) : undefined]], 35, 'bold 12px Arial');

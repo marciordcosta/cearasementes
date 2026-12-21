@@ -37,7 +37,8 @@ interface EditorDoDiaProps extends DadosDoDia {
   /** Banco de horas: logo abaixo do saldo do dia. */
   banco: ReactNode;
   podeExtra: boolean;
-  onExtra: () => void;
+  /** Leva junto o horário digitado e ainda não salvo. */
+  onExtra: (ponto: PontoInput | null) => void;
   onDesfazerExtra: () => void;
   onRegistrarFalta: () => void;
   onDesfazerFalta: (excecaoId: string) => void;
@@ -234,7 +235,7 @@ export function EditorDoDia(p: EditorDoDiaProps) {
           </BotaoIcone>
         )}
         {p.podeExtra && (
-          <BotaoIcone rotulo="Extra" dica="Extra: vira dia de trabalho e as horas vão pro banco" className={laranja} onClick={p.onExtra}>
+          <BotaoIcone rotulo="Extra" dica="Extra: vira dia de trabalho e as horas vão pro banco" className={laranja} disabled={horario.invalido && !horario.ponto?.entrada} onClick={() => p.onExtra(horario.ponto)}>
             <CirclePlus size={20} />
           </BotaoIcone>
         )}

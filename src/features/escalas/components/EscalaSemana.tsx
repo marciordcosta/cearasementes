@@ -69,8 +69,8 @@ function Turno({ selo, apuracao, semHorario, justificativa, admin, hoje, pendent
     detalhe = null;
   }
 
-  // Dia extra leva só a etiqueta: o horário ainda é incerto, e o tempo fica na janela do dia.
-  if (dia.extra) {
+  // Dia extra sem lançamento leva só a etiqueta: o horário ainda é incerto.
+  if (dia.extra && !registro?.entrada) {
     titulo = 'Extra';
     detalhe = null;
   }

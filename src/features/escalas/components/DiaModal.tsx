@@ -5,7 +5,7 @@ import { apurarDia } from '../ponto';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { deISO, NOMES_DIA, paraISO } from '../calculations';
-import type { ExcecaoInput } from '../api';
+import type { ExcecaoInput, PontoInput } from '../api';
 import { descricaoDoPedido, folgaTrocavel } from '../solicitacoes';
 import { Observacao } from './Observacao';
 import { ETIQUETA } from './SaldoDoDia';
@@ -26,7 +26,7 @@ interface DiaModalProps {
   /** Abre a troca de folga com um colega do mesmo setor. */
   onTrocar: () => void;
   /** Dia de descanso vira trabalho extra, e o contrário. */
-  onExtra: () => void;
+  onExtra: (ponto: PontoInput | null) => void;
   onDesfazerExtra: () => void;
   /** Pedidos pendentes que mexem nesse dia. */
   pedidos: Solicitacao[];
