@@ -45,6 +45,7 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
   const [nome, setNome] = useState(usuario?.usuario ?? '');
   const [funcionarioId, setFuncionarioId] = useState(usuario?.funcionarioId ?? '');
   const [modulos, setModulos] = useState(usuario?.modulos ?? ['/escalas']);
+  const [admin, setAdmin] = useState(usuario?.admin ?? false);
   const [senha, setSenha] = useState('');
   const [repetida, setRepetida] = useState('');
   const [erro, setErro] = useState<string | null>(null);
@@ -61,7 +62,7 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
     if (problema) return setErro(problema);
     setSalvando(true);
     try {
-      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false }, usuario?.id ?? null, senha);
+      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas') }, usuario?.id ?? null, senha);
       onClose();
     } catch (e) {
       setErro(mensagemDeErro(e, 'Falha ao salvar o usuário.'));
@@ -117,8 +118,17 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
               </label>
             ))}
           </div>
-          {modulos.some((m) => m !== '/escalas') && <p className="mt-2 rounded-md bg-warn-soft p-2 text-xs text-warn">Só nas Escalas ele vê apenas o que é dele. Os outros módulos marcados mostram todos os dados.</p>}
+          {modulos.some((m) => m !== '/escalas') && <p className="mt-2 rounded-md bg-warn-soft p-2 text-xs text-warn">{admin && modulos.includes('/escalas') ? 'Os módulos marcados mostram todos os dados.' : 'Só nas Escalas ele vê apenas o que é dele. Os outros módulos marcados mostram todos os dados.'}</p>}
         </div>
+        {modulos.includes('/escalas') && (
+          <label className="flex items-start gap-2 text-sm text-[var(--color-text)]">
+            <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} className="mt-1 accent-[var(--color-navy)]" />
+            <span>
+              Administrador das Escalas
+              <span className="block text-xs text-[var(--color-text-soft)]">Edita a escala de todos, vê horas, salários e pagamentos. Não acessa as configurações nem os usuários.</span>
+            </span>
+          </label>
+        )}
         {erro && <p className="rounded-md bg-bad-soft p-2 text-xs text-bad">{erro}</p>}
       </div>
     </Modal>
@@ -238,6 +248,7 @@ export function UsuariosPage() {
                     <p className="font-semibold text-[var(--color-text)]">
                       {u.usuario}
                       <span className={`ml-2 rounded px-1.5 py-0.5 text-xs font-semibold ${u.bloqueado ? 'bg-bad-soft text-bad' : 'bg-good-soft text-good'}`}>{u.bloqueado ? 'Bloqueado' : 'Ativo'}</span>
+                      {u.admin && <span className="ml-1.5 rounded bg-warn-soft px-1.5 py-0.5 text-xs font-semibold text-warn">Admin</span>}
                     </p>
                     <p className="text-xs text-[var(--color-text-soft)]">
                       {nomeDoFuncionario(u.funcionarioId)} · {MODULOS.filter((m) => u.modulos.includes(m.path)).map((m) => m.nome).join(', ')}

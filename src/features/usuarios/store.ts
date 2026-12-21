@@ -22,6 +22,8 @@ export interface UsuarioSistema {
   funcionarioId: string | null;
   modulos: string[];
   bloqueado: boolean;
+  /** Administrador das Escalas: opera tudo, menos as configurações. */
+  admin?: boolean;
 }
 
 const CHAVE = 'usuarios.rascunho.v1';

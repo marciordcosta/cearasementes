@@ -17,10 +17,10 @@ function conferir({ error }) {
   throw new Recusa(error.message);
 }
 
-function cadastro({ usuario, funcionarioId, modulos }) {
+function cadastro({ usuario, funcionarioId, modulos, admin }) {
   if (typeof usuario !== 'string' || usuario.length < 3 || !NOME_VALIDO.test(usuario)) throw new Recusa('Nome de usuário inválido.');
   if (!Array.isArray(modulos) || !modulos.length || modulos.some((m) => !MODULOS.includes(m))) throw new Recusa('Marque pelo menos um módulo.');
-  return { usuario, funcionario_id: funcionarioId || null, modulos };
+  return { usuario, funcionario_id: funcionarioId || null, modulos, admin: !!admin && modulos.includes('/escalas') };
 }
 
 function senhaValida(senha) {

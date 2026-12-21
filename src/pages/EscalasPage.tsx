@@ -145,10 +145,15 @@ export function EscalasPage() {
   const usuarios = useUsuarios();
   const simulado = useVerComo();
   // Só no rascunho: a tela como um usuário criado no módulo Usuários veria.
-  const usuario = rascunho ? simulado : perfil;
+  const logado = rascunho ? simulado : perfil;
+  // Usuário marcado como administrador: vê e opera como o administrador, menos as configurações.
+  const gestor = !!logado?.admin;
+  /** Preenchido só pra quem tem a visão restrita de funcionário. */
+  const usuario = gestor ? null : logado;
   // Sem sessão só se chega aqui pela prévia local (ver App.tsx), que é do próprio administrador.
-  const admin = (!session || ehAdministrador(email)) && !usuario;
-  const quem = usuario ? `${usuario.usuario}@${DOMINIO_USUARIOS}` : email || 'prévia local';
+  const admin = !usuario && (gestor || !session || ehAdministrador(email));
+  const configura = admin && !gestor;
+  const quem = logado ? `${logado.usuario}@${DOMINIO_USUARIOS}` : email || 'prévia local';
 
   const chave = ['escalas', rascunho ? 'rascunho' : 'banco'];
   const consultaFuncionarios = useQuery({ queryKey: [...chave, 'funcionarios'], queryFn: fetchFuncionarios });
@@ -711,7 +716,7 @@ export function EscalasPage() {
       topbarNavy
       rolagemEstavel
       title="Escalas"
-      mostrarParametrizacao={admin}
+      mostrarParametrizacao={configura}
       onAbrirParametrizacao={() => setMostrarConfiguracao(true)}
       actions={
         <div className="flex gap-2">
@@ -754,7 +759,7 @@ export function EscalasPage() {
                   Ver como
                   <select
                     aria-label="Ver como"
-                    value={usuario?.id ?? ''}
+                    value={logado?.id ?? ''}
                     onChange={(e) => {
                       definirVerComo(e.target.value);
                       setDiaEditando(null);
@@ -950,7 +955,7 @@ export function EscalasPage() {
         )}
       </div>
 
-      <Modal open={admin && mostrarConfiguracao} title="Parametrização — Escalas de Trabalho" onClose={() => setMostrarConfiguracao(false)} widthClassName="max-w-[95vw]">
+      <Modal open={configura && mostrarConfiguracao} title="Parametrização — Escalas de Trabalho" onClose={() => setMostrarConfiguracao(false)} widthClassName="max-w-[95vw]">
         <div className="space-y-5">
           <TabToggle
             className="flex-wrap"
