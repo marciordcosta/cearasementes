@@ -8,18 +8,23 @@
  *   ERP_URL            (opcional) padrão https://s25.elevor.cloud/CearaSementes/ERP360
  *   ERP_TOKEN_REVENDA, ERP_TOKEN_VENDEDOR, ERP_TOKEN_REVENDA_PI   (token da integração tipo API de cada revenda, gerado no ERP)
  * Cada integração no ERP tem a SUA "Tabela de Preço": o campo Preco que a API devolve é o dessa tabela.
+ * Tabela do vendedor (vendedor, vendedor_pi): só com login. POST { tabela, passe } do catálogo do usuário (api/catalogo-entrar.js); 401 = entrar de novo, 403 = tabela não liberada.
  */
+import { criarBanco, podeTabela, tabelaFechada, vendedorDoPasse } from './_sessao.js';
 
 const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
 const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', vendedor_pi: 'ERP_TOKEN_VENDEDOR_PI', revenda_pi: 'ERP_TOKEN_REVENDA_PI', catalogo: 'ERP_TOKEN_CATALOGO', catalogo_pi: 'ERP_TOKEN_CATALOGO_PI' }; // (18/12) catalogo = catálogo padrão (tabela do balcão)
 const ORIGENS = ['https://www.cearasementes.com.br', 'https://cearasementes.com.br'];
 const ORIGEM_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/; // prévia do assistente (localhost:8080...)
 
+const GUARDADO = new Map(); // tabela do vendedor -> { t, corpo }: os mesmos 5 minutos das outras, na memória do servidor
+
 function liberar(req, res) {
   const origem = req.headers.origin || '';
   if (ORIGENS.includes(origem) || ORIGEM_LOCAL.test(origem)) res.setHeader('Access-Control-Allow-Origin', origem);
   res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 }
 
 async function pedirAoERP(base, token, metodo = 'ProdutosAll') {
@@ -42,13 +47,26 @@ async function pedirAoERP(base, token, metodo = 'ProdutosAll') {
 export default async function handler(req, res) {
   liberar(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method !== 'GET') return res.status(405).json({ erro: 'Método não permitido.' });
+  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido.' });
 
-  const tabela = String(req.query.tabela || '').toLowerCase();
+  const b = req.method === 'POST' && req.body && typeof req.body === 'object' ? req.body : {};
+  const tabela = String(b.tabela || req.query.tabela || '').toLowerCase();
   const variavel = TABELAS[tabela];
   if (!variavel) return res.status(400).json({ erro: 'Use ?tabela=revenda, revenda_pi, vendedor, vendedor_pi, catalogo ou catalogo_pi.' });
   const token = process.env[variavel];
   if (!token) return res.status(500).json({ erro: `Falta configurar ${variavel} na Vercel (e publicar de novo).` });
+
+  const fechada = tabelaFechada(tabela);
+  if (fechada) {
+    res.setHeader('Cache-Control', 'no-store'); // nunca no cache público da Vercel
+    let quem;
+    try { quem = await vendedorDoPasse(criarBanco(), b.passe); }
+    catch (e) { console.error('precos-revenda passe', e?.message); return res.status(502).json({ erro: 'Não consegui conferir o seu acesso agora. Tente de novo em instantes.' }); }
+    if (quem.recusa) return res.status(401).json({ erro: quem.recusa, entrar: true });
+    if (!podeTabela(quem, tabela)) return res.status(403).json({ erro: 'Esta tabela não está liberada para o seu usuário.' });
+    const g = GUARDADO.get(tabela);
+    if (g && Date.now() - g.t < 300000 && !req.query.campos && !req.query.limite) return res.status(200).json(g.corpo);
+  }
 
   const limite = Math.max(0, parseInt(String(req.query.limite || '0'), 10) || 0);
   try {
@@ -84,7 +102,8 @@ export default async function handler(req, res) {
     if (limite) itens = itens.slice(0, limite);
     const corpo = { tabela, geradoEm: new Date().toISOString(), total: itens.length, grupos, itens };
     // 5 minutos: a tabela de preço muda e o preço velho não pode ficar no ar (sem "stale-while-revalidate")
-    res.setHeader('Cache-Control', 'public, s-maxage=300');
+    if (fechada) { if (!limite) GUARDADO.set(tabela, { t: Date.now(), corpo }); }
+    else res.setHeader('Cache-Control', 'public, s-maxage=300');
     return res.status(200).json(corpo);
   } catch (e) {
     // ERP fora do ar: erro de verdade (a página mostra o aviso); NUNCA devolve o último preço guardado

@@ -12,9 +12,10 @@
  * Variáveis na Vercel: os mesmos ERP_TOKEN_* do precos-revenda · ERP_CLIENTE_PADRAO (opcional, padrão 1 = Consumidor) ·
  *   ERP_STATUS_PEDIDO (opcional, padrão 5 = Orçamento; o ERP exige o status no pedido).
  * Catálogo do usuário: manda catalogoUsuario: true e o passe da entrada (api/catalogo-entrar.js); sem passe válido = 401. O vendedor é o do
- * cadastro de quem entrou, nunca o do navegador (na tabela do vendedor vale o escolhido na lista da página dela).
+ * cadastro de quem entrou, nunca o do navegador, e só valem as tabelas liberadas para ele. A tabela do vendedor só existe com passe.
+ * Catálogo e revenda sem passe (páginas abertas): pedido sem vendedor e sem código de cliente.
  */
-import { criarBanco, vendedorDoPasse } from './_sessao.js';
+import { criarBanco, podeTabela, tabelaFechada, vendedorDoPasse } from './_sessao.js';
 
 const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
 const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', vendedor_pi: 'ERP_TOKEN_VENDEDOR_PI', revenda_pi: 'ERP_TOKEN_REVENDA_PI', catalogo: 'ERP_TOKEN_CATALOGO', catalogo_pi: 'ERP_TOKEN_CATALOGO_PI' }; // (18/12) catalogo = catálogo padrão (tabela do balcão)
@@ -147,12 +148,12 @@ export default async function handler(req, res) {
   if (doc && !cpfOk(doc) && !cnpjOk(doc)) return res.status(400).json({ erro: 'CPF ou CNPJ inválido. Confira os números ou deixe em branco.' });
   const simular = String(req.query.simular || '') === '1';
 
-  if (b.catalogoUsuario || b.passe) {
-    let quem;
+  let quem = null;
+  if (b.catalogoUsuario || b.passe || tabelaFechada(tabela)) {
     try { quem = await vendedorDoPasse(criarBanco(), b.passe); }
     catch (e) { console.error('pedido-revenda passe', e?.message); return res.status(502).json({ erro: 'Não consegui conferir o seu acesso agora. Tente de novo em instantes.' }); }
     if (quem.recusa) return res.status(401).json({ erro: quem.recusa, entrar: true });
-    if (!/^vendedor/.test(tabela)) { b.vendedor = quem.cod; b.vendedorNome = quem.nome; }
+    if (!podeTabela(quem, tabela)) return res.status(403).json({ erro: 'Esta tabela não está liberada para o seu usuário.' });
   }
 
   if (!simular) { // freio: até 6 pedidos por IP a cada 10 minutos (por instância)
@@ -185,8 +186,8 @@ export default async function handler(req, res) {
     const nome = so(b.nome, 80), obs = so(b.obs, 1200), entrega = so(b.entrega, 60), frete = so(b.frete, 120);
     const dTr = String(b.transportador || '').replace(/\D/g, ''), nTr = so(b.transportadorNome, 60); // transportador da tabela (linhas "Transportador: CNPJ Nome" da página) · só vai com frete
     const transportador = [11, 14].includes(dTr.length) ? dTr : String(process.env.ERP_TRANSPORTADOR_CNPJ || '').replace(/\D/g, ''); // sem o da tabela: o da variável da Vercel (se existir)
-    const vendCod = parseInt(String(b.vendedor || '').replace(/\D/g, ''), 10) || 0, vendNome = so(b.vendedorNome, 60); // (19/12) vendedor escolhido na tabela do vendedor: CodFuncionarios (código do funcionário no ERP)
-    const codCli = !doc ? parseInt(String(b.codCliente || '').replace(/\D/g, '').slice(0, 8), 10) || 0 : 0; // (19/12) código do cliente no ERP (catálogo do usuário)
+    const vendCod = quem ? quem.cod : 0; // CodFuncionarios (código do funcionário no ERP) de quem entrou
+    const codCli = quem && !doc ? parseInt(String(b.codCliente || '').replace(/\D/g, '').slice(0, 8), 10) || 0 : 0; // (19/12) código do cliente no ERP (catálogo do usuário)
     const observacao = [
       `Pedido pelo catálogo (${tabela}${entrega ? ', entrega: ' + entrega : ''}).`, // (18/12, pedido) sem o nº interno do e-commerce na observação
       nome && `Nome: ${nome}.`,

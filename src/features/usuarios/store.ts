@@ -17,6 +17,13 @@ export const MODULOS = [
   { path: '/vendas', nome: 'Catálogo de vendas' },
 ];
 
+/** Tabelas de preço do Catálogo de vendas (loja). */
+export const TABELAS_CATALOGO = [
+  { chave: 'catalogo', nome: 'Padrão' },
+  { chave: 'revenda', nome: 'Revenda' },
+  { chave: 'vendedor', nome: 'Vendedor' },
+];
+
 export interface UsuarioSistema {
   id: string;
   usuario: string;
@@ -27,6 +34,8 @@ export interface UsuarioSistema {
   admin?: boolean;
   /** Código do funcionário no ERP360: vai como vendedor nos pedidos do Catálogo de vendas (loja). */
   codigoVendedor?: number | null;
+  /** Tabelas do Catálogo de vendas liberadas (ver TABELAS_CATALOGO). */
+  tabelas?: string[];
 }
 
 const CHAVE = 'usuarios.rascunho.v1';

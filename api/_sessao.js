@@ -7,6 +7,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
 const MODULO = '/vendas';
+const TABELAS = ['catalogo', 'revenda', 'vendedor'];
 const VALIDADE = 60 * 24 * 3600 * 1000; // 60 dias sem usar
 
 export function criarBanco() {
@@ -31,20 +32,27 @@ function lerPasse(passe) {
   return Date.now() - p.em < VALIDADE ? p : null;
 }
 
-/** Cadastro de quem pode vender: { id, nome, cod } ou { recusa: motivo }. Erro do banco sobe como exceção (não é recusa). */
+/** Cadastro de quem pode vender: { id, nome, cod, tabelas } ou { recusa: motivo }. Erro do banco sobe como exceção (não é recusa). */
 export async function vendedorDoUsuario(banco, id, desde = null) {
   const { data: u, error } = await banco.from('usuarios').select('*').eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!u || u.bloqueado || !u.modulos.includes(MODULO)) return { recusa: 'Seu usuário não tem acesso ao catálogo de vendas. Fale com o administrador.' };
   if (desde && u.sessao_desde && desde < Date.parse(u.sessao_desde)) return { recusa: 'A senha foi trocada. Entre de novo.' };
   if (!(u.codigo_vendedor > 0)) return { recusa: 'Falta o código de vendedor no seu cadastro. Fale com o administrador.' };
+  const tabelas = TABELAS.filter((t) => (u.tabelas || []).includes(t));
+  if (!tabelas.length) return { recusa: 'Nenhuma tabela foi liberada para o seu usuário. Fale com o administrador.' };
   let nome = '';
   if (u.funcionario_id) {
     const f = await banco.from('escala_funcionarios').select('nome').eq('id', u.funcionario_id).maybeSingle();
     nome = String(f.data?.nome || '').trim();
   }
-  return { id: u.id, nome: nome || u.usuario, cod: u.codigo_vendedor };
+  return { id: u.id, nome: nome || u.usuario, cod: u.codigo_vendedor, tabelas };
 }
+
+/** A tabela do vendedor só abre com login; as outras são públicas (/pagina/catalogo e /pagina/revenda). */
+export const tabelaFechada = (tabela) => /^vendedor/.test(tabela);
+/** 'revenda_pi' (fora do estado) segue a permissão de 'revenda'. */
+export const podeTabela = (quem, tabela) => quem.tabelas.includes(tabela.replace(/_pi$/, ''));
 
 export async function vendedorDoPasse(banco, passe) {
   const p = lerPasse(passe);

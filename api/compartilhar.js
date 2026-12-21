@@ -11,7 +11,7 @@ const PAGINAS = {
   usuario: { destino: '/pagina/catalogo-usuario.html', titulo: 'Catálogo de vendas | Ceará Sementes', texto: 'Preços e estoque atualizados.' },
   catalogo: { destino: '/pagina/catalogo.html', titulo: 'Catálogo de sementes | Ceará Sementes', texto: 'Preços e estoque atualizados. Monte seu pedido e envie pelo WhatsApp.' },
   revenda: { destino: '/pagina/revenda.html', titulo: 'Tabela de revenda | Ceará Sementes', texto: 'Preços e estoque atualizados para revendas. Monte seu pedido e envie pelo WhatsApp.' },
-  vendedor: { destino: '/pagina/revenda-vendedor.html', titulo: 'Tabela do vendedor | Ceará Sementes', texto: 'Preços e estoque atualizados. Monte o pedido e envie pelo WhatsApp.' },
+  vendedor: { destino: '/pagina/catalogo-usuario.html', titulo: 'Catálogo de vendas | Ceará Sementes', texto: 'Preços e estoque atualizados.' }, // a tabela do vendedor só abre com login
 };
 
 export default function handler(req, res) {

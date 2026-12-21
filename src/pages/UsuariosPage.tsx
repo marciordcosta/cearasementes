@@ -12,7 +12,7 @@ import { emRascunho } from '@/features/escalas/modo';
 import type { Funcionario } from '@/features/escalas/types';
 import { fetchUsuarios, noServidor } from '@/features/usuarios/banco';
 import { mensagemDeErro } from '@/lib/errors';
-import { apagarUsuario, DOMINIO_USUARIOS, MODULOS, problemaDoNome, salvarUsuario, useUsuarios, useVerComo, type UsuarioSistema } from '@/features/usuarios/store';
+import { apagarUsuario, DOMINIO_USUARIOS, MODULOS, problemaDoNome, salvarUsuario, TABELAS_CATALOGO, useUsuarios, useVerComo, type UsuarioSistema } from '@/features/usuarios/store';
 
 const campoClasse = 'w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-2 text-sm text-[var(--color-text)]';
 const rotuloClasse = 'mb-1 block text-xs font-semibold text-[var(--color-text-soft)]';
@@ -47,6 +47,7 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
   const [modulos, setModulos] = useState(usuario?.modulos ?? ['/escalas']);
   const [admin, setAdmin] = useState(usuario?.admin ?? false);
   const [codigo, setCodigo] = useState(String(usuario?.codigoVendedor ?? ''));
+  const [tabelas, setTabelas] = useState(usuario?.tabelas ?? []);
   const [senha, setSenha] = useState('');
   const [repetida, setRepetida] = useState('');
   const [erro, setErro] = useState<string | null>(null);
@@ -60,11 +61,12 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
       (usuario ? null : problemaDaSenha(senha, repetida)) ??
       (modulos.length === 0 ? 'Marque pelo menos um módulo.' : null) ??
       (modulos.includes('/escalas') && !funcionarioId ? 'Escolha o funcionário, pra ele ver a própria escala.' : null) ??
-      (modulos.includes('/vendas') && !Number(codigo) ? 'Informe o código de vendedor, pra ele usar o Catálogo de vendas.' : null);
+      (modulos.includes('/vendas') && !Number(codigo) ? 'Informe o código de vendedor, pra ele usar o Catálogo de vendas.' : null) ??
+      (modulos.includes('/vendas') && tabelas.length === 0 ? 'Marque pelo menos uma tabela do Catálogo de vendas.' : null);
     if (problema) return setErro(problema);
     setSalvando(true);
     try {
-      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null }, usuario?.id ?? null, senha);
+      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null, tabelas: modulos.includes('/vendas') ? tabelas : [] }, usuario?.id ?? null, senha);
       onClose();
     } catch (e) {
       setErro(mensagemDeErro(e, 'Falha ao salvar o usuário.'));
@@ -122,6 +124,19 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
           </div>
           {modulos.some((m) => m !== '/escalas' && m !== '/vendas') && <p className="mt-2 rounded-md bg-warn-soft p-2 text-xs text-warn">{admin && modulos.includes('/escalas') ? 'Os módulos marcados mostram todos os dados.' : 'Só nas Escalas ele vê apenas o que é dele. Os outros módulos marcados mostram todos os dados.'}</p>}
         </div>
+        {modulos.includes('/vendas') && (
+          <div>
+            <span className={rotuloClasse}>Tabelas do Catálogo de vendas</span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {TABELAS_CATALOGO.map((t) => (
+                <label key={t.chave} className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                  <input type="checkbox" checked={tabelas.includes(t.chave)} onChange={(e) => setTabelas(e.target.checked ? [...tabelas, t.chave] : tabelas.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
+                  {t.nome}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
         {modulos.includes('/vendas') && (
           <label className="block">
             <span className={rotuloClasse}>Código de vendedor</span>
