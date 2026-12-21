@@ -25,11 +25,13 @@ const ORIGEM_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 // na PÁGINA da tabela no painel da loja: linhas "Status: 5" (no estado) e "Status fora: 5" (outros estados) · lido AQUI, da página
 // pública da loja (o navegador não manda status: ninguém consegue trocar) · sem a linha ou sem resposta da loja = 5 (Orçamento)
 const LOJA = 'https://www.cearasementes.com.br';
-const PAGINA = { revenda: '/pagina/revenda.html', revenda_pi: '/pagina/revenda.html', vendedor: '/pagina/revenda-vendedor.html', vendedor_pi: '/pagina/revenda-vendedor.html', catalogo: '/pagina/catalogo.html', catalogo_pi: '/pagina/catalogo.html' };
+const PAGINA = { revenda: '/pagina/revenda.html', revenda_pi: '/pagina/revenda.html', vendedor: '/pagina/catalogo-usuario.html', vendedor_pi: '/pagina/catalogo-usuario.html', catalogo: '/pagina/catalogo.html', catalogo_pi: '/pagina/catalogo.html' };
 let ULTIMO_DIAG = '';
 const CACHE_STATUS = new Map(); // página -> { t, estado, fora } (1 minuto)
-async function statusDaPagina(tabela) {
-  const pag = PAGINA[tabela], agora = Date.now(), c = CACHE_STATUS.get(pag);
+// (21/12) tabela do vendedor: o status está na página do catálogo do usuário · sem a linha lá, vale a página antiga dela (se ainda existir)
+const RESERVA = { '/pagina/catalogo-usuario.html': '/pagina/revenda-vendedor.html' };
+async function statusDaPagina(tabela, pag = PAGINA[tabela]) {
+  const agora = Date.now(), c = CACHE_STATUS.get(pag);
   let st = c && agora - c.t < 60000 ? c : null;
   if (!st) {
     st = { t: agora, estado: 0, fora: 0, diag: '' };
@@ -45,6 +47,7 @@ async function statusDaPagina(tabela) {
   }
   const padrao = parseInt(process.env.ERP_STATUS_PEDIDO || '5', 10) || 5;
   ULTIMO_DIAG = st.diag;
+  if (!st.estado && !st.fora && RESERVA[pag]) return statusDaPagina(tabela, RESERVA[pag]);
   return (/_pi$/.test(tabela) ? st.fora : st.estado) || padrao;
 }
 export const config = { maxDuration: 60 }; // o ERP pode demorar (leitura de preços ~11 s + envio)
