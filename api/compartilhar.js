@@ -21,6 +21,7 @@ export default function handler(req, res) {
   const html = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>${p.titulo}</title>
+<link rel="icon" type="image/png" href="${imagem}"><link rel="apple-touch-icon" href="${imagem}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${p.texto}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Ceará Sementes"><meta property="og:locale" content="pt_BR">
