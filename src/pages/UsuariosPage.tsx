@@ -44,7 +44,7 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
   const [salvando, setSalvando] = useState(false);
   const [nome, setNome] = useState(usuario?.usuario ?? '');
   const [funcionarioId, setFuncionarioId] = useState(usuario?.funcionarioId ?? '');
-  const [modulos, setModulos] = useState(usuario?.modulos ?? ['/escalas']);
+  const [modulos, setModulos] = useState(usuario?.modulos ?? []);
   const [admin, setAdmin] = useState(usuario?.admin ?? false);
   const [codigo, setCodigo] = useState(String(usuario?.codigoVendedor ?? ''));
   const [tabelas, setTabelas] = useState(usuario?.tabelas ?? []);
@@ -120,6 +120,17 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
                   <input type="checkbox" checked={modulos.includes(m.path)} onChange={(e) => setModulos(e.target.checked ? [...modulos, m.path] : modulos.filter((x) => x !== m.path))} className="accent-[var(--color-navy)]" />
                   {m.nome}
                 </label>
+                {m.path === '/escalas' && modulos.includes('/escalas') && (
+                  <div className="mt-1.5 ml-1.5 border-l border-[var(--color-line)] pl-3.5">
+                    <label className="flex items-start gap-2 text-sm text-[var(--color-text)]">
+                      <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} className="mt-1 accent-[var(--color-navy)]" />
+                      <span>
+                        Administrador
+                        <span className="block text-xs text-[var(--color-text-soft)]">Edita a escala de todos, vê horas, salários e pagamentos. Não acessa as configurações nem os usuários.</span>
+                      </span>
+                    </label>
+                  </div>
+                )}
                 {m.path === '/vendas' && modulos.includes('/vendas') && (
                   // As tabelas liberadas ficam como subitens do Catálogo de vendas.
                   <div className="mt-1.5 ml-1.5 space-y-1.5 border-l border-[var(--color-line)] pl-3.5">
@@ -141,15 +152,6 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
             <span className={rotuloClasse}>Código de vendedor</span>
             <input value={codigo} inputMode="numeric" maxLength={6} autoComplete="off" onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} className={campoClasse} />
             <span className="mt-1 block text-xs text-[var(--color-text-soft)]">O número do funcionário no ERP360. Vai como vendedor nos pedidos do catálogo da loja.</span>
-          </label>
-        )}
-        {modulos.includes('/escalas') && (
-          <label className="flex items-start gap-2 text-sm text-[var(--color-text)]">
-            <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} className="mt-1 accent-[var(--color-navy)]" />
-            <span>
-              Administrador das Escalas
-              <span className="block text-xs text-[var(--color-text-soft)]">Edita a escala de todos, vê horas, salários e pagamentos. Não acessa as configurações nem os usuários.</span>
-            </span>
           </label>
         )}
         {erro && <p className="rounded-md bg-bad-soft p-2 text-xs text-bad">{erro}</p>}
