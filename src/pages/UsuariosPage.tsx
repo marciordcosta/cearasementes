@@ -46,6 +46,7 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
   const [funcionarioId, setFuncionarioId] = useState(usuario?.funcionarioId ?? '');
   const [modulos, setModulos] = useState(usuario?.modulos ?? ['/escalas']);
   const [admin, setAdmin] = useState(usuario?.admin ?? false);
+  const [codigo, setCodigo] = useState(String(usuario?.codigoVendedor ?? ''));
   const [senha, setSenha] = useState('');
   const [repetida, setRepetida] = useState('');
   const [erro, setErro] = useState<string | null>(null);
@@ -58,11 +59,12 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
       (usuarios.some((u) => u.usuario === nome && u.id !== usuario?.id) ? 'Já existe um usuário com esse nome.' : null) ??
       (usuario ? null : problemaDaSenha(senha, repetida)) ??
       (modulos.length === 0 ? 'Marque pelo menos um módulo.' : null) ??
-      (modulos.includes('/escalas') && !funcionarioId ? 'Escolha o funcionário, pra ele ver a própria escala.' : null);
+      (modulos.includes('/escalas') && !funcionarioId ? 'Escolha o funcionário, pra ele ver a própria escala.' : null) ??
+      (modulos.includes('/vendas') && !Number(codigo) ? 'Informe o código de vendedor, pra ele usar o Catálogo de vendas.' : null);
     if (problema) return setErro(problema);
     setSalvando(true);
     try {
-      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas') }, usuario?.id ?? null, senha);
+      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null }, usuario?.id ?? null, senha);
       onClose();
     } catch (e) {
       setErro(mensagemDeErro(e, 'Falha ao salvar o usuário.'));
@@ -118,8 +120,15 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
               </label>
             ))}
           </div>
-          {modulos.some((m) => m !== '/escalas') && <p className="mt-2 rounded-md bg-warn-soft p-2 text-xs text-warn">{admin && modulos.includes('/escalas') ? 'Os módulos marcados mostram todos os dados.' : 'Só nas Escalas ele vê apenas o que é dele. Os outros módulos marcados mostram todos os dados.'}</p>}
+          {modulos.some((m) => m !== '/escalas' && m !== '/vendas') && <p className="mt-2 rounded-md bg-warn-soft p-2 text-xs text-warn">{admin && modulos.includes('/escalas') ? 'Os módulos marcados mostram todos os dados.' : 'Só nas Escalas ele vê apenas o que é dele. Os outros módulos marcados mostram todos os dados.'}</p>}
         </div>
+        {modulos.includes('/vendas') && (
+          <label className="block">
+            <span className={rotuloClasse}>Código de vendedor</span>
+            <input value={codigo} inputMode="numeric" maxLength={6} autoComplete="off" onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} className={campoClasse} />
+            <span className="mt-1 block text-xs text-[var(--color-text-soft)]">O número do funcionário no ERP360. Vai como vendedor nos pedidos do catálogo da loja.</span>
+          </label>
+        )}
         {modulos.includes('/escalas') && (
           <label className="flex items-start gap-2 text-sm text-[var(--color-text)]">
             <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} className="mt-1 accent-[var(--color-navy)]" />

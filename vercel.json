@@ -1,16 +1,8 @@
 {
   "rewrites": [
     {
-      "source": "/l/catalogo",
-      "destination": "/api/compartilhar?p=catalogo"
-    },
-    {
-      "source": "/l/revenda",
-      "destination": "/api/compartilhar?p=revenda"
-    },
-    {
-      "source": "/l/vendedor",
-      "destination": "/api/compartilhar?p=vendedor"
+      "source": "/l/:p",
+      "destination": "/api/compartilhar?p=:p"
     },
     {
       "source": "/(.*)",

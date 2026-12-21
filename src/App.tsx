@@ -30,6 +30,8 @@ const PAGINAS = [
   { path: '/teste-campo', Componente: TesteCampoPage },
 ];
 
+const CATALOGO_VENDAS = 'https://www.cearasementes.com.br/pagina/catalogo-usuario.html';
+
 /**
  * Em vez do <Routes> padrão do react-router (que desmonta a página inteira
  * ao sair dela — perdendo busca digitada, cotação em andamento, edição de
@@ -62,7 +64,12 @@ export default function App() {
 
   if (carregando) return null;
   if (!session && !previaSemLogin()) return <LoginPage />;
-  if (perfil && !liberada(location.pathname)) return <Navigate to={perfil.modulos[0] ?? '/escalas'} replace />;
+  if (perfil && !liberada(location.pathname)) return <Navigate to={perfil.modulos.find((m) => m !== '/vendas') ?? perfil.modulos[0] ?? '/escalas'} replace />;
+  // O Catálogo de vendas é uma página da loja: quem só tem ele não tem o que ver aqui.
+  if (location.pathname === '/vendas') {
+    window.location.replace(CATALOGO_VENDAS);
+    return null;
+  }
 
   return (
     <div className="relative min-h-screen">

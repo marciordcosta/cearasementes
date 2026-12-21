@@ -14,6 +14,7 @@ export const MODULOS = [
   { path: '/conciliacao', nome: 'Conciliação' },
   { path: '/', nome: 'Painel BI' },
   { path: '/uploads', nome: 'Uploads' },
+  { path: '/vendas', nome: 'Catálogo de vendas' },
 ];
 
 export interface UsuarioSistema {
@@ -24,6 +25,8 @@ export interface UsuarioSistema {
   bloqueado: boolean;
   /** Administrador das Escalas: opera tudo, menos as configurações. */
   admin?: boolean;
+  /** Código do funcionário no ERP360: vai como vendedor nos pedidos do Catálogo de vendas (loja). */
+  codigoVendedor?: number | null;
 }
 
 const CHAVE = 'usuarios.rascunho.v1';

@@ -7,7 +7,7 @@ import { createClient } from '@supabase/supabase-js';
 const ADMIN = 'marciordcosta@gmail.com';
 const DOMINIO = 'cearasementes.com';
 const NOME_VALIDO = /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/;
-const MODULOS = ['/escalas', '/precificacao', '/fretes', '/arquivos', '/conciliacao', '/', '/uploads'];
+const MODULOS = ['/escalas', '/precificacao', '/fretes', '/arquivos', '/conciliacao', '/', '/uploads', '/vendas'];
 
 class Recusa extends Error {}
 
@@ -17,10 +17,13 @@ function conferir({ error }) {
   throw new Recusa(error.message);
 }
 
-function cadastro({ usuario, funcionarioId, modulos, admin }) {
+function cadastro({ usuario, funcionarioId, modulos, admin, codigoVendedor }) {
   if (typeof usuario !== 'string' || usuario.length < 3 || !NOME_VALIDO.test(usuario)) throw new Recusa('Nome de usuário inválido.');
   if (!Array.isArray(modulos) || !modulos.length || modulos.some((m) => !MODULOS.includes(m))) throw new Recusa('Marque pelo menos um módulo.');
-  return { usuario, funcionario_id: funcionarioId || null, modulos, admin: !!admin && modulos.includes('/escalas') };
+  const codigo = Number(codigoVendedor) || null;
+  if (codigo !== null && !(Number.isInteger(codigo) && codigo > 0 && codigo < 1e6)) throw new Recusa('Código de vendedor inválido.');
+  if (modulos.includes('/vendas') && !codigo) throw new Recusa('Informe o código de vendedor, pra ele usar o Catálogo de vendas.');
+  return { usuario, funcionario_id: funcionarioId || null, modulos, admin: !!admin && modulos.includes('/escalas'), codigo_vendedor: codigo };
 }
 
 function senhaValida(senha) {
@@ -60,6 +63,7 @@ export default async function handler(req, res) {
       conferir(await banco.from('usuarios').update(linha).eq('id', id));
     } else if (acao === 'senha') {
       conferir(await banco.auth.admin.updateUserById(id, { password: senhaValida(dados.senha) }));
+      conferir(await banco.from('usuarios').update({ sessao_desde: new Date().toISOString() }).eq('id', id)); // o catálogo de vendas pede a senha nova
     } else if (acao === 'bloquear') {
       conferir(await banco.auth.admin.updateUserById(id, { ban_duration: dados.bloqueado ? '876000h' : 'none' }));
       conferir(await banco.from('usuarios').update({ bloqueado: !!dados.bloqueado }).eq('id', id));

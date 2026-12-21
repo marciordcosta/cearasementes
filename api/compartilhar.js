@@ -3,11 +3,12 @@
  * A loja (Loja Integrada) só entrega a logo larga e cortada; aqui a página tem as tags de pré-visualização (og:) certas
  * e, para quem clica, o navegador leva direto para a página de verdade (só por JavaScript: os robôs de prévia não seguem e leem as tags daqui).
  *
- * Links para mandar:  /l/catalogo   /l/revenda   /l/vendedor   (rotas em vercel.json)
+ * Links para mandar:  /l/catalogo   /l/revenda   /l/vendedor   /l/usuario   (rota em vercel.json; nome desconhecido vai para a loja, nunca para o login do ERP)
  */
 const LOJA = 'https://www.cearasementes.com.br';
 const SITE = 'https://cearasementes.vercel.app';
 const PAGINAS = {
+  usuario: { destino: '/pagina/catalogo-usuario.html', titulo: 'Catálogo de vendas | Ceará Sementes', texto: 'Preços e estoque atualizados.' },
   catalogo: { destino: '/pagina/catalogo.html', titulo: 'Catálogo de sementes | Ceará Sementes', texto: 'Preços e estoque atualizados. Monte seu pedido e envie pelo WhatsApp.' },
   revenda: { destino: '/pagina/revenda.html', titulo: 'Tabela de revenda | Ceará Sementes', texto: 'Preços e estoque atualizados para revendas. Monte seu pedido e envie pelo WhatsApp.' },
   vendedor: { destino: '/pagina/revenda-vendedor.html', titulo: 'Tabela do vendedor | Ceará Sementes', texto: 'Preços e estoque atualizados. Monte o pedido e envie pelo WhatsApp.' },
@@ -15,7 +16,7 @@ const PAGINAS = {
 
 export default function handler(req, res) {
   const chave = String(req.query.p || '').toLowerCase();
-  const p = PAGINAS[chave];
+  const p = Object.hasOwn(PAGINAS, chave) ? PAGINAS[chave] : null;
   if (!p) return res.redirect(302, LOJA);
   const destino = LOJA + p.destino, imagem = `${SITE}/compartilhar/icone.png`, link = `${SITE}/l/${chave}`;
   const html = `<!doctype html>

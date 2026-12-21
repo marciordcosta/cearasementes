@@ -11,7 +11,10 @@
  * Cliente: CPF/CNPJ válido -> o ERP procura o cliente com esse documento; se não achar (erro), reenvia no cliente padrão.
  * Variáveis na Vercel: os mesmos ERP_TOKEN_* do precos-revenda · ERP_CLIENTE_PADRAO (opcional, padrão 1 = Consumidor) ·
  *   ERP_STATUS_PEDIDO (opcional, padrão 5 = Orçamento; o ERP exige o status no pedido).
+ * Catálogo do usuário: manda catalogoUsuario: true e o passe da entrada (api/catalogo-entrar.js); sem passe válido = 401. O vendedor é o do
+ * cadastro de quem entrou, nunca o do navegador (na tabela do vendedor vale o escolhido na lista da página dela).
  */
+import { criarBanco, vendedorDoPasse } from './_sessao.js';
 
 const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
 const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', vendedor_pi: 'ERP_TOKEN_VENDEDOR_PI', revenda_pi: 'ERP_TOKEN_REVENDA_PI', catalogo: 'ERP_TOKEN_CATALOGO', catalogo_pi: 'ERP_TOKEN_CATALOGO_PI' }; // (18/12) catalogo = catálogo padrão (tabela do balcão)
@@ -143,6 +146,14 @@ export default async function handler(req, res) {
   const doc = String(b.cpf || '').replace(/\D/g, '');
   if (doc && !cpfOk(doc) && !cnpjOk(doc)) return res.status(400).json({ erro: 'CPF ou CNPJ inválido. Confira os números ou deixe em branco.' });
   const simular = String(req.query.simular || '') === '1';
+
+  if (b.catalogoUsuario || b.passe) {
+    let quem;
+    try { quem = await vendedorDoPasse(criarBanco(), b.passe); }
+    catch (e) { console.error('pedido-revenda passe', e?.message); return res.status(502).json({ erro: 'Não consegui conferir o seu acesso agora. Tente de novo em instantes.' }); }
+    if (quem.recusa) return res.status(401).json({ erro: quem.recusa, entrar: true });
+    if (!/^vendedor/.test(tabela)) { b.vendedor = quem.cod; b.vendedorNome = quem.nome; }
+  }
 
   if (!simular) { // freio: até 6 pedidos por IP a cada 10 minutos (por instância)
     const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'sem-ip';
