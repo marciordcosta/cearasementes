@@ -192,12 +192,11 @@ export default async function handler(req, res) {
     const vendCod = quem ? quem.cod : 0; // CodFuncionarios (código do funcionário no ERP) de quem entrou
     const codCli = quem && !doc ? parseInt(String(b.codCliente || '').replace(/\D/g, '').slice(0, 8), 10) || 0 : 0; // (19/12) código do cliente no ERP (catálogo do usuário)
     const observacao = [
-      `Pedido pelo catálogo (${tabela}${entrega ? ', entrega: ' + entrega : ''}).`, // (18/12, pedido) sem o nº interno do e-commerce na observação
+      `Pedido pelo catálogo.${entrega ? ' Entrega no: ' + entrega + '.' : ''}`, // (30/12, pedido) só isto: sem a tabela e sem o nº interno do e-commerce
       nome && `Nome: ${nome}.`,
       doc && `CPF/CNPJ: ${doc}.`,
       codCli > 0 && `Código do cliente: ${codCli}.`,
       frete && `Frete: ${frete}.`,
-      valorFrete > 0 && transportador && `Transportador: ${nTr ? nTr + ' · ' : ''}${transportador}.`,
       obs && `Obs.: ${obs}`,
     ].filter(Boolean).join(' ').slice(0, 2000);
 
