@@ -36,6 +36,8 @@ export interface UsuarioSistema {
   codigoVendedor?: number | null;
   /** Tabelas do Catálogo de vendas liberadas (ver TABELAS_CATALOGO). */
   tabelas?: string[];
+  /** Catálogo de vendas só com entrega no estado (Ceará): mostra o estado e não deixa trocar o destino. */
+  somenteLocal?: boolean;
 }
 
 const CHAVE = 'usuarios.rascunho.v1';

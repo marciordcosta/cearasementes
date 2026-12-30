@@ -46,13 +46,13 @@ export async function vendedorDoUsuario(banco, id, desde = null) {
     const f = await banco.from('escala_funcionarios').select('nome').eq('id', u.funcionario_id).maybeSingle();
     nome = String(f.data?.nome || '').trim();
   }
-  return { id: u.id, nome: nome || u.usuario, cod: u.codigo_vendedor, tabelas };
+  return { id: u.id, nome: nome || u.usuario, cod: u.codigo_vendedor, tabelas, somenteLocal: !!u.somente_local }; // somenteLocal: só entrega no estado (o catálogo mostra o estado e não deixa trocar)
 }
 
 /** A tabela do vendedor só abre com login; as outras são públicas (/pagina/catalogo e /pagina/revenda). */
 export const tabelaFechada = (tabela) => /^vendedor/.test(tabela);
-/** 'revenda_pi' (fora do estado) segue a permissão de 'revenda'. */
-export const podeTabela = (quem, tabela) => quem.tabelas.includes(tabela.replace(/_pi$/, ''));
+/** 'revenda_pi' (fora do estado) segue a permissão de 'revenda'; usuário só do estado e a tabela do vendedor (sempre só no estado, por ora) não usam as tabelas '_pi'. */
+export const podeTabela = (quem, tabela) => quem.tabelas.includes(tabela.replace(/_pi$/, '')) && !(/_pi$/.test(tabela) && (quem.somenteLocal || /^vendedor/.test(tabela)));
 
 export async function vendedorDoPasse(banco, passe) {
   const p = lerPasse(passe);

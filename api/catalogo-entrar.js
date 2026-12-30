@@ -2,6 +2,7 @@
  * Entrada do CATÁLOGO DO USUÁRIO da loja com o usuário e a senha do ERP (roda no servidor da Vercel).
  *   POST { usuario, senha } -> { passe, nome, cod, tabelas }     confere a senha
  *   POST { passe }          -> { passe, nome, cod, tabelas }     confere o cadastro e renova a validade
+ * (somenteLocal = true: o catálogo fica sempre na entrega do estado, sem poder trocar)
  * 401 = sem acesso (o catálogo volta para a tela de entrada) · 5xx = falha do servidor (o catálogo não derruba ninguém)
  */
 import { criarBanco, criarPasse, vendedorDoPasse, vendedorDoUsuario } from './_sessao.js';
@@ -43,7 +44,7 @@ export default async function handler(req, res) {
       quem = await vendedorDoUsuario(criarBanco(), data.user.id);
     }
     if (quem.recusa) return res.status(401).json({ erro: quem.recusa });
-    return res.status(200).json({ passe: criarPasse(quem.id), nome: quem.nome, cod: quem.cod, tabelas: quem.tabelas });
+    return res.status(200).json({ passe: criarPasse(quem.id), nome: quem.nome, cod: quem.cod, tabelas: quem.tabelas, somenteLocal: quem.somenteLocal });
   } catch (e) {
     console.error('catalogo-entrar', e?.message);
     return res.status(502).json({ erro: 'Não consegui conferir o acesso agora. Tente de novo em instantes.' });

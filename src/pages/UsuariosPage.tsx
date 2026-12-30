@@ -48,6 +48,7 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
   const [admin, setAdmin] = useState(usuario?.admin ?? false);
   const [codigo, setCodigo] = useState(String(usuario?.codigoVendedor ?? ''));
   const [tabelas, setTabelas] = useState(usuario?.tabelas ?? []);
+  const [somenteLocal, setSomenteLocal] = useState(!!usuario?.somenteLocal);
   const [senha, setSenha] = useState('');
   const [repetida, setRepetida] = useState('');
   const [erro, setErro] = useState<string | null>(null);
@@ -65,7 +66,7 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
     if (problema) return setErro(problema);
     setSalvando(true);
     try {
-      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null, tabelas: modulos.includes('/vendas') ? tabelas : [] }, usuario?.id ?? null, senha);
+      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null, tabelas: modulos.includes('/vendas') ? tabelas : [], somenteLocal: modulos.includes('/vendas') && somenteLocal }, usuario?.id ?? null, senha);
       onClose();
     } catch (e) {
       setErro(mensagemDeErro(e, 'Falha ao salvar o usuário.'));
@@ -140,6 +141,17 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
                         {t.nome}
                       </label>
                     ))}
+                    <div className="mt-2 border-t border-[var(--color-line)] pt-2">
+                      <span className="block text-xs font-medium text-[var(--color-text-soft)]">Local de entrega permitido</span>
+                      <label className="mt-1 flex items-center gap-2 text-sm text-[var(--color-text)]">
+                        <input type="radio" name="local-entrega" checked={!somenteLocal} onChange={() => setSomenteLocal(false)} className="accent-[var(--color-navy)]" />
+                        Todos (pode escolher outro estado)
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                        <input type="radio" name="local-entrega" checked={somenteLocal} onChange={() => setSomenteLocal(true)} className="accent-[var(--color-navy)]" />
+                        Só Ceará (o catálogo mostra o Ceará e não deixa trocar)
+                      </label>
+                    </div>
                   </div>
                 )}
               </div>
