@@ -18,7 +18,7 @@ function conferir({ error }) {
   throw new Recusa(error.message);
 }
 
-function cadastro({ usuario, funcionarioId, modulos, admin, codigoVendedor, tabelas, somenteLocal }) {
+function cadastro({ usuario, funcionarioId, modulos, admin, codigoVendedor, tabelas, tabelasFora }) {
   if (typeof usuario !== 'string' || usuario.length < 3 || !NOME_VALIDO.test(usuario)) throw new Recusa('Nome de usuário inválido.');
   if (!Array.isArray(modulos) || !modulos.length || modulos.some((m) => !MODULOS.includes(m))) throw new Recusa('Marque pelo menos um módulo.');
   const codigo = Number(codigoVendedor) || null;
@@ -26,7 +26,7 @@ function cadastro({ usuario, funcionarioId, modulos, admin, codigoVendedor, tabe
   if (modulos.includes('/vendas') && !codigo) throw new Recusa('Informe o código de vendedor, pra ele usar o Catálogo de vendas.');
   const liberadas = modulos.includes('/vendas') && Array.isArray(tabelas) ? TABELAS.filter((t) => tabelas.includes(t)) : [];
   if (modulos.includes('/vendas') && !liberadas.length) throw new Recusa('Marque pelo menos uma tabela do Catálogo de vendas.');
-  return { usuario, funcionario_id: funcionarioId || null, modulos, admin: !!admin && modulos.includes('/escalas'), codigo_vendedor: codigo, tabelas: liberadas, somente_local: modulos.includes('/vendas') && !!somenteLocal };
+  return { usuario, funcionario_id: funcionarioId || null, modulos, admin: !!admin && modulos.includes('/escalas'), codigo_vendedor: codigo, tabelas: liberadas, tabelas_fora: Array.isArray(tabelasFora) ? liberadas.filter((t) => tabelasFora.includes(t)) : [] };
 }
 
 function senhaValida(senha) {

@@ -48,7 +48,7 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
   const [admin, setAdmin] = useState(usuario?.admin ?? false);
   const [codigo, setCodigo] = useState(String(usuario?.codigoVendedor ?? ''));
   const [tabelas, setTabelas] = useState(usuario?.tabelas ?? []);
-  const [somenteLocal, setSomenteLocal] = useState(!!usuario?.somenteLocal);
+  const [tabelasFora, setTabelasFora] = useState(usuario?.tabelasFora ?? []);
   const [senha, setSenha] = useState('');
   const [repetida, setRepetida] = useState('');
   const [erro, setErro] = useState<string | null>(null);
@@ -66,7 +66,7 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
     if (problema) return setErro(problema);
     setSalvando(true);
     try {
-      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null, tabelas: modulos.includes('/vendas') ? tabelas : [], somenteLocal: modulos.includes('/vendas') && somenteLocal }, usuario?.id ?? null, senha);
+      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null, tabelas: modulos.includes('/vendas') ? tabelas : [], tabelasFora: modulos.includes('/vendas') ? tabelasFora.filter((t) => tabelas.includes(t)) : [] }, usuario?.id ?? null, senha);
       onClose();
     } catch (e) {
       setErro(mensagemDeErro(e, 'Falha ao salvar o usuário.'));
@@ -91,13 +91,21 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
       }
     >
       <div className="space-y-3">
-        <label className="block">
-          <span className={rotuloClasse}>Nome de usuário</span>
-          <input value={nome} autoCapitalize="none" autoComplete="off" onChange={(e) => setNome(e.target.value.toLowerCase().replace(/\s/g, ''))} className={campoClasse} />
-          <span className="mt-1 block text-xs text-[var(--color-text-soft)]">
-            {nome || 'usuario'}@{DOMINIO_USUARIOS}
-          </span>
-        </label>
+        <div className="flex items-start gap-3">
+          <label className="block min-w-0 flex-1">
+            <span className={rotuloClasse}>Nome de usuário</span>
+            <input value={nome} autoCapitalize="none" autoComplete="off" onChange={(e) => setNome(e.target.value.toLowerCase().replace(/\s/g, ''))} className={campoClasse} />
+            <span className="mt-1 block text-xs text-[var(--color-text-soft)]">
+              {nome || 'usuario'}@{DOMINIO_USUARIOS}
+            </span>
+          </label>
+          {modulos.includes('/vendas') && (
+            <label className="block w-20 shrink-0" title="O número do funcionário no ERP360. Vai como vendedor nos pedidos do catálogo da loja.">
+              <span className={rotuloClasse}>Cód. vend.</span>
+              <input value={codigo} inputMode="numeric" maxLength={2} autoComplete="off" onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} className={`${campoClasse} text-center`} />
+            </label>
+          )}
+        </div>
         {!usuario && <CamposSenha senha={senha} repetida={repetida} onSenha={setSenha} onRepetida={setRepetida} />}
         <label className="block">
           <span className={rotuloClasse}>Funcionário</span>
@@ -136,22 +144,19 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
                   // As tabelas liberadas ficam como subitens do Catálogo de vendas.
                   <div className="mt-1.5 ml-1.5 space-y-1.5 border-l border-[var(--color-line)] pl-3.5">
                     {TABELAS_CATALOGO.map((t) => (
-                      <label key={t.chave} className="flex items-center gap-2 text-sm text-[var(--color-text)]">
-                        <input type="checkbox" checked={tabelas.includes(t.chave)} onChange={(e) => setTabelas(e.target.checked ? [...tabelas, t.chave] : tabelas.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
-                        {t.nome}
-                      </label>
+                      <div key={t.chave}>
+                        <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                          <input type="checkbox" checked={tabelas.includes(t.chave)} onChange={(e) => setTabelas(e.target.checked ? [...tabelas, t.chave] : tabelas.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
+                          {t.nome}
+                        </label>
+                        {tabelas.includes(t.chave) && (
+                          <label className="ml-6 mt-0.5 flex items-center gap-2 text-xs text-[var(--color-text-soft)]">
+                            <input type="checkbox" checked={tabelasFora.includes(t.chave)} onChange={(e) => setTabelasFora(e.target.checked ? [...tabelasFora, t.chave] : tabelasFora.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
+                            Pode entregar fora do Ceará (desmarcado: só Ceará, sem trocar)
+                          </label>
+                        )}
+                      </div>
                     ))}
-                    <div className="mt-2 border-t border-[var(--color-line)] pt-2">
-                      <span className="block text-xs font-medium text-[var(--color-text-soft)]">Local de entrega permitido</span>
-                      <label className="mt-1 flex items-center gap-2 text-sm text-[var(--color-text)]">
-                        <input type="radio" name="local-entrega" checked={!somenteLocal} onChange={() => setSomenteLocal(false)} className="accent-[var(--color-navy)]" />
-                        Todos (pode escolher outro estado)
-                      </label>
-                      <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
-                        <input type="radio" name="local-entrega" checked={somenteLocal} onChange={() => setSomenteLocal(true)} className="accent-[var(--color-navy)]" />
-                        Só Ceará (o catálogo mostra o Ceará e não deixa trocar)
-                      </label>
-                    </div>
                   </div>
                 )}
               </div>
@@ -159,13 +164,6 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
           </div>
           {modulos.some((m) => m !== '/escalas' && m !== '/vendas') && <p className="mt-2 rounded-md bg-warn-soft p-2 text-xs text-warn">{admin && modulos.includes('/escalas') ? 'Os módulos marcados mostram todos os dados.' : 'Só nas Escalas ele vê apenas o que é dele. Os outros módulos marcados mostram todos os dados.'}</p>}
         </div>
-        {modulos.includes('/vendas') && (
-          <label className="block">
-            <span className={rotuloClasse}>Código de vendedor</span>
-            <input value={codigo} inputMode="numeric" maxLength={6} autoComplete="off" onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} className={campoClasse} />
-            <span className="mt-1 block text-xs text-[var(--color-text-soft)]">O número do funcionário no ERP360. Vai como vendedor nos pedidos do catálogo da loja.</span>
-          </label>
-        )}
         {erro && <p className="rounded-md bg-bad-soft p-2 text-xs text-bad">{erro}</p>}
       </div>
     </Modal>
