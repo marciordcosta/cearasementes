@@ -11,10 +11,9 @@ interface Linha {
   admin?: boolean;
   codigo_vendedor?: number | null;
   tabelas?: string[];
-  tabelas_fora?: string[];
 }
 
-const daLinha = (l: Linha): UsuarioSistema => ({ id: l.id, usuario: l.usuario, funcionarioId: l.funcionario_id, modulos: l.modulos, bloqueado: l.bloqueado, admin: !!l.admin, codigoVendedor: l.codigo_vendedor ?? null, tabelas: l.tabelas ?? [], tabelasFora: l.tabelas_fora ?? [] });
+const daLinha = (l: Linha): UsuarioSistema => ({ id: l.id, usuario: l.usuario, funcionarioId: l.funcionario_id, modulos: l.modulos, bloqueado: l.bloqueado, admin: !!l.admin, codigoVendedor: l.codigo_vendedor ?? null, tabelas: l.tabelas ?? [] });
 
 export async function fetchUsuarios(): Promise<UsuarioSistema[]> {
   const { data, error } = await supabase.from('usuarios').select('*').order('usuario');

@@ -48,7 +48,6 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
   const [admin, setAdmin] = useState(usuario?.admin ?? false);
   const [codigo, setCodigo] = useState(String(usuario?.codigoVendedor ?? ''));
   const [tabelas, setTabelas] = useState(usuario?.tabelas ?? []);
-  const [tabelasFora, setTabelasFora] = useState(usuario?.tabelasFora ?? []);
   const [senha, setSenha] = useState('');
   const [repetida, setRepetida] = useState('');
   const [erro, setErro] = useState<string | null>(null);
@@ -66,7 +65,7 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
     if (problema) return setErro(problema);
     setSalvando(true);
     try {
-      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null, tabelas: modulos.includes('/vendas') ? tabelas : [], tabelasFora: modulos.includes('/vendas') ? tabelasFora.filter((t) => tabelas.includes(t)) : [] }, usuario?.id ?? null, senha);
+      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null, tabelas: modulos.includes('/vendas') ? tabelas : [] }, usuario?.id ?? null, senha);
       onClose();
     } catch (e) {
       setErro(mensagemDeErro(e, 'Falha ao salvar o usuário.'));
@@ -144,18 +143,10 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
                   // As tabelas liberadas ficam como subitens do Catálogo de vendas.
                   <div className="mt-1.5 ml-1.5 space-y-1.5 border-l border-[var(--color-line)] pl-3.5">
                     {TABELAS_CATALOGO.map((t) => (
-                      <div key={t.chave}>
-                        <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
-                          <input type="checkbox" checked={tabelas.includes(t.chave)} onChange={(e) => setTabelas(e.target.checked ? [...tabelas, t.chave] : tabelas.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
-                          {t.nome}
-                        </label>
-                        {tabelas.includes(t.chave) && (
-                          <label className="ml-6 mt-0.5 flex items-center gap-2 text-xs text-[var(--color-text-soft)]">
-                            <input type="checkbox" checked={tabelasFora.includes(t.chave)} onChange={(e) => setTabelasFora(e.target.checked ? [...tabelasFora, t.chave] : tabelasFora.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
-                            Pode entregar fora do Ceará (desmarcado: só Ceará, sem trocar)
-                          </label>
-                        )}
-                      </div>
+                      <label key={t.chave} className="flex items-center gap-2 border-t border-[var(--color-line)] pt-2 text-sm text-[var(--color-text)] first:border-t-0 first:pt-0">
+                        <input type="checkbox" checked={tabelas.includes(t.chave)} onChange={(e) => setTabelas(e.target.checked ? [...tabelas, t.chave] : tabelas.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
+                        {t.nome}
+                      </label>
                     ))}
                   </div>
                 )}

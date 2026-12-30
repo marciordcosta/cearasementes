@@ -7,7 +7,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
 const MODULO = '/vendas';
-const TABELAS = ['catalogo', 'revenda', 'vendedor'];
+const TABELAS = ['catalogo', 'revenda', 'revenda_pi', 'vendedor', 'vendedor_pi']; // as tabelas do ERP (uma por token): '_pi' = entrega fora do estado · o Padrão é uma só
 const VALIDADE = 60 * 24 * 3600 * 1000; // 60 dias sem usar
 
 export function criarBanco() {
@@ -46,13 +46,13 @@ export async function vendedorDoUsuario(banco, id, desde = null) {
     const f = await banco.from('escala_funcionarios').select('nome').eq('id', u.funcionario_id).maybeSingle();
     nome = String(f.data?.nome || '').trim();
   }
-  return { id: u.id, nome: nome || u.usuario, cod: u.codigo_vendedor, tabelas, fora: tabelas.filter((t) => (u.tabelas_fora || []).includes(t)) }; // fora: tabelas em que ele pode escolher entrega fora do estado (nas outras o catálogo mostra o estado e não deixa trocar)
+  return { id: u.id, nome: nome || u.usuario, cod: u.codigo_vendedor, tabelas }; // revenda / revenda_pi / vendedor / vendedor_pi liberadas uma a uma: com só uma das duas o catálogo trava nesse destino; com as duas ele escolhe
 }
 
 /** A tabela do vendedor só abre com login; as outras são públicas (/pagina/catalogo e /pagina/revenda). */
 export const tabelaFechada = (tabela) => /^vendedor/.test(tabela);
-/** A tabela '_pi' (fora do estado) de cada tabela só vale se o cadastro libera a entrega fora do estado para ESSA tabela. */
-export const podeTabela = (quem, tabela) => { const base = tabela.replace(/_pi$/, ''); return quem.tabelas.includes(base) && (base === tabela || (quem.fora || []).includes(base)); };
+/** A tabela pedida tem de estar liberada no cadastro (o Padrão fora do estado, 'catalogo_pi', segue a 'catalogo'). */
+export const podeTabela = (quem, tabela) => quem.tabelas.includes(tabela === 'catalogo_pi' ? 'catalogo' : tabela);
 
 export async function vendedorDoPasse(banco, passe) {
   const p = lerPasse(passe);

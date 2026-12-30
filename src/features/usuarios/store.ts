@@ -20,8 +20,10 @@ export const MODULOS = [
 /** Tabelas de preço do Catálogo de vendas (loja). */
 export const TABELAS_CATALOGO = [
   { chave: 'catalogo', nome: 'Padrão' },
-  { chave: 'revenda', nome: 'Revenda' },
-  { chave: 'vendedor', nome: 'Vendedor' },
+  { chave: 'revenda', nome: 'Revenda CE' },
+  { chave: 'revenda_pi', nome: 'Revenda PI' },
+  { chave: 'vendedor', nome: 'Vendedor CE' },
+  { chave: 'vendedor_pi', nome: 'Vendedor PI' },
 ];
 
 export interface UsuarioSistema {
@@ -36,8 +38,6 @@ export interface UsuarioSistema {
   codigoVendedor?: number | null;
   /** Tabelas do Catálogo de vendas liberadas (ver TABELAS_CATALOGO). */
   tabelas?: string[];
-  /** Tabelas (das liberadas) em que ele pode escolher entrega fora do Ceará; nas outras o catálogo fica no Ceará e não deixa trocar. */
-  tabelasFora?: string[];
 }
 
 const CHAVE = 'usuarios.rascunho.v1';
