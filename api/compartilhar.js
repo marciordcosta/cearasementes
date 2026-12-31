@@ -19,7 +19,8 @@ export default function handler(req, res) {
   const chave = String(req.query.p || '').toLowerCase();
   const p = Object.hasOwn(PAGINAS, chave) ? PAGINAS[chave] : null;
   if (!p) return res.redirect(302, LOJA);
-  const destino = LOJA + p.destino, imagem = `${SITE}/compartilhar/icone.png`, link = `${SITE}/l/${chave}`;
+  const v = /^\d{1,9}$/.test(String(req.query.v || '')) ? `?v=${req.query.v}` : ''; // (31/12) vendedor que enviou o link (só números)
+  const destino = LOJA + p.destino + v, imagem = `${SITE}/compartilhar/icone.png`, link = `${SITE}/l/${chave}${v}`;
   const html = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>${p.titulo}</title>

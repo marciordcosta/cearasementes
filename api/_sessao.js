@@ -49,6 +49,22 @@ export async function vendedorDoUsuario(banco, id, desde = null) {
   return { id: u.id, nome: nome || u.usuario, cod: u.codigo_vendedor, tabelas, descontos: u.descontos || null }; // revenda / revenda_pi / vendedor / vendedor_pi liberadas uma a uma: com só uma das duas o catálogo trava nesse destino; com as duas ele escolhe
 }
 
+/** (31/12) VENDEDOR DO LINK (Padrão e Revenda, /l/padrao?v=código): { nome, cod } do usuário ativo do catálogo com esse código, ou null. Só atribui o pedido: não libera tabela nem valor. */
+export async function vendedorDoCodigo(banco, cod) {
+  const n = /^\d{1,9}$/.test(String(cod ?? '')) ? Number(cod) : 0;
+  if (!(n > 0)) return null;
+  const { data, error } = await banco.from('usuarios').select('usuario, funcionario_id, modulos, bloqueado').eq('codigo_vendedor', n);
+  if (error) throw new Error(error.message);
+  const u = (data || []).find((x) => !x.bloqueado && (x.modulos || []).includes(MODULO));
+  if (!u) return null;
+  let nome = '';
+  if (u.funcionario_id) {
+    const f = await banco.from('escala_funcionarios').select('nome').eq('id', u.funcionario_id).maybeSingle();
+    nome = String(f.data?.nome || '').trim();
+  }
+  return { nome: nome || u.usuario, cod: n };
+}
+
 /** A tabela do vendedor só abre com login; as outras são públicas (/pagina/catalogo e /pagina/revenda). */
 export const tabelaFechada = (tabela) => /^vendedor/.test(tabela);
 /** A tabela pedida tem de estar liberada no cadastro (o Padrão fora do estado, 'catalogo_pi', segue a 'catalogo'). */

@@ -13,9 +13,9 @@
  *   ERP_STATUS_PEDIDO (opcional, padrão 5 = Orçamento; o ERP exige o status no pedido).
  * Catálogo do usuário: manda catalogoUsuario: true e o passe da entrada (api/catalogo-entrar.js); sem passe válido = 401. O vendedor é o do
  * cadastro de quem entrou, nunca o do navegador, e só valem as tabelas liberadas para ele. A tabela do vendedor só existe com passe.
- * Catálogo e revenda sem passe (páginas abertas): pedido sem vendedor e sem código de cliente.
+ * Catálogo e revenda sem passe (páginas abertas): sem código de cliente · vendedor só se veio pelo link dele (indicacao: código; conferido no cadastro).
  */
-import { criarBanco, podeTabela, tabelaFechada, vendedorDoPasse } from './_sessao.js';
+import { criarBanco, podeTabela, tabelaFechada, vendedorDoCodigo, vendedorDoPasse } from './_sessao.js';
 
 const ERP_PADRAO = 'https://s25.elevor.cloud/CearaSementes/ERP360';
 const TABELAS = { revenda: 'ERP_TOKEN_REVENDA', vendedor: 'ERP_TOKEN_VENDEDOR', vendedor_pi: 'ERP_TOKEN_VENDEDOR_PI', revenda_pi: 'ERP_TOKEN_REVENDA_PI', catalogo: 'ERP_TOKEN_CATALOGO', catalogo_pi: 'ERP_TOKEN_CATALOGO_PI' }; // (18/12) catalogo = catálogo padrão (tabela do balcão)
@@ -170,6 +170,12 @@ export default async function handler(req, res) {
     lista.push(agora); LIMITE.set(ip, lista);
   }
 
+  let indicado = null; // (31/12) link compartilhado pelo vendedor: sem conferir (falha no banco), o pedido segue sem vendedor
+  if (!quem && b.indicacao) {
+    try { indicado = await vendedorDoCodigo(criarBanco(), b.indicacao); }
+    catch (e) { console.error('pedido-revenda indicacao', e?.message); }
+  }
+
   const base = process.env.ERP_URL || ERP_PADRAO;
   try {
     const p = await erp(base, token, 'ProdutosAll');
@@ -204,10 +210,11 @@ export default async function handler(req, res) {
     const nome = so(b.nome, 80), obs = so(b.obs, 1200), entrega = so(b.entrega, 60), frete = so(b.frete, 120);
     const dTr = String(b.transportador || '').replace(/\D/g, ''), nTr = so(b.transportadorNome, 60); // transportador da tabela (linhas "Transportador: CNPJ Nome" da página) · só vai com frete
     const transportador = [11, 14].includes(dTr.length) ? dTr : String(process.env.ERP_TRANSPORTADOR_CNPJ || '').replace(/\D/g, ''); // sem o da tabela: o da variável da Vercel (se existir)
-    const vendCod = quem ? quem.cod : 0; // CodFuncionarios (código do funcionário no ERP) de quem entrou
+    const vendCod = quem ? quem.cod : indicado?.cod || 0; // CodFuncionarios (código do funcionário no ERP) de quem entrou ou de quem enviou o link
     const codCli = quem && !doc ? parseInt(String(b.codCliente || '').replace(/\D/g, '').slice(0, 8), 10) || 0 : 0; // (19/12) código do cliente no ERP (catálogo do usuário)
     const observacao = [
       `Pedido pelo catálogo (${tabela}).${entrega ? ' Entrega no: ' + entrega + '.' : ''}`, // (30/12, pedido) mantém a tabela; sem o nº interno do e-commerce e sem o CNPJ do transportador
+      indicado && `Vendedor: ${indicado.nome} (pelo link).`,
       nome && `Nome: ${nome}.`,
       doc && `CPF/CNPJ: ${doc}.`,
       codCli > 0 && `Código do cliente: ${codCli}.`,
@@ -262,7 +269,7 @@ export default async function handler(req, res) {
       const o = v && v.codigo === 200 ? v.objeto : null;
       documento = o ? (o.CodPedidos || o.CodPreVenda || null) : null;
     } catch (e) { /* sem o documento: o pedido já foi aceito */ }
-    return res.status(200).json({ ok: true, numero, documento, erp: so(resposta, 400), clientePadrao, total, valorFrete, codStatus, itens });
+    return res.status(200).json({ ok: true, numero, documento, erp: so(resposta, 400), clientePadrao, total, valorFrete, codStatus, itens, ...(indicado ? { vendedor: indicado.nome } : {}) });
   } catch (e) {
     console.error('pedido-revenda', tabela, e?.message);
     if (e?.incerto) return res.status(504).json({ erro: 'O ERP demorou a responder e não deu para confirmar o pedido. Não envie de novo: fale com a loja pelo WhatsApp.', incerto: true });

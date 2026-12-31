@@ -3,9 +3,10 @@
  *   POST { usuario, senha } -> { passe, nome, cod, tabelas }     confere a senha
  *   POST { passe }          -> { passe, nome, cod, tabelas }     confere o cadastro e renova a validade
  * (tabelas = as liberadas, uma a uma: catalogo, revenda, revenda_pi, vendedor, vendedor_pi)
+ *   GET ?indicado=código    -> { nome }  primeiro nome do vendedor do link compartilhado (público; 404 = código sem vendedor ativo)
  * 401 = sem acesso (o catálogo volta para a tela de entrada) · 5xx = falha do servidor (o catálogo não derruba ninguém)
  */
-import { criarBanco, criarPasse, vendedorDoPasse, vendedorDoUsuario } from './_sessao.js';
+import { criarBanco, criarPasse, vendedorDoCodigo, vendedorDoPasse, vendedorDoUsuario } from './_sessao.js';
 
 const DOMINIO = 'cearasementes.com';
 const ORIGENS = ['https://www.cearasementes.com.br', 'https://cearasementes.com.br'];
@@ -16,10 +17,16 @@ export default async function handler(req, res) {
   const origem = req.headers.origin || '';
   if (ORIGENS.includes(origem) || ORIGEM_LOCAL.test(origem)) res.setHeader('Access-Control-Allow-Origin', origem);
   res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method === 'GET' && req.query.indicado) {
+    try {
+      const v = await vendedorDoCodigo(criarBanco(), req.query.indicado);
+      return v ? res.status(200).json({ nome: v.nome.split(/\s+/)[0] }) : res.status(404).json({ erro: 'Vendedor não encontrado.' });
+    } catch (e) { console.error('catalogo-entrar indicado', e?.message); return res.status(502).json({ erro: 'Sem resposta.' }); }
+  }
   if (req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido.' });
 
   const b = req.body && typeof req.body === 'object' ? req.body : {};
