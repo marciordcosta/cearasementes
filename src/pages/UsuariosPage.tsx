@@ -155,11 +155,11 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
                     <div className="flex h-9 items-center gap-2 border-t border-[var(--color-line)] pt-2 text-sm text-[var(--color-text)]">
                       <label className="flex items-center gap-2">
                         <input type="checkbox" checked={podeDesconto} onChange={(e) => setPodeDesconto(e.target.checked)} className="accent-[var(--color-navy)]" />
-                        Permitir desconto
+                        Desconto e acréscimo
                       </label>
                       {podeDesconto && (
                         <label className="ml-auto flex items-center gap-1.5 text-xs text-[var(--color-text-soft)]">
-                          Até
+                          Desconto até
                           <input value={desconto} onChange={(e) => setDesconto(e.target.value.replace(/[^\d,.]/g, '').slice(0, 5))} inputMode="decimal" placeholder="10" aria-label="Limite de desconto em %" className="h-7 w-14 rounded-md border border-[var(--color-line)] bg-transparent px-2 text-right text-sm text-[var(--color-text)]" />
                           %
                         </label>

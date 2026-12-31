@@ -7,7 +7,7 @@
  *   { tabela: 'revenda'|'revenda_pi'|'vendedor'|'vendedor_pi'|'catalogo'|'catalogo_pi', itens: [{ cod: 2, q: 1 }], nome, cpf, obs, entrega, frete (texto), valorFrete (número) }
  *   frete: calculado na página (peso x valor do kg, frete mínimo) · vai em ValorFrete com TipoFrete EMITENTE (a loja entrega) · fora do estado = 0 (a combinar)
  *   ?simular=1  -> só monta e devolve o pedido (lê os preços, NÃO envia ao ERP)
- * Segurança: o PREÇO vem sempre do ERP (tabela do token); do navegador só entra o valor com desconto de quem tem "Permitir desconto", e dentro do limite dele.
+ * Segurança: o PREÇO vem sempre do ERP (tabela do token); do navegador só entra o valor alterado (desconto ou acréscimo) por quem tem "Desconto e acréscimo", e dentro do limite dele.
  * Cliente: CPF/CNPJ válido -> o ERP procura o cliente com esse documento; se não achar (erro), reenvia no cliente padrão.
  * Variáveis na Vercel: os mesmos ERP_TOKEN_* do precos-revenda · ERP_CLIENTE_PADRAO (opcional, padrão 1 = Consumidor) ·
  *   ERP_STATUS_PEDIDO (opcional, padrão 5 = Orçamento; o ERP exige o status no pedido).
@@ -140,7 +140,7 @@ export default async function handler(req, res) {
   if (!token) return res.status(500).json({ erro: `Falta configurar ${variavel} na Vercel.` });
 
   // itens: código do ERP + quantidade (o preço NÃO vem daqui)
-  const pedidos = new Map(), pedidosPreco = new Map(); // (31/12) preco: só o valor COM DESCONTO de quem tem "Permitir desconto" no cadastro (conferido abaixo com o preço do ERP)
+  const pedidos = new Map(), pedidosPreco = new Map(); // (31/12) preco: só o valor ALTERADO (desconto ou acréscimo) por quem tem "Desconto e acréscimo" no cadastro (conferido abaixo com o preço do ERP)
   for (const x of Array.isArray(b.itens) ? b.itens.slice(0, 60) : []) {
     const cod = parseInt(x?.cod, 10), q = parseInt(x?.q, 10);
     if (cod > 0 && q > 0 && q <= 9999) {
@@ -183,15 +183,16 @@ export default async function handler(req, res) {
       if (!pr || !(pr.preco > 0)) return res.status(409).json({ erro: `O produto ${cod} está sem preço nesta tabela agora. Atualize a página.` });
       let preco = pr.preco;
       const pedido = pedidosPreco.get(cod);
-      if (pedido && pedido < pr.preco - 0.004) {
-        if (!quem || !(quem.desconto > 0)) return res.status(403).json({ erro: 'O seu usuário não pode dar desconto. Atualize a página.' });
+      if (pedido && Math.abs(pedido - pr.preco) > 0.004) { // desconto até o limite do cadastro · acréscimo até o dobro (barra erro de digitação)
+        if (!quem || !(quem.desconto > 0)) return res.status(403).json({ erro: 'O seu usuário não pode alterar valores. Atualize a página.' });
         const minimo = Math.ceil(Math.round(pr.preco * (100 - quem.desconto) * 100) / 100) / 100;
         if (pedido < minimo - 0.004) return res.status(409).json({ erro: `O desconto em ${pr.nome} passou do seu limite de ${String(quem.desconto).replace('.', ',')}% (mínimo R$ ${br(minimo)}).` });
+        if (pedido > pr.preco * 2 + 0.004) return res.status(409).json({ erro: `Confira o valor de ${pr.nome}: ele passa do dobro da tabela (R$ ${br(pr.preco)}).` });
         preco = pedido;
       }
       const sub = Math.round(preco * q * 100) / 100;
       total += sub;
-      itens.push({ cod, nome: pr.nome, q, preco, sub, ...(preco < pr.preco ? { tabela: pr.preco } : {}) });
+      itens.push({ cod, nome: pr.nome, q, preco, sub, ...(preco !== pr.preco ? { tabela: pr.preco } : {}) });
     }
     total = Math.round(total * 100) / 100;
     const valorFrete = Math.round((Number(b.valorFrete) || 0) * 100) / 100; // a rota não tem como recalcular o frete: aceita só um valor razoável
@@ -209,7 +210,8 @@ export default async function handler(req, res) {
       doc && `CPF/CNPJ: ${doc}.`,
       codCli > 0 && `Código do cliente: ${codCli}.`,
       frete && `Frete: ${frete}.`,
-      itens.some((x) => x.tabela) && 'Desconto aplicado.',
+      itens.some((x) => x.tabela > x.preco) && 'Desconto aplicado.',
+      itens.some((x) => x.tabela < x.preco) && 'Acréscimo aplicado.',
       obs && `Obs.: ${obs}`,
     ].filter(Boolean).join(' ').slice(0, 2000);
 
