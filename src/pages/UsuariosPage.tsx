@@ -48,9 +48,12 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
   const [admin, setAdmin] = useState(usuario?.admin ?? false);
   const [codigo, setCodigo] = useState(String(usuario?.codigoVendedor ?? ''));
   const [tabelas, setTabelas] = useState(usuario?.tabelas ?? []);
+  const [podeDesconto, setPodeDesconto] = useState((usuario?.descontoMax ?? 0) > 0);
+  const [desconto, setDesconto] = useState(usuario?.descontoMax ? String(usuario.descontoMax).replace('.', ',') : '');
   const [senha, setSenha] = useState('');
   const [repetida, setRepetida] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const limite = Number(desconto.replace(',', '.')) || 0;
   // Cada funcionário só pode estar ligado a um usuário.
   const ocupados = new Set(usuarios.filter((u) => u.id !== usuario?.id).map((u) => u.funcionarioId));
 
@@ -61,11 +64,12 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
       (usuario ? null : problemaDaSenha(senha, repetida)) ??
       (modulos.length === 0 ? 'Marque pelo menos um módulo.' : null) ??
       (modulos.includes('/vendas') && !Number(codigo) ? 'Informe o código de vendedor, pra ele usar o Catálogo de vendas.' : null) ??
-      (modulos.includes('/vendas') && tabelas.length === 0 ? 'Marque pelo menos uma tabela do Catálogo de vendas.' : null);
+      (modulos.includes('/vendas') && tabelas.length === 0 ? 'Marque pelo menos uma tabela do Catálogo de vendas.' : null) ??
+      (modulos.includes('/vendas') && podeDesconto && !(limite > 0 && limite <= 90) ? 'Informe o limite de desconto, entre 1% e 90%.' : null);
     if (problema) return setErro(problema);
     setSalvando(true);
     try {
-      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null, tabelas: modulos.includes('/vendas') ? tabelas : [] }, usuario?.id ?? null, senha);
+      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null, tabelas: modulos.includes('/vendas') ? tabelas : [], descontoMax: modulos.includes('/vendas') && podeDesconto ? limite : 0 }, usuario?.id ?? null, senha);
       onClose();
     } catch (e) {
       setErro(mensagemDeErro(e, 'Falha ao salvar o usuário.'));
@@ -148,6 +152,19 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
                         {t.nome}
                       </label>
                     ))}
+                    <div className="flex h-9 items-center gap-2 border-t border-[var(--color-line)] pt-2 text-sm text-[var(--color-text)]">
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" checked={podeDesconto} onChange={(e) => setPodeDesconto(e.target.checked)} className="accent-[var(--color-navy)]" />
+                        Permitir desconto
+                      </label>
+                      {podeDesconto && (
+                        <label className="ml-auto flex items-center gap-1.5 text-xs text-[var(--color-text-soft)]">
+                          Até
+                          <input value={desconto} onChange={(e) => setDesconto(e.target.value.replace(/[^\d,.]/g, '').slice(0, 5))} inputMode="decimal" placeholder="10" aria-label="Limite de desconto em %" className="h-7 w-14 rounded-md border border-[var(--color-line)] bg-transparent px-2 text-right text-sm text-[var(--color-text)]" />
+                          %
+                        </label>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
