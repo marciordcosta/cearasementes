@@ -146,7 +146,7 @@ export default async function handler(req, res) {
     if (cod > 0 && q > 0 && q <= 9999) {
       pedidos.set(cod, (pedidos.get(cod) || 0) + q);
       const v = Math.round((Number(x?.preco) || 0) * 100) / 100;
-      if (v > 0) pedidosPreco.set(cod, v);
+      if (v > 0 && v < 1e7) pedidosPreco.set(cod, v);
     }
   }
   if (!pedidos.size) return res.status(400).json({ erro: 'O pedido está sem produtos.' });
@@ -183,11 +183,13 @@ export default async function handler(req, res) {
       if (!pr || !(pr.preco > 0)) return res.status(409).json({ erro: `O produto ${cod} está sem preço nesta tabela agora. Atualize a página.` });
       let preco = pr.preco;
       const pedido = pedidosPreco.get(cod);
-      if (pedido && Math.abs(pedido - pr.preco) > 0.004) { // desconto até o limite do cadastro · acréscimo até o dobro (barra erro de digitação)
-        if (!quem || !(quem.desconto > 0)) return res.status(403).json({ erro: 'O seu usuário não pode alterar valores. Atualize a página.' });
-        const minimo = Math.ceil(Math.round(pr.preco * (100 - quem.desconto) * 100) / 100) / 100;
-        if (pedido < minimo - 0.004) return res.status(409).json({ erro: `O desconto em ${pr.nome} passou do seu limite de ${String(quem.desconto).replace('.', ',')}% (mínimo R$ ${br(minimo)}).` });
-        if (pedido > pr.preco * 2 + 0.004) return res.status(409).json({ erro: `Confira o valor de ${pr.nome}: ele passa do dobro da tabela (R$ ${br(pr.preco)}).` });
+      if (pedido && Math.abs(pedido - pr.preco) > 0.004) { // desconto até o limite da tabela no cadastro · acréscimo até 50% (pedido)
+        if (!quem || !quem.descontos) return res.status(403).json({ erro: 'O seu usuário não pode alterar valores. Atualize a página.' });
+        const limite = Number(quem.descontos[tabela === 'catalogo_pi' ? 'catalogo' : tabela]) || 0;
+        const minimo = Math.ceil(Math.round(pr.preco * (100 - limite) * 100) / 100) / 100;
+        if (pedido < minimo - 0.004) return res.status(409).json({ erro: limite > 0 ? `O desconto em ${pr.nome} passou do seu limite de ${String(limite).replace('.', ',')}% (mínimo R$ ${br(minimo)}).` : `Sem desconto nesta tabela: ${pr.nome} não pode ficar abaixo de R$ ${br(pr.preco)}.` });
+        const maximo = Math.floor(Math.round(pr.preco * 150 * 100) / 100) / 100;
+        if (pedido > maximo + 0.004) return res.status(409).json({ erro: `O acréscimo em ${pr.nome} passou de 50% (máximo R$ ${br(maximo)}).` });
         preco = pedido;
       }
       const sub = Math.round(preco * q * 100) / 100;

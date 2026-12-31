@@ -18,7 +18,7 @@ function conferir({ error }) {
   throw new Recusa(error.message);
 }
 
-function cadastro({ usuario, funcionarioId, modulos, admin, codigoVendedor, tabelas, descontoMax }) {
+function cadastro({ usuario, funcionarioId, modulos, admin, codigoVendedor, tabelas, descontos }) {
   if (typeof usuario !== 'string' || usuario.length < 3 || !NOME_VALIDO.test(usuario)) throw new Recusa('Nome de usuário inválido.');
   if (!Array.isArray(modulos) || !modulos.length || modulos.some((m) => !MODULOS.includes(m))) throw new Recusa('Marque pelo menos um módulo.');
   const codigo = Number(codigoVendedor) || null;
@@ -26,9 +26,17 @@ function cadastro({ usuario, funcionarioId, modulos, admin, codigoVendedor, tabe
   if (modulos.includes('/vendas') && !codigo) throw new Recusa('Informe o código de vendedor, pra ele usar o Catálogo de vendas.');
   const liberadas = modulos.includes('/vendas') && Array.isArray(tabelas) ? TABELAS.filter((t) => tabelas.includes(t)) : [];
   if (modulos.includes('/vendas') && !liberadas.length) throw new Recusa('Marque pelo menos uma tabela do Catálogo de vendas.');
-  const desconto = modulos.includes('/vendas') ? Math.round((Number(descontoMax) || 0) * 100) / 100 : 0; // % máximo de desconto por produto no carrinho · 0 = não pode dar desconto
-  if (!(desconto >= 0 && desconto <= 90)) throw new Recusa('O limite de desconto precisa ficar entre 1% e 90%.');
-  return { usuario, funcionario_id: funcionarioId || null, modulos, admin: !!admin && modulos.includes('/escalas'), codigo_vendedor: codigo, tabelas: liberadas, desconto_max: desconto };
+  // null = não altera valores no catálogo · objeto = pode (acréscimo até 50%), com o desconto máximo (%) de cada tabela liberada (tabela fora do objeto = sem desconto)
+  let limites = null;
+  if (modulos.includes('/vendas') && descontos && typeof descontos === 'object') {
+    limites = {};
+    for (const t of liberadas) {
+      const n = Math.round((Number(descontos[t]) || 0) * 100) / 100;
+      if (!(n >= 0 && n <= 90)) throw new Recusa('O limite de desconto precisa ficar entre 0% e 90%.');
+      if (n > 0) limites[t] = n;
+    }
+  }
+  return { usuario, funcionario_id: funcionarioId || null, modulos, admin: !!admin && modulos.includes('/escalas'), codigo_vendedor: codigo, tabelas: liberadas, descontos: limites };
 }
 
 function senhaValida(senha) {

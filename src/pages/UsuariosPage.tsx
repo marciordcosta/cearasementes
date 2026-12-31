@@ -48,12 +48,12 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
   const [admin, setAdmin] = useState(usuario?.admin ?? false);
   const [codigo, setCodigo] = useState(String(usuario?.codigoVendedor ?? ''));
   const [tabelas, setTabelas] = useState(usuario?.tabelas ?? []);
-  const [podeDesconto, setPodeDesconto] = useState((usuario?.descontoMax ?? 0) > 0);
-  const [desconto, setDesconto] = useState(usuario?.descontoMax ? String(usuario.descontoMax).replace('.', ',') : '');
+  const [podeAlterar, setPodeAlterar] = useState(!!usuario?.descontos);
+  const [limites, setLimites] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(usuario?.descontos ?? {}).map(([t, n]) => [t, String(n).replace('.', ',')])));
   const [senha, setSenha] = useState('');
   const [repetida, setRepetida] = useState('');
   const [erro, setErro] = useState<string | null>(null);
-  const limite = Number(desconto.replace(',', '.')) || 0;
+  const limiteDe = (t: string) => Number((limites[t] ?? '').replace(',', '.')) || 0;
   // Cada funcionário só pode estar ligado a um usuário.
   const ocupados = new Set(usuarios.filter((u) => u.id !== usuario?.id).map((u) => u.funcionarioId));
 
@@ -65,11 +65,11 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
       (modulos.length === 0 ? 'Marque pelo menos um módulo.' : null) ??
       (modulos.includes('/vendas') && !Number(codigo) ? 'Informe o código de vendedor, pra ele usar o Catálogo de vendas.' : null) ??
       (modulos.includes('/vendas') && tabelas.length === 0 ? 'Marque pelo menos uma tabela do Catálogo de vendas.' : null) ??
-      (modulos.includes('/vendas') && podeDesconto && !(limite > 0 && limite <= 90) ? 'Informe o limite de desconto, entre 1% e 90%.' : null);
+      (modulos.includes('/vendas') && podeAlterar && tabelas.some((t) => limiteDe(t) > 90) ? 'O limite de desconto precisa ficar entre 0% e 90%.' : null);
     if (problema) return setErro(problema);
     setSalvando(true);
     try {
-      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null, tabelas: modulos.includes('/vendas') ? tabelas : [], descontoMax: modulos.includes('/vendas') && podeDesconto ? limite : 0 }, usuario?.id ?? null, senha);
+      await onSalvar({ usuario: nome, funcionarioId: funcionarioId || null, modulos, bloqueado: usuario?.bloqueado ?? false, admin: admin && modulos.includes('/escalas'), codigoVendedor: Number(codigo) || null, tabelas: modulos.includes('/vendas') ? tabelas : [], descontos: modulos.includes('/vendas') && podeAlterar ? Object.fromEntries(tabelas.map((t) => [t, limiteDe(t)]).filter(([, n]) => Number(n) > 0)) : null }, usuario?.id ?? null, senha);
       onClose();
     } catch (e) {
       setErro(mensagemDeErro(e, 'Falha ao salvar o usuário.'));
@@ -147,24 +147,27 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
                   // As tabelas liberadas ficam como subitens do Catálogo de vendas.
                   <div className="mt-1.5 ml-1.5 space-y-1.5 border-l border-[var(--color-line)] pl-3.5">
                     {TABELAS_CATALOGO.map((t) => (
-                      <label key={t.chave} className="flex items-center gap-2 border-t border-[var(--color-line)] pt-2 text-sm text-[var(--color-text)] first:border-t-0 first:pt-0">
-                        <input type="checkbox" checked={tabelas.includes(t.chave)} onChange={(e) => setTabelas(e.target.checked ? [...tabelas, t.chave] : tabelas.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
-                        {t.nome}
-                      </label>
-                    ))}
-                    <div className="flex h-9 items-center gap-2 border-t border-[var(--color-line)] pt-2 text-sm text-[var(--color-text)]">
-                      <label className="flex items-center gap-2">
-                        <input type="checkbox" checked={podeDesconto} onChange={(e) => setPodeDesconto(e.target.checked)} className="accent-[var(--color-navy)]" />
-                        Desconto e acréscimo
-                      </label>
-                      {podeDesconto && (
-                        <label className="ml-auto flex items-center gap-1.5 text-xs text-[var(--color-text-soft)]">
-                          Desconto até
-                          <input value={desconto} onChange={(e) => setDesconto(e.target.value.replace(/[^\d,.]/g, '').slice(0, 5))} inputMode="decimal" placeholder="10" aria-label="Limite de desconto em %" className="h-7 w-14 rounded-md border border-[var(--color-line)] bg-transparent px-2 text-right text-sm text-[var(--color-text)]" />
-                          %
+                      <div key={t.chave} className="flex min-h-9 items-center gap-2 border-t border-[var(--color-line)] pt-2 text-sm text-[var(--color-text)] first:border-t-0 first:pt-0">
+                        <label className="flex items-center gap-2 whitespace-nowrap">
+                          <input type="checkbox" checked={tabelas.includes(t.chave)} onChange={(e) => setTabelas(e.target.checked ? [...tabelas, t.chave] : tabelas.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
+                          {t.nome}
                         </label>
-                      )}
-                    </div>
+                        {podeAlterar && tabelas.includes(t.chave) && (
+                          <label className="ml-auto flex items-center gap-1.5 whitespace-nowrap text-xs text-[var(--color-text-soft)]">
+                            Desconto até
+                            <input value={limites[t.chave] ?? ''} onChange={(e) => setLimites({ ...limites, [t.chave]: e.target.value.replace(/[^\d,.]/g, '').slice(0, 5) })} inputMode="decimal" placeholder="0" aria-label={`Desconto máximo em % na tabela ${t.nome}`} className="h-7 w-14 rounded-md border border-[var(--color-line)] bg-transparent px-2 text-right text-sm text-[var(--color-text)]" />
+                            %
+                          </label>
+                        )}
+                      </div>
+                    ))}
+                    <label className="flex items-start gap-2 border-t border-[var(--color-line)] pt-2 text-sm text-[var(--color-text)]">
+                      <input type="checkbox" checked={podeAlterar} onChange={(e) => setPodeAlterar(e.target.checked)} className="mt-1 accent-[var(--color-navy)]" />
+                      <span>
+                        Alterar valores no carrinho
+                        <span className="block text-xs text-[var(--color-text-soft)]">Acréscimo de até 50%. Desconto só até o % de cada tabela (vazio = sem desconto).</span>
+                      </span>
+                    </label>
                   </div>
                 )}
               </div>

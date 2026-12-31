@@ -32,7 +32,7 @@ function lerPasse(passe) {
   return Date.now() - p.em < VALIDADE ? p : null;
 }
 
-/** Cadastro de quem pode vender: { id, nome, cod, tabelas, desconto (% máximo por produto; 0 = não pode) } ou { recusa: motivo }. Erro do banco sobe como exceção (não é recusa). */
+/** Cadastro de quem pode vender: { id, nome, cod, tabelas, descontos (null = não altera valores; { tabela: % máximo de desconto }) } ou { recusa: motivo }. Erro do banco sobe como exceção (não é recusa). */
 export async function vendedorDoUsuario(banco, id, desde = null) {
   const { data: u, error } = await banco.from('usuarios').select('*').eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
@@ -46,7 +46,7 @@ export async function vendedorDoUsuario(banco, id, desde = null) {
     const f = await banco.from('escala_funcionarios').select('nome').eq('id', u.funcionario_id).maybeSingle();
     nome = String(f.data?.nome || '').trim();
   }
-  return { id: u.id, nome: nome || u.usuario, cod: u.codigo_vendedor, tabelas, desconto: Math.max(0, Math.min(90, Number(u.desconto_max) || 0)) }; // revenda / revenda_pi / vendedor / vendedor_pi liberadas uma a uma: com só uma das duas o catálogo trava nesse destino; com as duas ele escolhe
+  return { id: u.id, nome: nome || u.usuario, cod: u.codigo_vendedor, tabelas, descontos: u.descontos || null }; // revenda / revenda_pi / vendedor / vendedor_pi liberadas uma a uma: com só uma das duas o catálogo trava nesse destino; com as duas ele escolhe
 }
 
 /** A tabela do vendedor só abre com login; as outras são públicas (/pagina/catalogo e /pagina/revenda). */

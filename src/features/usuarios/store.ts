@@ -38,8 +38,8 @@ export interface UsuarioSistema {
   codigoVendedor?: number | null;
   /** Tabelas do Catálogo de vendas liberadas (ver TABELAS_CATALOGO). */
   tabelas?: string[];
-  /** Desconto máximo (%) por produto no carrinho do Catálogo de vendas; 0 = não pode dar desconto. */
-  descontoMax?: number;
+  /** Catálogo de vendas: `null` = não altera valores; senão o desconto máximo (%) por tabela (acréscimo até 50%). */
+  descontos?: Record<string, number> | null;
 }
 
 const CHAVE = 'usuarios.rascunho.v1';

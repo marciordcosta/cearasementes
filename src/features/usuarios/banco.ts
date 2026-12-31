@@ -11,10 +11,10 @@ interface Linha {
   admin?: boolean;
   codigo_vendedor?: number | null;
   tabelas?: string[];
-  desconto_max?: number | null;
+  descontos?: Record<string, number> | null;
 }
 
-const daLinha = (l: Linha): UsuarioSistema => ({ id: l.id, usuario: l.usuario, funcionarioId: l.funcionario_id, modulos: l.modulos, bloqueado: l.bloqueado, admin: !!l.admin, codigoVendedor: l.codigo_vendedor ?? null, tabelas: l.tabelas ?? [], descontoMax: Number(l.desconto_max) || 0 });
+const daLinha = (l: Linha): UsuarioSistema => ({ id: l.id, usuario: l.usuario, funcionarioId: l.funcionario_id, modulos: l.modulos, bloqueado: l.bloqueado, admin: !!l.admin, codigoVendedor: l.codigo_vendedor ?? null, tabelas: l.tabelas ?? [], descontos: l.descontos ?? null });
 
 export async function fetchUsuarios(): Promise<UsuarioSistema[]> {
   const { data, error } = await supabase.from('usuarios').select('*').order('usuario');
