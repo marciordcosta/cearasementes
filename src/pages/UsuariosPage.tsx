@@ -148,14 +148,14 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
                   <div className="mt-1.5 ml-1.5 space-y-1.5 border-l border-[var(--color-line)] pl-3.5">
                     {TABELAS_CATALOGO.map((t) => (
                       <div key={t.chave} className="flex min-h-9 items-center gap-2 border-t border-[var(--color-line)] pt-2 text-sm text-[var(--color-text)] first:border-t-0 first:pt-0">
-                        <label className="flex items-center gap-2 whitespace-nowrap">
+                        <label className="flex w-32 shrink-0 items-center gap-2 whitespace-nowrap">
                           <input type="checkbox" checked={tabelas.includes(t.chave)} onChange={(e) => setTabelas(e.target.checked ? [...tabelas, t.chave] : tabelas.filter((x) => x !== t.chave))} className="accent-[var(--color-navy)]" />
                           {t.nome}
                         </label>
                         {podeAlterar && tabelas.includes(t.chave) && (
-                          <label className="ml-auto flex items-center gap-1.5 whitespace-nowrap text-xs text-[var(--color-text-soft)]">
-                            Desconto até
-                            <input value={limites[t.chave] ?? ''} onChange={(e) => setLimites({ ...limites, [t.chave]: e.target.value.replace(/[^\d,.]/g, '').slice(0, 5) })} inputMode="decimal" placeholder="0" aria-label={`Desconto máximo em % na tabela ${t.nome}`} className="h-7 w-14 rounded-md border border-[var(--color-line)] bg-transparent px-2 text-right text-sm text-[var(--color-text)]" />
+                          <label className="flex items-center gap-1.5 whitespace-nowrap text-xs text-[var(--color-text-soft)]">
+                            desc
+                            <input value={limites[t.chave] ?? ''} onChange={(e) => setLimites({ ...limites, [t.chave]: e.target.value.replace(/[^\d,.]/g, '').slice(0, 5) })} inputMode="decimal" placeholder="0" aria-label={`Desconto máximo em % na tabela ${t.nome}`} className="h-7 w-12 rounded-md border border-[var(--color-line)] bg-transparent px-2 text-right text-sm text-[var(--color-text)]" />
                             %
                           </label>
                         )}
