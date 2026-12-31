@@ -65,8 +65,9 @@ export async function vendedorDoCodigo(banco, cod) {
   return { nome: nome || u.usuario, cod: n };
 }
 
-/** A tabela do vendedor só abre com login; as outras são públicas (/pagina/catalogo e /pagina/revenda). */
-export const tabelaFechada = (tabela) => /^vendedor/.test(tabela);
+/** Tabelas que só abrem com login. (31/12, pedido do dono) a do vendedor passou a ser ABERTA (/pagina/vendedor, link que o vendedor manda ao cliente); para fechar de novo: ['vendedor', 'vendedor_pi']. */
+const FECHADAS = [];
+export const tabelaFechada = (tabela) => FECHADAS.includes(tabela);
 /** A tabela pedida tem de estar liberada no cadastro (o Padrão fora do estado, 'catalogo_pi', segue a 'catalogo'). */
 export const podeTabela = (quem, tabela) => quem.tabelas.includes(tabela === 'catalogo_pi' ? 'catalogo' : tabela);
 

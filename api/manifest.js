@@ -8,7 +8,7 @@ const SITE = 'https://cearasementes.vercel.app';
 const APPS = {
   catalogo: { nome: 'Catálogo', pagina: '/pagina/catalogo.html' },
   revenda: { nome: 'Revenda', pagina: '/pagina/revenda.html' },
-  vendedor: { nome: 'Vendedor', pagina: '/pagina/revenda-vendedor.html' },
+  vendedor: { nome: 'Vendedor', pagina: '/pagina/vendedor.html' },
   usuario: { nome: 'Vendas', pagina: '/pagina/catalogo-usuario.html' },
 };
 

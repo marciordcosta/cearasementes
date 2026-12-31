@@ -12,7 +12,7 @@ const PAGINAS = {
   padrao: { destino: '/pagina/catalogo.html', titulo: 'Catálogo de sementes | Ceará Sementes', texto: 'Preços e estoque atualizados. Monte seu pedido e envie pelo WhatsApp.' },
   catalogo: { destino: '/pagina/catalogo.html', titulo: 'Catálogo de sementes | Ceará Sementes', texto: 'Preços e estoque atualizados. Monte seu pedido e envie pelo WhatsApp.' },
   revenda: { destino: '/pagina/revenda.html', titulo: 'Tabela de revenda | Ceará Sementes', texto: 'Preços e estoque atualizados para revendas. Monte seu pedido e envie pelo WhatsApp.' },
-  vendedor: { destino: '/pagina/catalogo-usuario.html', titulo: 'Catálogo de vendas | Ceará Sementes', texto: 'Preços e estoque atualizados.' }, // a tabela do vendedor só abre com login
+  vendedor: { destino: '/pagina/vendedor.html', titulo: 'Tabela de preços | Ceará Sementes', texto: 'Preços e estoque atualizados. Monte seu pedido e envie pelo WhatsApp.' }, // (31/12) tabela do vendedor aberta (o vendedor manda ao cliente)
 };
 
 export default function handler(req, res) {

@@ -30,7 +30,7 @@ let ULTIMO_DIAG = '';
 const CACHE_STATUS = new Map(); // página -> { t, estado, fora } (1 minuto)
 // (21/12) tabela do vendedor: o status está na página do catálogo do usuário · sem a linha lá, vale a página antiga dela (se ainda existir)
 const RESERVA = { '/pagina/catalogo-usuario.html': '/pagina/revenda-vendedor.html' };
-async function statusDaPagina(tabela, pag = PAGINA[tabela]) {
+async function statusDaPagina(tabela, pag = PAGINA[tabela]) { // pag: (31/12) o pedido da página aberta do vendedor lê o status dela
   const agora = Date.now(), c = CACHE_STATUS.get(pag);
   let st = c && agora - c.t < 60000 ? c : null;
   if (!st) {
@@ -224,7 +224,7 @@ export default async function handler(req, res) {
       obs && `Obs.: ${obs}`,
     ].filter(Boolean).join(' ').slice(0, 2000);
 
-    const codStatus = await statusDaPagina(tabela);
+    const codStatus = await statusDaPagina(tabela, !quem && /^vendedor/.test(tabela) ? '/pagina/vendedor.html' : PAGINA[tabela]);
     const montar = (comDoc) => [{
       NumeroPedido: numero,
       DataEmissao: hojeFortaleza(),
