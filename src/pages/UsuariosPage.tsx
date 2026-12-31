@@ -134,12 +134,9 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
                 </label>
                 {m.path === '/escalas' && modulos.includes('/escalas') && (
                   <div className="mt-1.5 ml-1.5 border-l border-[var(--color-line)] pl-3.5">
-                    <label className="flex items-start gap-2 text-sm text-[var(--color-text)]">
-                      <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} className="mt-1 accent-[var(--color-navy)]" />
-                      <span>
-                        Administrador
-                        <span className="block text-xs text-[var(--color-text-soft)]">Edita a escala de todos, vê horas, salários e pagamentos. Não acessa as configurações nem os usuários.</span>
-                      </span>
+                    <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                      <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} className="accent-[var(--color-navy)]" />
+                      Administrador
                     </label>
                   </div>
                 )}
@@ -161,19 +158,15 @@ function UsuarioModal({ usuario, funcionarios, usuarios, onSalvar, onClose }: { 
                         )}
                       </div>
                     ))}
-                    <label className="flex items-start gap-2 border-t border-[var(--color-line)] pt-2 text-sm text-[var(--color-text)]">
-                      <input type="checkbox" checked={podeAlterar} onChange={(e) => setPodeAlterar(e.target.checked)} className="mt-1 accent-[var(--color-navy)]" />
-                      <span>
-                        Alterar valores no carrinho
-                        <span className="block text-xs text-[var(--color-text-soft)]">Acréscimo de até 50%. Desconto só até o % de cada tabela (vazio = sem desconto).</span>
-                      </span>
+                    <label className="flex items-center gap-2 border-t border-[var(--color-line)] pt-2 text-sm text-[var(--color-text)]">
+                      <input type="checkbox" checked={podeAlterar} onChange={(e) => setPodeAlterar(e.target.checked)} className="accent-[var(--color-navy)]" />
+                      Alterar valores no carrinho
                     </label>
                   </div>
                 )}
               </div>
             ))}
           </div>
-          {modulos.some((m) => m !== '/escalas' && m !== '/vendas') && <p className="mt-2 rounded-md bg-warn-soft p-2 text-xs text-warn">{admin && modulos.includes('/escalas') ? 'Os módulos marcados mostram todos os dados.' : 'Só nas Escalas ele vê apenas o que é dele. Os outros módulos marcados mostram todos os dados.'}</p>}
         </div>
         {erro && <p className="rounded-md bg-bad-soft p-2 text-xs text-bad">{erro}</p>}
       </div>
